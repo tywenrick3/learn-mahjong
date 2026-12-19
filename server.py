@@ -24,12 +24,16 @@ import queue
 import re
 import socket
 import threading
+import time
 from urllib.parse import parse_qs, urlparse
 
 MAX_ROOMS = 50         # tables open at once
 MAX_PEERS = 8          # browsers per table
 MAX_BODY = 64 * 1024   # bytes per POST
 MAX_QUEUE = 300        # messages waiting for one slow browser before it is dropped
+MAX_MSGS = 30          # messages per POST (the game sends at most 20)
+RATE_MSGS = 300        # messages one browser may send per RATE_SECONDS
+RATE_SECONDS = 5
 IO_TIMEOUT = 30        # seconds a read or write may stall before the connection is closed
 PING_SECONDS = 10      # keeps streams alive and notices browsers that left
 
@@ -44,6 +48,18 @@ class Peer:
     def __init__(self, sock):
         self.q = queue.Queue(maxsize=MAX_QUEUE)
         self.sock = sock
+        self.window = 0.0   # start of the current rate-limit window
+        self.sent = 0       # messages sent in it
+
+    def allow(self, n):
+        """True if this browser may send n more messages right now."""
+        now = time.monotonic()
+        if now - self.window > RATE_SECONDS:
+            self.window, self.sent = now, 0
+        if self.sent + n > RATE_MSGS:
+            return False
+        self.sent += n
+        return True
 
     def drop(self):
         """Close the connection; its stream thread then cleans up after itself."""
@@ -61,7 +77,7 @@ def push(peer, text):
     try:
         peer.q.put_nowait(text)
     except queue.Full:
-        peer.drop()  # that browser is not keeping up
+        pass  # discard: a stalled browser is closed by IO_TIMEOUT, not by what others send
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -126,13 +142,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.reply(413, {'error': 'too large'})
         try:
             msgs = json.loads(self.rfile.read(length))['msgs']
-            assert isinstance(msgs, list)
+            assert isinstance(msgs, list) and len(msgs) <= MAX_MSGS
         except Exception:
             return self.reply(400, {'error': 'bad message'})
         with lock:
             room = rooms.get(code)
             if not room or me not in room['peers']:
                 return self.reply(409, {'error': 'not at this table'})
+            if not room['peers'][me].allow(len(msgs)):
+                return self.reply(429, {'error': 'slow down'})
             for msg in msgs:
                 if not isinstance(msg, dict):
                     continue
