@@ -40,7 +40,7 @@ PING_SECONDS = 10      # keeps streams alive and notices browsers that left
 ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send)$')
 KEY_RE = re.compile(r'^[A-Za-z0-9]{20,64}$')
 
-rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id}
+rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}}
 lock = threading.Lock()
 
 
@@ -48,18 +48,6 @@ class Peer:
     def __init__(self, sock):
         self.q = queue.Queue(maxsize=MAX_QUEUE)
         self.sock = sock
-        self.window = 0.0   # start of the current rate-limit window
-        self.sent = 0       # messages sent in it
-
-    def allow(self, n):
-        """True if this browser may send n more messages right now."""
-        now = time.monotonic()
-        if now - self.window > RATE_SECONDS:
-            self.window, self.sent = now, 0
-        if self.sent + n > RATE_MSGS:
-            return False
-        self.sent += n
-        return True
 
     def drop(self):
         """Close the connection; its stream thread then cleans up after itself."""
@@ -73,11 +61,26 @@ def roster(room):
     return json.dumps({'peers': list(room['peers']), 'host': room['host']})
 
 
+def allow(room, me, n):
+    """True if this browser may send n more messages right now. The count is kept
+    per table and id, so reconnecting does not reset it."""
+    now = time.monotonic()
+    rate = room['rate'].setdefault(me, [now, 0])
+    if now - rate[0] > RATE_SECONDS:
+        rate[0], rate[1] = now, 0
+    if rate[1] + n > RATE_MSGS:
+        return False
+    rate[1] += n
+    return True
+
+
 def push(peer, text):
     try:
         peer.q.put_nowait(text)
     except queue.Full:
-        pass  # discard: a stalled browser is closed by IO_TIMEOUT, not by what others send
+        # Senders are rate-limited, so only a browser that has stopped reading gets
+        # here. Close it: it reconnects by itself and asks the host for the table again.
+        peer.drop()
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -149,7 +152,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             room = rooms.get(code)
             if not room or me not in room['peers']:
                 return self.reply(409, {'error': 'not at this table'})
-            if not room['peers'][me].allow(len(msgs)):
+            if not allow(room, me, len(msgs)):
                 return self.reply(429, {'error': 'slow down'})
             for msg in msgs:
                 if not isinstance(msg, dict):
@@ -170,7 +173,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if room is None:
                 if len(rooms) >= MAX_ROOMS:
                     return self.reply(503, {'error': 'too many tables'})
-                room = rooms[code] = {'peers': {}, 'host': me}
+                room = rooms[code] = {'peers': {}, 'host': me, 'rate': {}}
             old = room['peers'].get(me)
             if old is None and len(room['peers']) >= MAX_PEERS:
                 return self.reply(403, {'error': 'table full'})
