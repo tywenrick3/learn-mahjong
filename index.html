@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mahjong Teacher</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-tile" id="brand-tile"></span>
+      <span class="brand-name">Mahjong Teacher</span>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <button class="tab active" id="nav-tutorial">Learn</button>
+      <button class="tab" id="nav-play">Play</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="tutorial-view" class="view">
+      <div id="lesson-container"></div>
+    </section>
+
+    <section id="game-view" class="view hidden">
+      <div id="board"></div>
+      <aside class="side">
+        <section class="panel" id="coach" aria-live="polite"></section>
+        <section class="panel log-panel">
+          <h2>What happened</h2>
+          <div id="log"></div>
+        </section>
+      </aside>
+    </section>
+  </main>
+
+  <script src="js/tiles.js"></script>
+  <script src="js/hand.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
