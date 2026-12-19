@@ -30,9 +30,11 @@ from urllib.parse import parse_qs, urlparse
 MAX_ROOMS = 50         # tables open at once
 MAX_PEERS = 8          # browsers per table
 MAX_BODY = 64 * 1024   # bytes per POST
-MAX_QUEUE = 300        # messages waiting for one slow browser before it is dropped
+MAX_QUEUE = 600        # messages waiting for one slow browser before it is dropped
 MAX_MSGS = 30          # messages per POST (the game sends at most 20)
-RATE_MSGS = 250        # messages a whole table may relay per RATE_SECONDS (kept below MAX_QUEUE)
+HOST_MSGS = 250        # messages the host may send per RATE_SECONDS (it runs the game)
+GUEST_MSGS = 20        # messages anyone else may send per RATE_SECONDS
+JOIN_LIMIT = 10        # new browsers joining one table per RATE_SECONDS
 RATE_SECONDS = 5
 IO_TIMEOUT = 30        # seconds a read or write may stall before the connection is closed
 PING_SECONDS = 10      # keeps streams alive and notices browsers that left
@@ -40,7 +42,7 @@ PING_SECONDS = 10      # keeps streams alive and notices browsers that left
 ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send)$')
 KEY_RE = re.compile(r'^[A-Za-z0-9]{20,64}$')
 
-rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': [window_start, sent]}
+rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}, 'joins': [window_start, n]}
 lock = threading.Lock()
 
 
@@ -61,18 +63,23 @@ def roster(room):
     return json.dumps({'peers': list(room['peers']), 'host': room['host']})
 
 
-def allow(room, n):
-    """True if this table may relay n more messages right now. One budget is shared
-    by the whole table, so new keys or reconnecting cannot raise it, and a browser
-    that is reading normally can never have its queue filled by other people."""
+def within(rate, n, limit):
+    """Count n more against a [window_start, used] pair; False if over the limit."""
     now = time.monotonic()
-    rate = room['rate']
     if now - rate[0] > RATE_SECONDS:
         rate[0], rate[1] = now, 0
-    if rate[1] + n > RATE_MSGS:
+    if rate[1] + n > limit:
         return False
     rate[1] += n
     return True
+
+
+def allow(room, me, n):
+    """True if this browser may send n more messages now. Each browser has its own
+    allowance, so one cannot use up another's, and together they stay well under
+    MAX_QUEUE, so a browser that is reading cannot be flooded off the table."""
+    limit = HOST_MSGS if me == room['host'] else GUEST_MSGS
+    return within(room['rate'].setdefault(me, [0.0, 0]), n, limit)
 
 
 def push(peer, text):
@@ -153,7 +160,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             room = rooms.get(code)
             if not room or me not in room['peers']:
                 return self.reply(409, {'error': 'not at this table'})
-            if not allow(room, len(msgs)):
+            if not allow(room, me, len(msgs)):
                 return self.reply(429, {'error': 'slow down'})
             for msg in msgs:
                 if not isinstance(msg, dict):
@@ -174,14 +181,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if room is None:
                 if len(rooms) >= MAX_ROOMS:
                     return self.reply(503, {'error': 'too many tables'})
-                room = rooms[code] = {'peers': {}, 'host': me, 'rate': [0.0, 0]}
+                room = rooms[code] = {'peers': {}, 'host': me, 'rate': {}, 'joins': [0.0, 0]}
             old = room['peers'].get(me)
             if old is None and len(room['peers']) >= MAX_PEERS:
                 return self.reply(403, {'error': 'table full'})
-            if not allow(room, len(room['peers']) + 1):  # joining tells everyone at the table
-                if not room['peers']:
-                    del rooms[code]
+            # Newcomers are limited per table; the host and anyone reconnecting are not.
+            if old is None and me != room['host'] and not within(room['joins'], 1, JOIN_LIMIT):
                 return self.reply(429, {'error': 'slow down'})
+            # forget the allowances of browsers that left a while ago
+            now = time.monotonic()
+            for pid in [p for p, r in room['rate'].items()
+                        if p not in room['peers'] and now - r[0] > RATE_SECONDS]:
+                del room['rate'][pid]
             if old is not None:
                 old.drop()  # same browser reconnected: close its earlier stream
             room['peers'][me] = mine

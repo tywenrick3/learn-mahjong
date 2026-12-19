@@ -32,10 +32,22 @@ const net = {
     this.key = this.myKey();
     this.id = null;
     this.handlers = handlers;
-    this.es = new EventSource(this.url('events'));
-    this.es.onopen = () => handlers.onOpen && handlers.onOpen();
-    this.es.onerror = () => handlers.onDown && handlers.onDown(); // the browser retries by itself
-    this.es.onmessage = e => {
+    this.connect();
+  },
+
+  connect() {
+    const handlers = this.handlers;
+    const es = this.es = new EventSource(this.url('events'));
+    es.onopen = () => handlers.onOpen && handlers.onOpen();
+    es.onerror = () => {
+      handlers.onDown && handlers.onDown();
+      // The browser retries a dropped stream by itself, but gives up if the
+      // server refused it (for example "slow down"). Then we try again shortly.
+      if (es.readyState === EventSource.CLOSED && this.es === es) {
+        setTimeout(() => { if (this.es === es) this.connect(); }, 3000);
+      }
+    };
+    es.onmessage = e => {
       let m;
       try { m = JSON.parse(e.data); } catch (err) { return; }
       if (m.you) {
