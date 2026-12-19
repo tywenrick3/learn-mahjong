@@ -1,9 +1,12 @@
 // ui.js — renders the table, the coach panel, and wires up interactions
 
-const SEAT_POS = { 1: 'right', 2: 'top', 3: 'left' };
+// Seats are drawn relative to yours: you at the bottom, then anticlockwise.
+const REL_POS = ['bottom', 'right', 'top', 'left'];
 
 const ui = {
-  engine: null,
+  engine: null,   // the game, when it runs in this browser
+  state: null,    // latest picture of the table (engine.view())
+  seat: 0,        // which seat this browser is playing
   logEl: null,
   hints: true,
 
@@ -12,35 +15,36 @@ const ui = {
     const board = document.getElementById('board');
     board.addEventListener('click', e => {
       const el = e.target.closest('[data-act]');
-      if (!el || !this.engine) return;
-      const eng = this.engine;
-      switch (el.dataset.act) {
-        case 'discard': eng.humanDiscard(el.dataset.tile); break;
-        case 'tsumo': eng.humanTsumo(); break;
-        case 'ron': eng.humanRon(); break;
-        case 'pon': eng.humanPon(); break;
-        case 'kan': eng.humanKan(); break;
-        case 'pass': eng.humanPass(); break;
-        case 'next': eng.roundNum++; eng.newRound(); break;
-      }
+      if (!el) return;
+      const act = el.dataset.act;
+      this.send(act === 'discard' ? { type: 'discard', tile: el.dataset.tile } : act);
     });
     document.getElementById('coach').addEventListener('change', e => {
       if (e.target.id === 'hint-toggle') {
         this.hints = e.target.checked;
-        this.renderBoard(this.engine);
+        this.renderBoard(this.state);
       }
     });
   },
 
   startGame() {
     this.logEl.innerHTML = '';
-    this.engine = new MahjongEngine(
-      (engine) => { this.engine = engine; this.renderBoard(engine); },
-      (msg) => this.addLog(msg)
-    );
+    this.seat = 0;
+    this.engine = new MahjongEngine({
+      onRender: engine => this.renderBoard(engine.view()),
+      onLog: entry => this.addLog(entry),
+    });
   },
 
-  addLog(msg) {
+  // Everything the player does goes through here, as (seat, action).
+  send(action) {
+    if (this.engine) this.engine.act(this.seat, action);
+  },
+
+  // Log entries carry two wordings; show the one meant for this seat.
+  addLog(entry) {
+    const msg = entry.seat === this.seat ? entry.you : entry.other;
+    if (!msg) return;
     const line = document.createElement('div');
     line.className = 'log-line';
     line.textContent = msg;
@@ -49,10 +53,13 @@ const ui = {
   },
 
   windOf(p) { return WINDS.find(w => w.key === p.seatWind); },
+  posOf(i) { return REL_POS[(i - this.seat + 4) % 4]; },
+  seatAt(rel) { return (this.seat + rel) % 4; },
+  nameOf(s, i) { return i === this.seat ? 'You' : s.players[i].name; },
 
   // How many copies of a tile you cannot see yet
   unseen(engine, tileId) {
-    let seen = engine.players[0].hand.filter(t => t === tileId).length;
+    let seen = engine.players[this.seat].hand.filter(t => t === tileId).length;
     for (const p of engine.players) {
       seen += p.discards.filter(t => t === tileId).length;
       seen += p.melds.reduce((a, m) => a + m.tiles.filter(t => t === tileId).length, 0);
@@ -69,7 +76,7 @@ const ui = {
     const p = engine.players[i];
     const w = this.windOf(p);
     const active = engine.current === i && !engine.roundOver;
-    return `<div class="seat seat-${SEAT_POS[i]} ${active ? 'active' : ''}">
+    return `<div class="seat seat-${this.posOf(i)} ${active ? 'active' : ''}">
       <div class="plate">
         <span class="wind" title="${w.name} seat">${w.symbol}</span>
         <span class="who"><strong>${p.name}</strong><span class="pts">${engine.scores[i].toLocaleString()}</span></span>
@@ -79,30 +86,34 @@ const ui = {
     </div>`;
   },
 
-  renderPond(engine, i, pos) {
+  renderPond(engine, i) {
     const p = engine.players[i];
+    const pos = this.posOf(i);
     const last = engine.lastDiscard && engine.lastDiscard.from === i ? p.discards.length - 1 : -1;
-    return `<div class="pond pond-${pos}" aria-label="${p.name === 'You' ? 'Your' : p.name + "'s"} discards">` +
+    return `<div class="pond pond-${pos}" aria-label="${i === this.seat ? 'Your' : p.name + "'s"} discards">` +
       p.discards.map((t, k) => tileHTML(t, { cls: k === last ? ['last'] : [] })).join('') + `</div>`;
   },
 
   renderCompass(engine) {
     const cur = engine.roundOver ? -1 : engine.current;
-    const cell = (i, pos) => {
+    const cell = rel => {
+      const i = this.seatAt(rel);
       const w = this.windOf(engine.players[i]);
-      return `<span class="c-${pos} ${cur === i ? 'on' : ''}">${w.symbol}</span>`;
+      return `<span class="c-${REL_POS[rel]} ${cur === i ? 'on' : ''}">${w.symbol}</span>`;
     };
     return `<div class="compass">
-      ${cell(2, 'top')}${cell(3, 'left')}${cell(1, 'right')}${cell(0, 'bottom')}
-      <div class="c-mid"><strong>${engine.wallLeft()}</strong><span>tiles left</span></div>
+      ${cell(2)}${cell(3)}${cell(1)}${cell(0)}
+      <div class="c-mid"><strong>${engine.wallLeft}</strong><span>tiles left</span></div>
     </div>`;
   },
 
   renderBoard(engine) {
     const board = document.getElementById('board');
     if (!board || !engine) return;
-    const you = engine.players[0];
-    const myTurn = engine.phase === 'discard' && engine.current === 0 && !engine.roundOver && !engine.pendingClaim;
+    this.state = engine;
+    const me = this.seat;
+    const you = engine.players[me];
+    const myTurn = engine.phase === 'discard' && engine.current === me && !engine.roundOver;
     const canTsumo = myTurn && engine.drawnTile && isWinningHand(you.hand);
     const advice = myTurn && !canTsumo ? discardAdvice(you.hand) : null;
 
@@ -118,7 +129,7 @@ const ui = {
       const cls = [];
       if (isDrawn) cls.push('drawn');
       if (this.hints && advice && advice.tile === t && !suggestMarked) { cls.push('suggest'); suggestMarked = true; }
-      if (engine.winner && engine.winner.idx === 0 && engine.winner.tile === t && isDrawn) cls.push('last');
+      if (engine.winner && engine.winner.idx === me && engine.winner.tile === t && isDrawn) cls.push('last');
       return myTurn
         ? tileHTML(t, { tag: 'button', cls, attrs: 'data-act="discard"' })
         : tileHTML(t, { cls });
@@ -128,7 +139,10 @@ const ui = {
 
     // --- action bar ---
     let actions = '';
-    const claim = engine.pendingClaim && engine.pendingClaim.by === 0 ? engine.pendingClaim : null;
+    // the discard is offered to you, and you have not answered yet
+    const c = engine.claim;
+    const claim = c && c.offers[me] && !(me in c.answers)
+      ? { tile: c.tile, from: c.from, options: c.offers[me] } : null;
     if (claim) {
       const from = engine.players[claim.from].name;
       const o = claim.options;
@@ -146,6 +160,9 @@ const ui = {
       </div>`;
     } else if (myTurn) {
       actions = `<div class="prompt"><span class="prompt-text">Your turn. Click a tile to discard it.</span></div>`;
+    } else if (c) {
+      const deciding = Object.keys(c.offers).filter(q => !(q in c.answers)).map(q => engine.players[q].name);
+      actions = `<div class="prompt waiting"><span class="prompt-text">${deciding.join(' and ')} ${deciding.length > 1 ? 'are' : 'is'} deciding whether to take that discard…</span></div>`;
     } else if (!engine.roundOver) {
       actions = `<div class="prompt waiting"><span class="prompt-text">${engine.players[engine.current].name} is playing…</span></div>`;
     }
@@ -153,21 +170,21 @@ const ui = {
     const w0 = this.windOf(you);
     board.innerHTML = `
       <div class="table">
-        ${this.renderSeat(engine, 2)}
-        ${this.renderSeat(engine, 3)}
+        ${this.renderSeat(engine, this.seatAt(2))}
+        ${this.renderSeat(engine, this.seatAt(3))}
         <div class="center">
-          ${this.renderPond(engine, 2, 'top')}
-          ${this.renderPond(engine, 3, 'left')}
+          ${this.renderPond(engine, this.seatAt(2))}
+          ${this.renderPond(engine, this.seatAt(3))}
           ${this.renderCompass(engine)}
-          ${this.renderPond(engine, 1, 'right')}
-          ${this.renderPond(engine, 0, 'bottom')}
+          ${this.renderPond(engine, this.seatAt(1))}
+          ${this.renderPond(engine, me)}
         </div>
-        ${this.renderSeat(engine, 1)}
-        <div class="you ${engine.current === 0 && !engine.roundOver ? 'active' : ''}">
+        ${this.renderSeat(engine, this.seatAt(1))}
+        <div class="you ${engine.current === me && !engine.roundOver ? 'active' : ''}">
           <div class="you-top">
             <div class="plate">
               <span class="wind" title="${w0.name} seat">${w0.symbol}</span>
-              <span class="who"><strong>You</strong><span class="pts">${engine.scores[0].toLocaleString()}</span></span>
+              <span class="who"><strong>You</strong><span class="pts">${engine.scores[me].toLocaleString()}</span></span>
             </div>
             ${actions}
           </div>
@@ -191,17 +208,18 @@ const ui = {
         <p>The wall ran out before anyone completed a hand. Nobody scores.</p>`;
     } else {
       const p = engine.players[w.idx];
-      const name = w.idx === 0 ? 'You' : p.name;
+      const mine = w.idx === this.seat;
+      const name = mine ? 'You' : p.name;
       const how = w.type === 'tsumo'
         ? `${name} drew the winning tile (tsumo). Everyone else pays.`
-        : `${name} won on ${w.from === 0 ? 'your' : engine.players[w.from].name + "'s"} discard (ron). The discarder pays.`;
+        : `${name} won on ${w.from === this.seat ? 'your' : engine.players[w.from].name + "'s"} discard (ron). The discarder pays.`;
       let marked = false;
       const tiles = sortHand(p.hand).map(t => {
         const isWin = !marked && t === w.tile;
         if (isWin) marked = true;
         return tileHTML(t, { cls: isWin ? ['last'] : [] });
       }).join('');
-      body = `<h2>${w.idx === 0 ? 'You win the round' : name + ' wins the round'}</h2>
+      body = `<h2>${mine ? 'You win the round' : name + ' wins the round'}</h2>
         <p>${how}</p>
         <div class="result-hand">${tiles}${p.melds.map(m => this.renderMeld(m)).join('')}</div>
         <table class="yaku">
@@ -217,7 +235,7 @@ const ui = {
 
   renderCoach(engine, { myTurn, canTsumo, advice, claim }) {
     const el = document.getElementById('coach');
-    const you = engine.players[0];
+    const you = engine.players[this.seat];
     const waitList = waits => waits.map(t =>
       `<span class="wait">${tileHTML(t)}<small>${this.unseen(engine, t)} left</small></span>`).join('');
     let text;
@@ -230,7 +248,7 @@ const ui = {
     } else if (claim) {
       text = claim.options.ron
         ? `<p><strong>Take the win.</strong> That discard gives you four sets and a pair.</p>`
-        : `<p>Pon gives you a finished set straight away, but your hand is no longer concealed, which scores one han less. It is usually worth it for dragons and your own wind (East).</p>`;
+        : `<p>Pon gives you a finished set straight away, but your hand is no longer concealed, which scores one han less. It is usually worth it for dragons and your own wind (${this.windOf(you).name}).</p>`;
     } else if (canTsumo) {
       text = `<p><strong>Your hand is complete.</strong> Declare the win.</p>`;
     } else if (myTurn && advice) {

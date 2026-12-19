@@ -2,58 +2,97 @@
 //
 // Simplified rules for learners: no chi calls, no riichi, no furiten, and any
 // complete hand (4 sets + a pair) may win.
+//
+// Any seat can be a human or a computer player. Humans act through
+// act(seat, action); computer players act on their own. The engine never
+// assumes which seat is "you": log lines carry both wordings and view()
+// returns plain data, so the same state can be drawn from any seat.
 
 const START_SCORE = 25000;
+const WIND_ORDER = ['E', 'S', 'W', 'N'];
+const DEFAULT_SEATS = [
+  { name: 'Player', human: true },
+  { name: 'Mei', human: false },
+  { name: 'Kenji', human: false },
+  { name: 'Hana', human: false },
+];
 
 class MahjongEngine {
-  constructor(onRender, onLog) {
-    this.onRender = onRender;
-    this.onLog = onLog;
-    this.seatNames = ['You', 'Mei', 'Kenji', 'Hana']; // you, right, across, left
+  // opts: { seats: [{ name, human }] x4, onRender(engine), onLog(entry), claimTimeoutMs }
+  constructor(opts = {}) {
+    this.onRender = opts.onRender || null;
+    this.onLog = opts.onLog || null;
+    this.seats = (opts.seats || DEFAULT_SEATS).map(s => ({ name: s.name, human: !!s.human }));
+    this.claimTimeoutMs = opts.claimTimeoutMs || 0; // 0 = wait for humans forever
     this.roundNum = 1;
     this.scores = [START_SCORE, START_SCORE, START_SCORE, START_SCORE];
-    this.gen = 0; // bumps every round so timers from an old round are ignored
+    this.gen = 0;  // bumps every round so timers from an old round are ignored
+    this.turn = 0; // bumps whenever someone gets a hand to play, so stale timers are ignored
     this.newRound();
   }
 
   newRound() {
     this.gen++;
+    this.dealer = (this.roundNum - 1) % 4; // the deal passes around the table each round
     this.wall = shuffle(buildTileSet());
     this.deadWall = 14; // tiles reserved, drawn from the back for kan replacements
-    this.players = [];
-    for (let i = 0; i < 4; i++) {
-      this.players.push({
-        name: this.seatNames[i],
-        hand: [],
-        melds: [],          // { type: 'pon'|'kan', tiles: [...] }
-        discards: [],
-        seatWind: ['E', 'S', 'W', 'N'][i],
-      });
-    }
+    this.players = this.seats.map((s, i) => ({
+      name: s.name,
+      human: s.human,
+      hand: [],
+      melds: [],          // { type: 'pon'|'kan', tiles: [...] }
+      discards: [],
+      seatWind: WIND_ORDER[(i - this.dealer + 4) % 4],
+    }));
     for (let i = 0; i < 13; i++) {
       for (let p = 0; p < 4; p++) this.players[p].hand.push(this.wall.shift());
     }
     this.players.forEach(p => { p.hand = sortHand(p.hand); });
 
-    this.current = 0;         // East (you) goes first
-    this.phase = 'discard';
-    this.pendingClaim = null; // { tile, from, by, options: {ron, pon, kan} }
+    this.current = this.dealer;
+    this.phase = 'draw';      // 'draw' | 'discard' | 'claim' | 'over'
+    this.claim = null;        // { tile, from, offers: {seat: {ron,pon,kan}}, answers: {seat: 'ron'|'pon'|'kan'|'pass'} }
     this.lastDiscard = null;  // { tile, from }
+    this.drawnTile = null;
     this.roundOver = false;
     this.roundResult = null;
     this.winner = null;
 
+    this.say(this.dealer,
+      `Round ${this.roundNum}. You are East, so you go first: discard a tile.`,
+      `Round ${this.roundNum}. ${this.players[this.dealer].name} is East and goes first.`);
     // The dealer starts with a 14th tile and discards first.
-    const first = this.wall.shift();
-    this.players[0].hand.push(first);
-    this.drawnTile = first;
-
-    this.log(`Round ${this.roundNum}. You are East, so you go first: discard a tile.`);
-    this.render();
+    this.startTurn(this.dealer, true);
   }
 
+  // ---- output ----
   render() { if (this.onRender) this.onRender(this); }
-  log(msg) { if (this.onLog) this.onLog(msg); }
+
+  // A log line worded two ways: `you` for the player in that seat, `other` for
+  // everyone else. Either may be null (e.g. nobody else sees what you drew).
+  say(seat, you, other) { if (this.onLog) this.onLog({ seat, you, other }); }
+  log(msg) { this.say(null, msg, msg); }
+
+  // Plain-data picture of the whole table, safe to send as JSON.
+  view() {
+    return {
+      roundNum: this.roundNum,
+      dealer: this.dealer,
+      scores: [...this.scores],
+      current: this.current,
+      phase: this.phase,
+      drawnTile: this.drawnTile,
+      lastDiscard: this.lastDiscard,
+      claim: this.claim,
+      roundOver: this.roundOver,
+      winner: this.winner,
+      wallLeft: this.wallLeft(),
+      players: this.players.map(p => ({
+        name: p.name, human: p.human, seatWind: p.seatWind,
+        hand: [...p.hand], melds: p.melds, discards: [...p.discards],
+      })),
+    };
+  }
 
   later(fn, ms) {
     const gen = this.gen;
@@ -62,7 +101,76 @@ class MahjongEngine {
 
   wallLeft() { return Math.max(0, this.wall.length - this.deadWall); }
 
-  // ---- drawing ----
+  // ---- who controls a seat ----
+  // Switch a seat between human and computer at any time (someone joins,
+  // leaves, or comes back). A computer player picks up wherever the human left off.
+  setHuman(seat, human, name) {
+    this.seats[seat].human = this.players[seat].human = !!human;
+    if (name) this.seats[seat].name = this.players[seat].name = name;
+    this.render();
+    if (!human) this.nudge(seat);
+  }
+
+  // If this seat is a computer player with something to do, do it.
+  nudge(seat, delay = 450) {
+    const p = this.players[seat];
+    if (this.roundOver || p.human) return;
+    if (this.phase === 'claim' && this.claim && this.claim.offers[seat] && !(seat in this.claim.answers)) {
+      this.claim.answers[seat] = this.botClaimAnswer(seat, this.claim.offers[seat], this.claim.tile);
+      this.settleClaim();
+      return;
+    }
+    if (this.phase === 'discard' && this.current === seat) {
+      if (isWinningHand(p.hand)) { this.tsumo(seat); return; }
+      const turn = this.turn;
+      this.later(() => {
+        if (turn !== this.turn || this.phase !== 'discard' || this.current !== seat || p.human) return;
+        this.discard(seat, bestDiscard(p.hand));
+      }, delay);
+    }
+  }
+
+  // ---- actions from human players ----
+  // action: 'tsumo' | 'ron' | 'pon' | 'kan' | 'pass' | 'next' | { type: 'discard', tile }
+  // Returns true if the action was legal and applied.
+  act(seat, action) {
+    const type = typeof action === 'string' ? action : action && action.type;
+    const p = this.players[seat];
+    if (!p) return false;
+
+    if (type === 'next') {
+      if (!this.roundOver) return false;
+      this.roundNum++;
+      this.newRound();
+      return true;
+    }
+    if (this.roundOver) return false;
+
+    if (type === 'discard' || type === 'tsumo') {
+      if (this.phase !== 'discard' || this.current !== seat) return false;
+      if (type === 'tsumo') {
+        if (!isWinningHand(p.hand)) return false;
+        this.tsumo(seat);
+        return true;
+      }
+      if (!p.hand.includes(action.tile)) return false;
+      this.discard(seat, action.tile);
+      return true;
+    }
+
+    if (type === 'ron' || type === 'pon' || type === 'kan' || type === 'pass') {
+      const c = this.claim;
+      if (this.phase !== 'claim' || !c || !c.offers[seat] || seat in c.answers) return false;
+      if (type !== 'pass' && !c.offers[seat][type]) return false;
+      c.answers[seat] = type;
+      if (type === 'pass') this.say(seat, 'You pass.', null);
+      this.settleClaim();
+      return true;
+    }
+    return false;
+  }
+
+  // ---- turns ----
   drawTile(playerIdx) {
     if (this.wall.length <= this.deadWall) {
       this.endRound(null, 'draw');
@@ -74,46 +182,40 @@ class MahjongEngine {
     return tile;
   }
 
-  // ---- human actions ----
-  humanDiscard(tileId) {
-    if (this.roundOver || this.phase !== 'discard' || this.current !== 0 || this.pendingClaim) return;
-    if (!this.players[0].hand.includes(tileId)) return;
-    this.discard(0, tileId);
+  startTurn(seat, firstOfRound) {
+    if (this.roundOver) return;
+    this.current = seat;
+    this.claim = null;
+    const tile = this.drawTile(seat);
+    if (!tile) return; // the wall ran out; drawTile ended the round
+    this.phase = 'discard';
+    this.turn++;
+    if (!firstOfRound) this.say(seat, `You draw ${tileName(tile)}.`, null);
+    this.render();
+    this.nudge(seat);
   }
 
-  humanTsumo() {
-    if (this.phase !== 'discard' || this.current !== 0 || this.roundOver) return;
-    if (isWinningHand(this.players[0].hand)) {
-      this.log('You win by tsumo!');
-      this.endRound(0, 'tsumo', { tile: this.drawnTile });
+  tsumo(seat) {
+    this.say(seat, 'You win by tsumo!', `${this.players[seat].name} wins by tsumo!`);
+    this.endRound(seat, 'tsumo', { tile: this.drawnTile });
+  }
+
+  // move to the next player's turn after a discard nobody claimed
+  advance(discarderIdx) {
+    if (this.roundOver) return;
+    const next = (discarderIdx + 1) % 4;
+    this.current = next;
+    this.phase = 'draw';
+    this.drawnTile = null;
+    this.claim = null;
+    this.render();
+    if (this.players[next].human) {
+      this.startTurn(next);
+    } else {
+      this.later(() => {
+        if (this.phase === 'draw' && this.current === next) this.startTurn(next);
+      }, 650);
     }
-  }
-
-  humanRon() {
-    if (!this.pendingClaim || !this.pendingClaim.options.ron) return;
-    const { by, from, tile } = this.pendingClaim;
-    this.declareRon(by, tile, from);
-  }
-
-  humanPon() {
-    if (!this.pendingClaim || !this.pendingClaim.options.pon) return;
-    const { by, from, tile } = this.pendingClaim;
-    this.declarePon(by, tile, from);
-  }
-
-  humanKan() {
-    if (!this.pendingClaim || !this.pendingClaim.options.kan) return;
-    const { by, from, tile } = this.pendingClaim;
-    this.declareKan(by, tile, from);
-  }
-
-  humanPass() {
-    if (!this.pendingClaim) return;
-    const { from, tile } = this.pendingClaim;
-    this.pendingClaim = null;
-    this.log('You pass.');
-    // the other players still get their chance at the tile
-    this.resolveClaims(from, tile, true);
   }
 
   // ---- discards & claims ----
@@ -126,53 +228,74 @@ class MahjongEngine {
     this.drawnTile = null;
     this.lastDiscard = { tile: tileId, from: playerIdx };
     p.discards.push(tileId);
-    this.log(`${playerIdx === 0 ? 'You discard' : p.name + ' discards'} ${tileName(tileId)}.`);
+    this.say(playerIdx, `You discard ${tileName(tileId)}.`, `${p.name} discards ${tileName(tileId)}.`);
     this.render();
-    this.resolveClaims(playerIdx, tileId, false);
+    this.openClaims(playerIdx, tileId);
   }
 
-  // Offer the discarded tile around the table: wins first, then pon/kan.
-  resolveClaims(from, tileId, skipHuman) {
-    // 1. Ron (any player whose hand + tile wins)
+  // Offer the discarded tile around the table. Computer players answer at
+  // once; humans are asked and the round waits for them.
+  openClaims(from, tileId) {
+    const offers = {}, answers = {};
+    const waiting = [];
     for (let i = 1; i <= 3; i++) {
       const q = (from + i) % 4;
-      if (q === 0 && skipHuman) continue;
-      if (!isWinningHand([...this.players[q].hand, tileId])) continue;
-      if (q === 0) {
-        const n = countTiles(this.players[0].hand)[tileId] || 0;
-        this.pendingClaim = { tile: tileId, from, by: 0, options: { ron: true, pon: n >= 2, kan: n >= 3 } };
-        this.phase = 'claim';
-        this.log(`You can win on ${tileName(tileId)}.`);
-        this.render();
-      } else {
-        this.declareRon(q, tileId, from);
-      }
-      return;
+      const p = this.players[q];
+      const n = countTiles(p.hand)[tileId] || 0;
+      const o = { ron: isWinningHand([...p.hand, tileId]), pon: n >= 2, kan: n >= 3 };
+      if (!o.ron && !o.pon) continue;
+      offers[q] = o;
+      if (p.human) waiting.push(q);
+      else answers[q] = this.botClaimAnswer(q, o, tileId);
     }
-    // 2. Pon / Kan
-    for (let i = 1; i <= 3; i++) {
-      const q = (from + i) % 4;
-      if (q === 0 && skipHuman) continue;
-      const n = countTiles(this.players[q].hand)[tileId] || 0;
-      if (n < 2) continue;
-      if (q === 0) {
-        this.pendingClaim = { tile: tileId, from, by: 0, options: { ron: false, pon: true, kan: n >= 3 } };
-        this.phase = 'claim';
-        this.log(`You can call pon on ${tileName(tileId)}.`);
-        this.render();
-        return;
-      } else if (this.aiWantsPon(q, tileId)) {
-        this.declarePon(q, tileId, from);
-        return;
-      }
+    if (Object.keys(offers).length === 0) { this.advance(from); return; }
+
+    const claim = { tile: tileId, from, offers, answers };
+    this.claim = claim;
+    this.phase = 'claim';
+    for (const q of waiting) {
+      this.say(q, `You can ${offers[q].ron ? 'win' : 'call pon'} on ${tileName(tileId)}.`, null);
     }
-    this.advanceAfterDiscard(from);
+    if (waiting.length && this.claimTimeoutMs) {
+      this.later(() => {
+        if (this.claim !== claim) return;
+        for (const q of Object.keys(claim.offers)) if (!(q in claim.answers)) claim.answers[q] = 'pass';
+        this.settleClaim();
+      }, this.claimTimeoutMs);
+    }
+    this.settleClaim();
+  }
+
+  botClaimAnswer(seat, offer, tileId) {
+    if (offer.ron) return 'ron';
+    return offer.pon && this.aiWantsPon(seat, tileId) ? 'pon' : 'pass';
   }
 
   aiWantsPon(playerIdx, tileId) {
     // Always take dragons and the seat wind (they score); otherwise call about half the time.
     if (tileId[0] === 'd' || tileId === 'w' + this.players[playerIdx].seatWind) return true;
     return Math.random() < 0.5;
+  }
+
+  // Decide the claim once enough answers are in. A win beats a set; if two
+  // players can win, the one who plays soonest after the discarder gets it.
+  settleClaim() {
+    const c = this.claim;
+    if (!c || this.phase !== 'claim') return;
+    const order = [1, 2, 3].map(i => (c.from + i) % 4).filter(q => c.offers[q]);
+    for (const q of order) {
+      if (!c.offers[q].ron) continue;
+      if (!(q in c.answers)) { this.render(); return; }       // still deciding, and has priority
+      if (c.answers[q] === 'ron') { this.declareRon(q, c.tile, c.from); return; }
+    }
+    for (const q of order) {
+      if (!c.offers[q].pon) continue;
+      if (!(q in c.answers)) { this.render(); return; }
+      if (c.answers[q] === 'kan') { this.declareKan(q, c.tile, c.from); return; }
+      if (c.answers[q] === 'pon') { this.declarePon(q, c.tile, c.from); return; }
+    }
+    this.claim = null; // everyone passed
+    this.advance(c.from);
   }
 
   takeFromDiscards(from, tileId) {
@@ -194,13 +317,14 @@ class MahjongEngine {
     this.takeFromDiscards(from, tileId);
     this.removeFromHand(p, tileId, 2);
     p.melds.push({ type: 'pon', tiles: [tileId, tileId, tileId] });
-    this.log(`${playerIdx === 0 ? 'You call' : p.name + ' calls'} pon on ${tileName(tileId)}.`);
-    this.pendingClaim = null;
+    this.say(playerIdx, `You call pon on ${tileName(tileId)}.`, `${p.name} calls pon on ${tileName(tileId)}.`);
+    this.claim = null;
     this.current = playerIdx;
     this.phase = 'discard';
     this.drawnTile = null;
+    this.turn++;
     this.render();
-    if (playerIdx !== 0) this.later(() => this.discard(playerIdx, bestDiscard(p.hand)), 700);
+    this.nudge(playerIdx, 700);
   }
 
   declareKan(playerIdx, tileId, from) {
@@ -208,8 +332,8 @@ class MahjongEngine {
     this.takeFromDiscards(from, tileId);
     this.removeFromHand(p, tileId, 3);
     p.melds.push({ type: 'kan', tiles: [tileId, tileId, tileId, tileId] });
-    this.log(`${playerIdx === 0 ? 'You call' : p.name + ' calls'} kan on ${tileName(tileId)}.`);
-    this.pendingClaim = null;
+    this.say(playerIdx, `You call kan on ${tileName(tileId)}.`, `${p.name} calls kan on ${tileName(tileId)}.`);
+    this.claim = null;
     this.current = playerIdx;
     // replacement draw from the back of the wall
     if (this.wall.length === 0) { this.endRound(null, 'draw'); return; }
@@ -217,60 +341,18 @@ class MahjongEngine {
     p.hand.push(tile);
     this.drawnTile = tile;
     this.phase = 'discard';
-    if (playerIdx === 0) this.log(`You draw a replacement tile: ${tileName(tile)}.`);
+    this.turn++;
+    this.say(playerIdx, `You draw a replacement tile: ${tileName(tile)}.`, null);
     this.render();
-    if (playerIdx !== 0) {
-      if (isWinningHand(p.hand)) {
-        this.log(`${p.name} wins by tsumo!`);
-        this.endRound(playerIdx, 'tsumo', { tile });
-      } else {
-        this.later(() => this.discard(playerIdx, bestDiscard(p.hand)), 700);
-      }
-    }
+    this.nudge(playerIdx, 700);
   }
 
   declareRon(playerIdx, tileId, from) {
-    this.pendingClaim = null;
+    this.claim = null;
     this.takeFromDiscards(from, tileId);
     this.players[playerIdx].hand.push(tileId);
-    this.log(`${playerIdx === 0 ? 'You win' : this.players[playerIdx].name + ' wins'} by ron!`);
+    this.say(playerIdx, 'You win by ron!', `${this.players[playerIdx].name} wins by ron!`);
     this.endRound(playerIdx, 'ron', { tile: tileId, from });
-  }
-
-  // move to next player's turn after a non-claimed discard
-  advanceAfterDiscard(discarderIdx) {
-    if (this.roundOver) return;
-    this.current = (discarderIdx + 1) % 4;
-    const next = this.current;
-    this.phase = 'draw';
-    this.drawnTile = null;
-    this.render();
-    if (next !== 0) {
-      this.later(() => this.aiTurn(next), 650);
-    } else {
-      const tile = this.drawTile(0);
-      if (tile) {
-        this.phase = 'discard';
-        this.log(`You draw ${tileName(tile)}.`);
-        this.render();
-      }
-    }
-  }
-
-  aiTurn(playerIdx) {
-    if (this.roundOver) return;
-    const p = this.players[playerIdx];
-    const tile = this.drawTile(playerIdx);
-    if (!tile) return; // exhaustive draw handled in drawTile
-    this.phase = 'discard';
-
-    if (isWinningHand(p.hand)) {
-      this.log(`${p.name} wins by tsumo!`);
-      this.endRound(playerIdx, 'tsumo', { tile });
-      return;
-    }
-    const best = bestDiscard(p.hand);
-    this.later(() => this.discard(playerIdx, best), 450);
   }
 
   // ---- round end & simple scoring ----
@@ -278,7 +360,7 @@ class MahjongEngine {
     if (this.roundOver) return;
     this.roundOver = true;
     this.phase = 'over';
-    this.pendingClaim = null;
+    this.claim = null;
     let msg;
     if (winnerIdx === null) {
       msg = 'The wall ran out, so this round is a draw.';
@@ -298,9 +380,10 @@ class MahjongEngine {
       }
       this.scores[winnerIdx] += points;
       this.winner = { idx: winnerIdx, type, yaku, han, points, tile: info.tile || null, from: info.from };
-      msg = `${winnerIdx === 0 ? 'You win' : p.name + ' wins'} with ${han} han (+${points} points)!`;
+      msg = `${p.name} wins with ${han} han (+${points} points)!`;
+      this.say(winnerIdx, `You win with ${han} han (+${points} points)!`, msg);
     }
-    this.log(msg);
+    if (winnerIdx === null) this.log(msg);
     this.roundResult = msg;
     this.render();
   }
@@ -313,14 +396,14 @@ class MahjongEngine {
     const counts = countTiles(all);
     const yaku = [{ name: 'Complete hand', han: 1 }];
 
-    if (type === 'tsumo') yaku.push({ name: 'Won on your own draw (tsumo)', han: 1 });
+    if (type === 'tsumo') yaku.push({ name: 'Won on own draw (tsumo)', han: 1 });
     if (p.melds.length === 0) yaku.push({ name: 'Concealed hand (no calls)', han: 1 });
 
     for (const d of DRAGONS) {
       if (counts['d' + d.key] >= 3) yaku.push({ name: `Set of ${d.name}s`, han: 1 });
     }
     if (counts['w' + p.seatWind] >= 3) {
-      yaku.push({ name: `Set of your seat wind (${WINDS.find(w => w.key === p.seatWind).name})`, han: 1 });
+      yaku.push({ name: `Set of seat wind (${WINDS.find(w => w.key === p.seatWind).name})`, han: 1 });
     }
 
     // all triplets: the concealed part is one pair plus triplets (calls are always triplets here)
