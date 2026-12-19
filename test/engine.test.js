@@ -3,9 +3,9 @@ const fs = require('fs');
 const path = require('path');
 global.setTimeout = (fn) => { fn(); }; // run timers immediately so a round plays out in one go
 const root = path.join(__dirname, '..');
-const code = ['js/tiles.js', 'js/hand.js', 'js/game.js']
+const code = ['js/tiles.js', 'js/hand.js', 'js/game.js', 'js/tutorial.js']
   .map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
-eval(code + '\n;globalThis.MahjongEngine = MahjongEngine; globalThis.START_SCORE = START_SCORE;');
+eval(code + '\n;globalThis.MahjongEngine = MahjongEngine; globalThis.START_SCORE = START_SCORE; globalThis.LESSONS = LESSONS;');
 
 let failures = 0;
 function assert(cond, msg) {
@@ -240,6 +240,54 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
   assert(d && d.seat === 0 && /^Ann discards/.test(d.other), 'a discard reads "You discard" to that seat and by name to the others');
   const draw = lines.find(l => l.you && /^You draw/.test(l.you));
   assert(draw && draw.seat === 1 && draw.other === null, 'what a player drew is only told to that player');
+}
+
+// --- The lessons agree with the game ---
+{
+  const flat = v => (Array.isArray(v) ? v : [v]);
+  let bad = 0;
+  for (const l of LESSONS) {
+    for (const g of l.groups) if (!g.tiles.every(isTileId)) bad++;
+    for (const q of l.quiz) {
+      if (!(q.answer >= 0 && q.answer < q.options.length)) bad++;
+      for (const g of q.show || []) if (!g.tiles.every(isTileId)) bad++;
+      for (const o of q.options) if (Array.isArray(o) && !o.every(isTileId)) bad++;
+    }
+  }
+  assert(bad === 0, 'every lesson tile is real and every quiz answer points at an option');
+  const find = text => LESSONS.flatMap(l => l.quiz).find(q => q.q.includes(text));
+  const handOf = q => q.show.flatMap(g => g.tiles);
+  const picked = q => flat(q.options[q.answer]);
+
+  let q = find('Which tile completes this hand');
+  assert(waitsFor(handOf(q)).join() === picked(q).join(), 'lesson: the "completes this hand" answer is the hand\'s only wait');
+  q = find('Which tiles finish the last set');
+  assert(waitsFor(handOf(q)).join() === picked(q).join(), 'lesson: the two-sided wait answer matches the hand\'s waits');
+  q = find('Which discard could you call pon on');
+  assert(q.options.filter(o => handOf(q).filter(t => t === o).length >= 2).join() === picked(q).join(), 'lesson: exactly one option is held twice');
+  q = find('How many han is it worth');
+  {
+    const e = new MahjongEngine({ seats: ALL_HUMAN });
+    e.players[1].hand = handOf(q); e.players[1].melds = [];
+    const han = e.scoreHand(1, 'tsumo').reduce((a, y) => a + y.han, 0);
+    assert(String(han) === q.options[q.answer], 'lesson: the han question matches what the game scores');
+    const before = [...e.scores];
+    e.endRound(1, 'tsumo', { tile: 's8' });
+    assert(before[0] - e.scores[0] === 400 * han, 'lesson: tsumo costs each other player 400 per han');
+    const r = new MahjongEngine({ seats: ALL_HUMAN });
+    r.players[1].hand = handOf(q);
+    const b2 = [...r.scores];
+    r.endRound(1, 'ron', { tile: 's8', from: 3 });
+    const ronHan = r.winner.han;
+    assert(b2[3] - r.scores[3] === 1000 * ronHan && r.scores[0] === b2[0], 'lesson: ron costs the discarder 1,000 per han and nobody else');
+  }
+  q = find('Which set scores an extra han');
+  {
+    const e = new MahjongEngine({ seats: ALL_HUMAN }); // seat 1 sits South in round 1
+    const withSet = set => { e.players[1].hand = ['m2','m3','m4','p3','p4','p5','s4','s5','s6','p8','p8']; e.players[1].melds = [{ type: 'pon', tiles: set }];
+      return e.scoreHand(1, 'ron').some(y => /seat wind/.test(y.name)); };
+    assert(e.players[1].seatWind === 'S' && q.options.map(withSet).join() === q.options.map((o, i) => i === q.answer).join(), 'lesson: only the South set scores for the South seat');
+  }
 }
 
 console.log(failures === 0 ? '\nALL TESTS PASSED' : `\n${failures} FAILURES`);
