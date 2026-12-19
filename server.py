@@ -35,6 +35,7 @@ MAX_MSGS = 30          # messages per POST (the game sends at most 20)
 HOST_MSGS = 250        # messages the host may send per RATE_SECONDS (it runs the game)
 GUEST_MSGS = 20        # messages anyone else may send per RATE_SECONDS
 JOIN_LIMIT = 10        # new browsers joining one table per RATE_SECONDS
+RECONNECT_LIMIT = 10   # times one browser may reconnect per RATE_SECONDS
 RATE_SECONDS = 5
 IO_TIMEOUT = 30        # seconds a read or write may stall before the connection is closed
 PING_SECONDS = 10      # keeps streams alive and notices browsers that left
@@ -42,7 +43,7 @@ PING_SECONDS = 10      # keeps streams alive and notices browsers that left
 ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send)$')
 KEY_RE = re.compile(r'^[A-Za-z0-9]{20,64}$')
 
-rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}, 'joins': [window_start, n]}
+rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}, 'joins': [window_start, n], 'reconnects': {id: [window_start, n]}}
 lock = threading.Lock()
 
 
@@ -181,23 +182,31 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if room is None:
                 if len(rooms) >= MAX_ROOMS:
                     return self.reply(503, {'error': 'too many tables'})
-                room = rooms[code] = {'peers': {}, 'host': me, 'rate': {}, 'joins': [0.0, 0]}
+                room = rooms[code] = {'peers': {}, 'host': me, 'rate': {}, 'joins': [0.0, 0], 'reconnects': {}}
             old = room['peers'].get(me)
             if old is None and len(room['peers']) >= MAX_PEERS:
                 return self.reply(403, {'error': 'table full'})
-            # Newcomers are limited per table; the host and anyone reconnecting are not.
-            if old is None and me != room['host'] and not within(room['joins'], 1, JOIN_LIMIT):
+            # Newcomers are limited per table. The host and anyone coming back skip
+            # that queue but may only reconnect so often.
+            known = old is not None or me == room['host']
+            if known:
+                ok = within(room['reconnects'].setdefault(me, [0.0, 0]), 1, RECONNECT_LIMIT)
+            else:
+                ok = within(room['joins'], 1, JOIN_LIMIT)
+            if not ok:
                 return self.reply(429, {'error': 'slow down'})
-            # forget the allowances of browsers that left a while ago
+            # forget the counters of browsers that left a while ago
             now = time.monotonic()
-            for pid in [p for p, r in room['rate'].items()
-                        if p not in room['peers'] and now - r[0] > RATE_SECONDS]:
-                del room['rate'][pid]
+            for counters in (room['rate'], room['reconnects']):
+                for pid in [p for p, r in counters.items()
+                            if p not in room['peers'] and now - r[0] > RATE_SECONDS]:
+                    del counters[pid]
             if old is not None:
                 old.drop()  # same browser reconnected: close its earlier stream
             room['peers'][me] = mine
             text = roster(room)
-            for other in list(room['peers'].values()):
+            # a reconnect changes nothing for the others, so only the newcomer is told
+            for other in ([mine] if old is not None else list(room['peers'].values())):
                 push(other, text)
         try:
             self.send_response(200)
