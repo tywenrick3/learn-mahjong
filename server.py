@@ -32,7 +32,7 @@ MAX_PEERS = 8          # browsers per table
 MAX_BODY = 64 * 1024   # bytes per POST
 MAX_QUEUE = 300        # messages waiting for one slow browser before it is dropped
 MAX_MSGS = 30          # messages per POST (the game sends at most 20)
-RATE_MSGS = 300        # messages one browser may send per RATE_SECONDS
+RATE_MSGS = 250        # messages a whole table may relay per RATE_SECONDS (kept below MAX_QUEUE)
 RATE_SECONDS = 5
 IO_TIMEOUT = 30        # seconds a read or write may stall before the connection is closed
 PING_SECONDS = 10      # keeps streams alive and notices browsers that left
@@ -40,7 +40,7 @@ PING_SECONDS = 10      # keeps streams alive and notices browsers that left
 ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send)$')
 KEY_RE = re.compile(r'^[A-Za-z0-9]{20,64}$')
 
-rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}}
+rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': [window_start, sent]}
 lock = threading.Lock()
 
 
@@ -61,11 +61,12 @@ def roster(room):
     return json.dumps({'peers': list(room['peers']), 'host': room['host']})
 
 
-def allow(room, me, n):
-    """True if this browser may send n more messages right now. The count is kept
-    per table and id, so reconnecting does not reset it."""
+def allow(room, n):
+    """True if this table may relay n more messages right now. One budget is shared
+    by the whole table, so new keys or reconnecting cannot raise it, and a browser
+    that is reading normally can never have its queue filled by other people."""
     now = time.monotonic()
-    rate = room['rate'].setdefault(me, [now, 0])
+    rate = room['rate']
     if now - rate[0] > RATE_SECONDS:
         rate[0], rate[1] = now, 0
     if rate[1] + n > RATE_MSGS:
@@ -152,7 +153,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             room = rooms.get(code)
             if not room or me not in room['peers']:
                 return self.reply(409, {'error': 'not at this table'})
-            if not allow(room, me, len(msgs)):
+            if not allow(room, len(msgs)):
                 return self.reply(429, {'error': 'slow down'})
             for msg in msgs:
                 if not isinstance(msg, dict):
@@ -173,10 +174,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if room is None:
                 if len(rooms) >= MAX_ROOMS:
                     return self.reply(503, {'error': 'too many tables'})
-                room = rooms[code] = {'peers': {}, 'host': me, 'rate': {}}
+                room = rooms[code] = {'peers': {}, 'host': me, 'rate': [0.0, 0]}
             old = room['peers'].get(me)
             if old is None and len(room['peers']) >= MAX_PEERS:
                 return self.reply(403, {'error': 'table full'})
+            if not allow(room, len(room['peers']) + 1):  # joining tells everyone at the table
+                if not room['peers']:
+                    del rooms[code]
+                return self.reply(429, {'error': 'slow down'})
             if old is not None:
                 old.drop()  # same browser reconnected: close its earlier stream
             room['peers'][me] = mine
