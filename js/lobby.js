@@ -20,7 +20,7 @@ const mp = {
 
   invitedTo() {
     const code = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
-    return /^[A-Z]{4}$/.test(code) ? code : null;
+    return /^[A-Z]{5}$/.test(code) ? code : null;
   },
 
   open() {
@@ -72,7 +72,7 @@ const mp = {
 
   create() {
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    this.code = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => letters[b % letters.length]).join('');
+    this.code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => letters[b % letters.length]).join('');
     history.replaceState(null, '', `?room=${this.code}`);
     this.join();
   },
@@ -163,9 +163,33 @@ const mp = {
     ui.startGame({
       seats: this.seats.map(s => ({ name: s.name, human: !!s.cid && !s.away })),
       claimTimeoutMs: CLAIM_SECONDS * 1000,
-      onState: view => net.send(null, { type: 'state', view }),
-      onLogEntry: entry => net.send(null, { type: 'log', entry }),
+      onState: view => this.eachGuest((cid, i) => net.send(cid, { type: 'state', view: this.viewFor(view, i) })),
+      onLogEntry: entry => this.eachGuest((cid, i) => {
+        const text = entry.seat === i ? entry.you : entry.other;
+        if (text) net.send(cid, { type: 'log', text });
+      }),
     });
+  },
+
+  // Every other person currently sitting at the table.
+  eachGuest(fn) {
+    this.seats.forEach((s, i) => { if (s.cid && s.cid !== net.id && !s.away) fn(s.cid, i); });
+  },
+
+  // What one seat is allowed to see: their own tiles, everyone's discards and
+  // called sets, and the winner's hand once the round is over.
+  viewFor(view, seat) {
+    const v = JSON.parse(JSON.stringify(view));
+    v.players.forEach((p, q) => {
+      const shown = q === seat || (v.roundOver && v.winner && v.winner.idx === q);
+      if (!shown) p.hand = p.hand.map(() => null);
+    });
+    if (v.current !== seat && !v.roundOver) v.drawnTile = null;
+    if (v.claim) {
+      for (const q of Object.keys(v.claim.offers)) if (Number(q) !== seat) v.claim.offers[q] = {};
+      for (const q of Object.keys(v.claim.answers)) if (Number(q) !== seat) v.claim.answers[q] = 'answered';
+    }
+    return v;
   },
 
   hostMessage(from, data) {
@@ -214,7 +238,7 @@ const mp = {
     } else if (data.type === 'state' && this.mode === 'playing' && this.validView(data.view)) {
       ui.renderBoard(data.view);
     } else if (data.type === 'log' && this.mode === 'playing') {
-      ui.addLog(data.entry);
+      ui.addLog({ seat: null, other: data.text });
     }
   },
 
@@ -222,9 +246,10 @@ const mp = {
   validView(v) {
     try {
       const tiles = arr => Array.isArray(arr) && arr.every(isTileId);
+      const hidden = arr => Array.isArray(arr) && arr.every(t => t === null || isTileId(t)); // other hands arrive blanked
       const tileOrNull = t => t === null || t === undefined || isTileId(t);
       return v && Array.isArray(v.players) && v.players.length === 4 &&
-        v.players.every(p => tiles(p.hand) && tiles(p.discards) && 'ESWN'.includes(p.seatWind) && p.seatWind.length === 1 &&
+        v.players.every(p => hidden(p.hand) && tiles(p.discards) && 'ESWN'.includes(p.seatWind) && p.seatWind.length === 1 &&
           Array.isArray(p.melds) && p.melds.every(m => tiles(m.tiles))) &&
         Array.isArray(v.scores) && v.scores.length === 4 &&
         [0, 1, 2, 3].includes(v.current) && tileOrNull(v.drawnTile) &&

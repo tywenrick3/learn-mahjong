@@ -3,7 +3,8 @@
 
 const net = {
   code: null,
-  id: null,
+  key: null,      // secret, proves to the server which browser this is
+  id: null,       // public id the server derives from the key; others see this
   host: null,     // id of the browser running the game
   peers: [],      // ids of everyone connected, including us
   es: null,
@@ -11,24 +12,25 @@ const net = {
   outbox: [],
   sending: false,
 
-  myId() {
+  myKey() {
     // per tab, and kept across a reload so you get your seat back
-    let id = sessionStorage.getItem('mj-id');
-    if (!id) {
-      const bytes = crypto.getRandomValues(new Uint8Array(12));
-      id = Array.from(bytes, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
-      sessionStorage.setItem('mj-id', id);
+    let key = sessionStorage.getItem('mj-key');
+    if (!key) {
+      const bytes = crypto.getRandomValues(new Uint8Array(28));
+      key = Array.from(bytes, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+      sessionStorage.setItem('mj-key', key);
     }
-    return id;
+    return key;
   },
 
-  url(what) { return `api/rooms/${this.code}/${what}?id=${this.id}`; },
+  url(what) { return `api/rooms/${this.code}/${what}?key=${this.key}`; },
 
   // handlers: { onOpen(), onRoster(), onMessage(from, data), onDown() }
   join(code, handlers) {
     this.leave();
     this.code = code;
-    this.id = this.myId();
+    this.key = this.myKey();
+    this.id = null;
     this.handlers = handlers;
     this.es = new EventSource(this.url('events'));
     this.es.onopen = () => handlers.onOpen && handlers.onOpen();
@@ -36,7 +38,9 @@ const net = {
     this.es.onmessage = e => {
       let m;
       try { m = JSON.parse(e.data); } catch (err) { return; }
-      if (Array.isArray(m.peers)) {
+      if (m.you) {
+        this.id = m.you;
+      } else if (Array.isArray(m.peers)) {
         this.peers = m.peers;
         this.host = m.host;
         handlers.onRoster && handlers.onRoster();

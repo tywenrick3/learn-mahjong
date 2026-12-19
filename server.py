@@ -4,50 +4,69 @@
 The relay knows nothing about mahjong. Browsers at the same table (a "room")
 each hold a stream open and receive whatever the others send:
 
-  GET  /api/rooms/CODE/events?id=ME   event stream of messages for ME
-  POST /api/rooms/CODE/send?id=ME     {"msgs": [{"to": ID or null, "data": ...}]}
+  GET  /api/rooms/CODE/events?key=SECRET   event stream of messages for this browser
+  POST /api/rooms/CODE/send?key=SECRET     {"msgs": [{"to": ID or null, "data": ...}]}
 
-The first browser into a room is its host; the game itself runs in the host's
-browser. Only Python's standard library is used.
+Each browser keeps a secret key. Its public id, the one other browsers see and
+address, is derived from the key here, so knowing someone's id is not enough to
+act as them. The first browser into a room is its host; the game itself runs
+in the host's browser. Only Python's standard library is used.
 
 Usage: server.py [--host 127.0.0.1] [--port 8765] [--dir FOLDER]
 """
 import argparse
 import functools
+import hashlib
 import http.server
 import json
 import os
 import queue
 import re
+import socket
 import threading
 from urllib.parse import parse_qs, urlparse
 
-MAX_ROOMS = 100        # tables open at once
+MAX_ROOMS = 50         # tables open at once
 MAX_PEERS = 8          # browsers per table
 MAX_BODY = 64 * 1024   # bytes per POST
 MAX_QUEUE = 300        # messages waiting for one slow browser before it is dropped
+IO_TIMEOUT = 30        # seconds a read or write may stall before the connection is closed
 PING_SECONDS = 10      # keeps streams alive and notices browsers that left
 
-ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{4})/(events|send)$')
-ID_RE = re.compile(r'^[A-Za-z0-9]{8,32}$')
+ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send)$')
+KEY_RE = re.compile(r'^[A-Za-z0-9]{20,64}$')
 
-rooms = {}                  # code -> {'peers': {id: Queue}, 'host': id}
+rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id}
 lock = threading.Lock()
+
+
+class Peer:
+    def __init__(self, sock):
+        self.q = queue.Queue(maxsize=MAX_QUEUE)
+        self.sock = sock
+
+    def drop(self):
+        """Close the connection; its stream thread then cleans up after itself."""
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
 
 
 def roster(room):
     return json.dumps({'peers': list(room['peers']), 'host': room['host']})
 
 
-def push(q, text):
+def push(peer, text):
     try:
-        q.put_nowait(text)
+        peer.q.put_nowait(text)
     except queue.Full:
-        pass  # that browser is not keeping up; its stream will be closed by the pinger
+        peer.drop()  # that browser is not keeping up
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     server_version = 'MahjongTeacher'
+    timeout = IO_TIMEOUT
 
     def log_message(self, fmt, *args):
         pass  # keep the journal quiet
@@ -70,10 +89,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         m = ROOM_RE.match(url.path)
         if not m:
             return None
-        me = parse_qs(url.query).get('id', [''])[0]
-        if not ID_RE.match(me):
-            self.reply(400, {'error': 'bad id'})
+        key = parse_qs(url.query).get('key', [''])[0]
+        if not KEY_RE.match(key):
+            self.reply(400, {'error': 'bad key'})
             return False
+        me = hashlib.sha256(key.encode()).hexdigest()[:16]  # public id
         return m.group(1), m.group(2), me
 
     def do_GET(self):
@@ -118,13 +138,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     continue
                 text = json.dumps({'from': me, 'data': msg.get('data')})
                 to = msg.get('to')
-                for pid, q in room['peers'].items():
+                for pid, peer in list(room['peers'].items()):
                     if pid != me and (to is None or to == pid):
-                        push(q, text)
+                        push(peer, text)
         self.reply(200, {'ok': True})
 
     def stream(self, code, me):
-        q = queue.Queue(maxsize=MAX_QUEUE)
+        mine = Peer(self.connection)
+        q = mine.q
+        q.put_nowait(json.dumps({'you': me}))  # tell the browser its public id
         with lock:
             room = rooms.get(code)
             if room is None:
@@ -135,10 +157,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if old is None and len(room['peers']) >= MAX_PEERS:
                 return self.reply(403, {'error': 'table full'})
             if old is not None:
-                push(old, None)  # same browser reconnected: close its earlier stream
-            room['peers'][me] = q
+                old.drop()  # same browser reconnected: close its earlier stream
+            room['peers'][me] = mine
             text = roster(room)
-            for other in room['peers'].values():
+            for other in list(room['peers'].values()):
                 push(other, text)
         try:
             self.send_response(200)
@@ -149,13 +171,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 try:
                     msg = q.get(timeout=PING_SECONDS)
                 except queue.Empty:
-                    if q.full():
-                        break
                     self.wfile.write(b': ping\n\n')
                     self.wfile.flush()
                     continue
-                if msg is None:
-                    break
                 self.wfile.write(b'data: ' + msg.encode() + b'\n\n')
                 self.wfile.flush()
         except OSError:
@@ -163,14 +181,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         finally:
             with lock:
                 room = rooms.get(code)
-                if room and room['peers'].get(me) is q:
+                if room and room['peers'].get(me) is mine:
                     del room['peers'][me]
                     if not room['peers']:
                         del rooms[code]
                     else:
                         # the host keeps the table even through a dropped connection
                         text = roster(room)
-                        for other in room['peers'].values():
+                        for other in list(room['peers'].values()):
                             push(other, text)
 
 
