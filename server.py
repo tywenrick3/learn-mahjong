@@ -1,25 +1,194 @@
 #!/usr/bin/env python3
-"""Simple dev server for the Mahjong Teacher app."""
-import http.server
-import socketserver
-import webbrowser
-import os
+"""Server for Mahjong Teacher: the game's files plus a message relay for tables.
 
-PORT = 8765
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+The relay knows nothing about mahjong. Browsers at the same table (a "room")
+each hold a stream open and receive whatever the others send:
+
+  GET  /api/rooms/CODE/events?id=ME   event stream of messages for ME
+  POST /api/rooms/CODE/send?id=ME     {"msgs": [{"to": ID or null, "data": ...}]}
+
+The first browser into a room is its host; the game itself runs in the host's
+browser. Only Python's standard library is used.
+
+Usage: server.py [--host 127.0.0.1] [--port 8765] [--dir FOLDER]
+"""
+import argparse
+import functools
+import http.server
+import json
+import os
+import queue
+import re
+import threading
+from urllib.parse import parse_qs, urlparse
+
+MAX_ROOMS = 100        # tables open at once
+MAX_PEERS = 8          # browsers per table
+MAX_BODY = 64 * 1024   # bytes per POST
+MAX_QUEUE = 300        # messages waiting for one slow browser before it is dropped
+PING_SECONDS = 10      # keeps streams alive and notices browsers that left
+
+ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{4})/(events|send)$')
+ID_RE = re.compile(r'^[A-Za-z0-9]{8,32}$')
+
+rooms = {}                  # code -> {'peers': {id: Queue}, 'host': id}
+lock = threading.Lock()
+
+
+def roster(room):
+    return json.dumps({'peers': list(room['peers']), 'host': room['host']})
+
+
+def push(q, text):
+    try:
+        q.put_nowait(text)
+    except queue.Full:
+        pass  # that browser is not keeping up; its stream will be closed by the pinger
+
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    server_version = 'MahjongTeacher'
+
+    def log_message(self, fmt, *args):
+        pass  # keep the journal quiet
+
     def end_headers(self):
-        self.send_header('Cache-Control', 'no-store')
+        # browsers and Cloudflare must check for a newer copy on every visit
+        self.send_header('Cache-Control', 'no-cache')
         super().end_headers()
 
-socketserver.ThreadingTCPServer.allow_reuse_address = True
-socketserver.ThreadingTCPServer.daemon_threads = True
-# 127.0.0.1 keeps the server reachable from this computer only
-with socketserver.ThreadingTCPServer(("127.0.0.1", PORT), Handler) as httpd:
-    print(f"Serving Mahjong Teacher at http://localhost:{PORT}")
-    webbrowser.open(f"http://localhost:{PORT}")
+    def reply(self, code, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def route(self):
+        url = urlparse(self.path)
+        m = ROOM_RE.match(url.path)
+        if not m:
+            return None
+        me = parse_qs(url.query).get('id', [''])[0]
+        if not ID_RE.match(me):
+            self.reply(400, {'error': 'bad id'})
+            return False
+        return m.group(1), m.group(2), me
+
+    def do_GET(self):
+        r = self.route()
+        if r is None:
+            if self.path.startswith('/api/'):
+                return self.reply(404, {'error': 'not found'})
+            return super().do_GET()
+        if r is False:
+            return
+        code, what, me = r
+        if what != 'events':
+            return self.reply(405, {'error': 'use POST'})
+        self.stream(code, me)
+
+    def do_POST(self):
+        r = self.route()
+        if not r:
+            if r is None:
+                self.reply(404, {'error': 'not found'})
+            return
+        code, what, me = r
+        if what != 'send':
+            return self.reply(405, {'error': 'use GET'})
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            length = -1
+        if length < 0 or length > MAX_BODY:
+            return self.reply(413, {'error': 'too large'})
+        try:
+            msgs = json.loads(self.rfile.read(length))['msgs']
+            assert isinstance(msgs, list)
+        except Exception:
+            return self.reply(400, {'error': 'bad message'})
+        with lock:
+            room = rooms.get(code)
+            if not room or me not in room['peers']:
+                return self.reply(409, {'error': 'not at this table'})
+            for msg in msgs:
+                if not isinstance(msg, dict):
+                    continue
+                text = json.dumps({'from': me, 'data': msg.get('data')})
+                to = msg.get('to')
+                for pid, q in room['peers'].items():
+                    if pid != me and (to is None or to == pid):
+                        push(q, text)
+        self.reply(200, {'ok': True})
+
+    def stream(self, code, me):
+        q = queue.Queue(maxsize=MAX_QUEUE)
+        with lock:
+            room = rooms.get(code)
+            if room is None:
+                if len(rooms) >= MAX_ROOMS:
+                    return self.reply(503, {'error': 'too many tables'})
+                room = rooms[code] = {'peers': {}, 'host': me}
+            old = room['peers'].get(me)
+            if old is None and len(room['peers']) >= MAX_PEERS:
+                return self.reply(403, {'error': 'table full'})
+            if old is not None:
+                push(old, None)  # same browser reconnected: close its earlier stream
+            room['peers'][me] = q
+            text = roster(room)
+            for other in room['peers'].values():
+                push(other, text)
+        try:
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream')
+            self.send_header('X-Accel-Buffering', 'no')
+            self.end_headers()
+            while True:
+                try:
+                    msg = q.get(timeout=PING_SECONDS)
+                except queue.Empty:
+                    if q.full():
+                        break
+                    self.wfile.write(b': ping\n\n')
+                    self.wfile.flush()
+                    continue
+                if msg is None:
+                    break
+                self.wfile.write(b'data: ' + msg.encode() + b'\n\n')
+                self.wfile.flush()
+        except OSError:
+            pass  # the browser went away
+        finally:
+            with lock:
+                room = rooms.get(code)
+                if room and room['peers'].get(me) is q:
+                    del room['peers'][me]
+                    if not room['peers']:
+                        del rooms[code]
+                    else:
+                        # the host keeps the table even through a dropped connection
+                        text = roster(room)
+                        for other in room['peers'].values():
+                            push(other, text)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--host', default='127.0.0.1')  # this computer only, unless told otherwise
+    ap.add_argument('--port', type=int, default=8765)
+    ap.add_argument('--dir', default=os.path.dirname(os.path.abspath(__file__)))
+    args = ap.parse_args()
+    http.server.ThreadingHTTPServer.daemon_threads = True
+    httpd = http.server.ThreadingHTTPServer(
+        (args.host, args.port), functools.partial(Handler, directory=args.dir))
+    print(f'Serving Mahjong Teacher at http://{args.host}:{args.port}', flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\nStopped.")
+        print('\nStopped.')
+
+
+if __name__ == '__main__':
+    main()

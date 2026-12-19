@@ -390,3 +390,37 @@ button.tile:hover { transform: translateY(calc(var(--tw) * -.16)); }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ---- Start screen and shared-table lobby ---- */
+#game-view.in-lobby { display: block; }
+#game-view.in-lobby > #board, #game-view.in-lobby > .side { display: none; }
+#game-view:not(.in-lobby) > #lobby { display: none; }
+.lobby { display: flex; justify-content: center; padding: 32px 0; }
+.lobby-card {
+  width: min(520px, 100%);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  padding: 28px 28px 24px;
+}
+.lobby-card h1 { font-family: var(--display); font-weight: 400; font-size: 2rem; line-height: 1.15; margin-bottom: 8px; }
+.lobby-card p { color: var(--muted); margin-bottom: 18px; }
+.lobby-card .hint { font-size: .92rem; margin-bottom: 12px; }
+.field { display: grid; gap: 6px; font-weight: 600; margin-bottom: 20px; }
+.field input, .share input {
+  font: inherit; color: var(--text); background: rgba(0, 0, 0, .25);
+  border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 0;
+}
+.lobby-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.seat-list { list-style: none; display: grid; gap: 8px; margin-bottom: 20px; }
+.seat-list li {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; border-radius: 10px; background: rgba(0, 0, 0, .2); font-weight: 600;
+}
+.seat-list li.bot { color: var(--muted); font-weight: 500; }
+.seat-list small { color: var(--muted); font-weight: 500; }
+.seat-list li.person small { color: var(--brass); }
+.share { display: flex; gap: 8px; margin-bottom: 14px; }
+.share input { flex: 1; }
+.net-note {
+  grid-column: 1 / -1; margin-bottom: 12px; padding: 10px 14px; border-radius: 10px;
+  background: rgba(224, 182, 90, .14); border: 1px solid var(--brass); color: var(--text);
+}

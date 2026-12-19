@@ -7,7 +7,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const navPlay = document.getElementById('nav-play');
 
   let tutorial = null;
-  let gameStarted = false;
   document.getElementById('brand-tile').innerHTML = tileHTML('dR');
 
   function showView(name) {
@@ -17,25 +16,17 @@ document.addEventListener('DOMContentLoaded', () => {
     navPlay.classList.toggle('active', name === 'game');
   }
 
+  function openPlay() {
+    showView('game');
+    mp.open();
+  }
+
   navTutorial.addEventListener('click', () => showView('tutorial'));
-  navPlay.addEventListener('click', () => {
-    if (!gameStarted) {
-      ui.init(document.getElementById('log'));
-      ui.startGame();
-      gameStarted = true;
-    }
-    showView('game');
-  });
+  navPlay.addEventListener('click', openPlay);
 
-  // Start tutorial
-  tutorial = new Tutorial(document.getElementById('lesson-container'), () => {
-    showView('game');
-    if (!gameStarted) {
-      ui.init(document.getElementById('log'));
-      ui.startGame();
-      gameStarted = true;
-    }
-  });
+  tutorial = new Tutorial(document.getElementById('lesson-container'), openPlay);
 
-  showView('tutorial');
+  // A link to a friend's table goes straight to the join screen.
+  if (mp.invitedTo()) openPlay();
+  else showView('tutorial');
 });

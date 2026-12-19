@@ -23,7 +23,9 @@
       <div id="lesson-container"></div>
     </section>
 
-    <section id="game-view" class="view hidden">
+    <section id="game-view" class="view hidden in-lobby">
+      <div id="net-note" class="net-note hidden" role="status"></div>
+      <div id="lobby" class="lobby"></div>
       <div id="board"></div>
       <aside class="side">
         <section class="panel" id="coach" aria-live="polite"></section>
@@ -40,6 +42,8 @@
   <script src="js/game.js"></script>
   <script src="js/tutorial.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/lobby.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

@@ -3,14 +3,23 @@
 // Seats are drawn relative to yours: you at the bottom, then anticlockwise.
 const REL_POS = ['bottom', 'right', 'top', 'left'];
 
+// Names and table data can come from other people's browsers, so anything that
+// ends up in HTML is cleaned first.
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cleanName = n => String(n || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16);
+
 const ui = {
   engine: null,   // the game, when it runs in this browser
   state: null,    // latest picture of the table (engine.view())
   seat: 0,        // which seat this browser is playing
+  remote: null,   // set when the game runs in someone else's browser: sends them our actions
+  inited: false,
   logEl: null,
   hints: true,
 
   init(logEl) {
+    if (this.inited) return;
+    this.inited = true;
     this.logEl = logEl;
     const board = document.getElementById('board');
     board.addEventListener('click', e => {
@@ -27,24 +36,37 @@ const ui = {
     });
   },
 
-  startGame() {
+  // Run a game in this browser. opts: { seats, claimTimeoutMs, onState(view), onLogEntry(entry) }
+  // The last two let a host pass everything on to the other players.
+  startGame(opts = {}) {
     this.logEl.innerHTML = '';
     this.seat = 0;
+    this.remote = null;
     this.engine = new MahjongEngine({
-      onRender: engine => this.renderBoard(engine.view()),
-      onLog: entry => this.addLog(entry),
+      seats: opts.seats,
+      claimTimeoutMs: opts.claimTimeoutMs,
+      onRender: engine => {
+        const v = engine.view();
+        if (opts.onState) opts.onState(v);
+        this.renderBoard(v);
+      },
+      onLog: entry => {
+        if (opts.onLogEntry) opts.onLogEntry(entry);
+        this.addLog(entry);
+      },
     });
   },
 
   // Everything the player does goes through here, as (seat, action).
   send(action) {
-    if (this.engine) this.engine.act(this.seat, action);
+    if (this.remote) this.remote(action);
+    else if (this.engine) this.engine.act(this.seat, action);
   },
 
   // Log entries carry two wordings; show the one meant for this seat.
   addLog(entry) {
-    const msg = entry.seat === this.seat ? entry.you : entry.other;
-    if (!msg) return;
+    const msg = entry && (entry.seat === this.seat ? entry.you : entry.other);
+    if (typeof msg !== 'string') return;
     const line = document.createElement('div');
     line.className = 'log-line';
     line.textContent = msg;
@@ -79,7 +101,7 @@ const ui = {
     return `<div class="seat seat-${this.posOf(i)} ${active ? 'active' : ''}">
       <div class="plate">
         <span class="wind" title="${w.name} seat">${w.symbol}</span>
-        <span class="who"><strong>${p.name}</strong><span class="pts">${engine.scores[i].toLocaleString()}</span></span>
+        <span class="who"><strong>${p.name}</strong><span class="pts">${Number(engine.scores[i]).toLocaleString()}</span></span>
       </div>
       <div class="backs" aria-label="${p.hand.length} hidden tiles">${tileBackHTML().repeat(p.hand.length)}</div>
       <div class="melds">${p.melds.map(m => this.renderMeld(m)).join('')}</div>
@@ -103,7 +125,7 @@ const ui = {
     };
     return `<div class="compass">
       ${cell(2)}${cell(3)}${cell(1)}${cell(0)}
-      <div class="c-mid"><strong>${engine.wallLeft}</strong><span>tiles left</span></div>
+      <div class="c-mid"><strong>${Number(engine.wallLeft)}</strong><span>tiles left</span></div>
     </div>`;
   },
 
@@ -111,6 +133,7 @@ const ui = {
     const board = document.getElementById('board');
     if (!board || !engine) return;
     this.state = engine;
+    engine.players.forEach(p => { p.name = cleanName(p.name) || 'Player'; });
     const me = this.seat;
     const you = engine.players[me];
     const myTurn = engine.phase === 'discard' && engine.current === me && !engine.roundOver;
@@ -184,7 +207,7 @@ const ui = {
           <div class="you-top">
             <div class="plate">
               <span class="wind" title="${w0.name} seat">${w0.symbol}</span>
-              <span class="who"><strong>You</strong><span class="pts">${engine.scores[me].toLocaleString()}</span></span>
+              <span class="who"><strong>You</strong><span class="pts">${Number(engine.scores[me]).toLocaleString()}</span></span>
             </div>
             ${actions}
           </div>
@@ -223,8 +246,8 @@ const ui = {
         <p>${how}</p>
         <div class="result-hand">${tiles}${p.melds.map(m => this.renderMeld(m)).join('')}</div>
         <table class="yaku">
-          ${w.yaku.map(y => `<tr><td>${y.name}</td><td>${y.han} han</td></tr>`).join('')}
-          <tr class="total"><td>Total: ${w.han} han</td><td>+${w.points.toLocaleString()}</td></tr>
+          ${w.yaku.map(y => `<tr><td>${esc(y.name)}</td><td>${Number(y.han)} han</td></tr>`).join('')}
+          <tr class="total"><td>Total: ${Number(w.han)} han</td><td>+${Number(w.points).toLocaleString()}</td></tr>
         </table>`;
     }
     return `<div class="result" role="dialog" aria-label="Round result">
