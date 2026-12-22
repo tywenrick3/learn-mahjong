@@ -37,13 +37,24 @@ const board = (() => {
   // Where die i of count lies: on the right for the person, on the left for the other side
   const dieSpot = (mine, i, count) => ({ x: (mine ? barX + BARW / 2 : SIDE) + 3 * PW + (i - (count - 1) / 2) * 66, y: H / 2 });
 
-  // The coach's arrow: a dashed red line on a pale one, so it shows on any light
-  function arrow(a, b) {
-    const reach = Math.hypot(b.x - a.x, b.y - a.y);
-    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + (a.y > H / 2 ? -1 : 1) * Math.min(230, 60 + reach * .35) };
-    const d = `M${a.x} ${a.y}Q${mid.x} ${mid.y} ${b.x} ${b.y}`;
-    return `<path d="${d}" style="stroke:var(--coach-halo)" stroke-width="10"/><path d="${d}" style="stroke:var(--coach)" stroke-width="5" stroke-dasharray="10 9"/>
-      <circle cx="${b.x}" cy="${b.y}" r="${R - 5}" style="stroke:var(--coach-halo)" stroke-width="10"/><circle cx="${b.x}" cy="${b.y}" r="${R - 5}" style="stroke:var(--coach)" stroke-width="5"/>`;
+  // The coach's arrow: from the edge of the checker that moves to the edge of a
+  // ring where it lands, red on a pale rim so it shows in any light. It bows
+  // toward the middle of the board. When several go the same way, it says how many.
+  const LAND = R - 6, HEAD = 21;
+  function arrow(a, b, n) {
+    const reach = Math.hypot(b.x - a.x, b.y - a.y), across = (a.y > H / 2) !== (b.y > H / 2);
+    const bow = across ? Math.min(50, reach * .14) : Math.max(66, Math.min(190, reach * .42)), side = a.y > H / 2 ? -1 : 1;
+    const mid = across ? { x: (a.x + b.x) / 2 - (b.y - a.y) / reach * bow, y: (a.y + b.y) / 2 + (b.x - a.x) / reach * bow } : { x: (a.x + b.x) / 2, y: (side < 0 ? Math.min(a.y, b.y) : Math.max(a.y, b.y)) + side * bow };
+    const on = t => ({ x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * mid.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * mid.y + t * t * b.y });
+    const when = (from, step, c, far) => { let t = from; while (t > 0 && t < 1 && Math.hypot(on(t).x - c.x, on(t).y - c.y) < far) t += step; return t; };
+    const start = when(.005, .005, a, R + 3), end = when(.995, -.005, b, LAND + 7), neck = when(end, -.005, b, LAND + 7 + HEAD * .8);
+    const xy = q => `${q.x.toFixed(1)} ${q.y.toFixed(1)}`, tip = on(end), turn = Math.atan2(b.y - tip.y, b.x - tip.x), ux = Math.cos(turn), uy = Math.sin(turn); // the head points into the ring
+    const wing = k => xy({ x: tip.x - ux * HEAD - uy * 13 * k, y: tip.y - uy * HEAD + ux * 13 * k });
+    const line = `M${Array.from({ length: 25 }, (_, i) => xy(on(start + (Math.max(start, neck) - start) * i / 24))).join('L')}L${xy({ x: tip.x - ux * HEAD * .7, y: tip.y - uy * HEAD * .7 })}`, head = `M${xy(tip)}L${wing(1)}L${wing(-1)}Z`, top = on((start + neck) / 2);
+    const red = 'stroke:var(--coach)', pale = 'stroke:var(--coach-halo)', ring = `<circle cx="${b.x}" cy="${b.y}" r="${LAND}"`;
+    return [`${ring} style="${pale}" stroke-width="9"/><path d="${line}" style="${pale}" stroke-width="13"/><path d="${head}" style="${pale};fill:var(--coach-halo)" stroke-width="7"/>`,
+      `${ring} style="${red}" stroke-width="4.5"/><path d="${line}" style="${red}" stroke-width="7"/><path d="${head}" style="${red};fill:var(--coach)" stroke-width="1"/>${
+        n > 1 ? at(top, `<circle r="20" style="fill:var(--coach);${pale}" stroke-width="3"/><text y="7" text-anchor="middle" style="fill:var(--coach-halo);font:700 21px var(--body)">×${n}</text>`) : ''}`];
   }
 
   // Marks for where the chosen checker can go
@@ -103,16 +114,18 @@ const board = (() => {
 
     if (t.hint) {
       const now = [...pos]; // follow the steps so that later ones start and land on the right spot
-      let h = '';
+      const ways = new Map(); // one arrow for all that go the same way
       for (const { from, to } of t.hint) {
         const a = spot(placeOf(from), Math.max(0, now[from] - 1), Math.max(1, now[from]));
         now[from]--;
         if (now[to] < 0 && to > 0) now[to] = 0;
         const b = to === 0 ? { x: trayX, y: H * .75 } : spot(to, now[to], now[to] + 1);
         if (to > 0) now[to]++;
-        h += arrow(a, b);
+        const way = ways.get(`${from}-${to}`);
+        if (way) way.n++; else ways.set(`${from}-${to}`, { a, b, n: 1 });
       }
-      s += `<g fill="none" stroke-linecap="round" pointer-events="none">${h}</g>`;
+      const drawn = [...ways.values()].map(w => arrow(w.a, w.b, w.n)), h = [0, 1].map(k => drawn.map(d => d[k]).join('')).join(''); // every rim lies under every arrow
+      s += `<g fill="none" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">${h}</g>`;
     }
 
     // clear areas on top that take the taps: a whole half-column per point
