@@ -54,14 +54,16 @@
   .go-pile { min-height: 1.5em; flex-wrap: nowrap; } .go-pile .go-disc { width: .95em; height: .95em; margin-left: -10px; } .go-pile small { flex-basis: auto; margin-left: 6px; white-space: nowrap; }
 }
 @media (max-width: 600px), (max-height: 480px) { .dl-foot .lk-btn { padding-inline: 6px; white-space: nowrap; } }
-@media (max-width: 600px) { #over { padding: 0 14px 14px; } .go-letters text { font-size: 3.6px; } }
+@media (max-width: 600px) { #over { padding: 0 14px 14px; } #over .lk-paper { grid-template-columns: minmax(0, 1fr); padding: 14px 18px; } #over .dl-buttons { grid-area: auto; justify-content: start; margin-top: 10px; } .go-letters text { font-size: 3.6px; } }
 @media (max-height: 700px) and (max-width: 600px) { .go-who > span:not(.go-pile) { display: none; } .go-board { width: min(100%, calc(100vh - 300px)); } }
 @media (max-height: 480px) and (min-width: 561px) {
   .go-room { grid-template-columns: minmax(74px, 1fr) calc(100svh - 56px) minmax(74px, 1fr); gap: 8px; }
   .go-board { grid-area: auto; width: 100%; min-width: 0; }
   .go-who, .go-who.me { grid-row: auto; font-size: .85rem; } .go-who strong { font-size: 1rem; gap: 6px; } .go-who.me { align-self: end; padding-bottom: 14px; }
   .go-pile { flex-wrap: wrap; } .go-pile small { flex-basis: calc(100% + 10px); }
-  #over .lk-paper { display: block; } #over .dl-buttons { margin-top: 10px; justify-content: start; }
+  #over { grid-column: 2; width: auto; height: auto; padding: 0 0 14px; overflow: visible; }
+  #over .lk-paper { display: block; padding: 12px 14px; } #over .dl-buttons { margin-top: 10px; justify-content: start; }
+  .dl-main:has(#over > *) { grid-template-rows: auto auto 1fr; } .dl-main:has(#over > *) #table { grid-row: 1 / 4; } .dl-side { grid-column: 2; }
   .dl-table:has(#over > *) .dl-foot { display: flex; }
 }
 

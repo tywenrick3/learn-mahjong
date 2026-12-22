@@ -141,19 +141,11 @@ const lake = {
       <path d="M4-52Q8-65 24-64T46-52ZM18-34Q24-46 40-44T60-33ZM-26-31Q-20-42-8-40T8-30Z"/></g>`,
   },
 
-  // The castle in chess: towers with rook tops on a rock. It stands on (x, y), 128 wide
-  castle: (x, y, k) => {
-    const top = (l, w, t) => { const n = Math.round(w / 8), s = w / (n * 2 - 1); return Array.from({ length: n }, (_, i) => `M${l + i * s * 2} ${t - 7}h${s}v8h${-s}Z`).join(''); };
-    const tower = (l, w, h) => `M${l} 0V${-h}H${l + w}V0ZM${l - 3} ${-h}h${w + 6}v-7h${-w - 6}Z${top(l - 3, w + 6, -h - 7)}`;
-    return `<g transform="translate(${x} ${y}) scale(${k})"><g class="lk-flag"><path d="M0-128V-98" style="stroke:var(--near)" stroke-width="2.5"/><path d="M1-128L23-120L1-112Z" style="fill:var(--sun)"/></g>
-      <path d="${tower(-17, 34, 88)}${tower(-60, 22, 50)}${tower(38, 22, 58)}M-40 0V-30H40V0Z${top(-38, 76, -30)}" style="fill:var(--snow)"/>
-      <path d="M-9 0V-14Q-9-23 0-23T9-14V0ZM-51-24h4v-11h-4ZM47-30h4v-11h-4ZM-8-46h4v-12h-4ZM4-46h4v-12h-4Z" style="fill:var(--near)"/><path class="lk-lamp" d="M-3-66h6v-12h-6Z" style="fill:var(--near)"/></g>`;
-  },
-  // An arched stone bridge from x to z, its road h above the water
-  bridge(x, z, y, h, n) {
-    const w = (z - x) / n, arch = Array.from({ length: n }, (_, i) => `H${x + i * w + 4}V${y - 2}Q${x + i * w + 5} ${y - h + 5} ${x + (i + .5) * w} ${y - h + 5}T${x + (i + 1) * w - 4} ${y - 2}V${y}`).join('');
-    return `<path d="M${x} ${y}${arch}H${z}V${y - h}H${x}Z" style="fill:var(--snow)"/><path d="M${x} ${y - h}H${z}" style="stroke:var(--near)" stroke-width="2.5"/>`;
-  },
+  // The castle in chess: a tall keep, a tower topped like a rook, and a small one.
+  // It stands on (x, y), about 116 wide, and its walls run on below so the rock can rise in front
+  castle: (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><g class="lk-flag"><path d="M1-151L25-143L1-135Z" style="fill:var(--sun)"/><path d="M0-152V-124" style="stroke:var(--near)" stroke-width="2.5"/></g>
+      <path d="M-15 24V-94H15V24ZM-52 24V-46H-57V-68H-48V-59H-42V-68H-33V-59H-27V-68H-18V-46H-23V-26H34V-52H54V24Z" style="fill:var(--snow)"/>
+      <path d="M-21-92L0-134L21-92ZM29-50L44-80L59-50Z" style="fill:var(--near)"/><path class="lk-lamp" d="M-5-58V-70Q-5-76 0-76T5-70V-58Z" style="fill:var(--near)"/></g>`,
 
   // Scenery as an SVG that fills its box, cropped from the bottom up.
   // place: 'lake' (backgammon), 'harbour' (mahjong), 'pier' (cribbage), 'hill' (hanafuda), 'isles' (go) or 'keep' (chess)
@@ -186,11 +178,11 @@ const lake = {
         ${[[60, 74, 42], [196, 60, 58], [452, 84, 30], [676, 62, 46], [892, 84, 62], [1000, 70, 42]].map(a => river.peak(150, ...a, 'far')).join('')}${p('M0 146H1020V170H0Z', 'water')}
         ${[[56, 50, 32], [116, 40, 52], [764, 46, 40], [824, 52, 60], [886, 38, 30]].map(a => river.peak(150, ...a, 'near')).join('')}
         ${p('M212 152Q240 136 300 136H372Q424 138 446 152Z', 'near')}${river.pavilion(310, 137, .86)}${river.pine(368, 139, .74)}`,
-      keep: `<circle cx="604" r="22" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 90px)"/>
-        ${p('M0 118L90 92L176 116L262 78L352 118L470 96L560 122L690 90L790 118L896 84L1020 116V150H0Z', 'far')}${p('M0 146H1020V170H0Z', 'water')}
-        ${this.bridge(424, 706, 152, 12, 9)}${p('M0 170V134Q70 118 128 136T214 170Z', 'near')}${p('M690 170Q716 128 800 126T1020 104V170Z', 'near')}
-        ${p('M282 154L300 142L318 139L330 133H392L406 138L428 140L450 154Z', 'near')}${this.castle(361, 134, .5)}
-        ${[[824, 128, 26], [846, 126, 38], [872, 125, 30], [946, 118, 40], [970, 116, 28]].map(a => pine(...a)).join('')}`,
+      keep: `<circle cx="560" r="22" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 88px)"/>
+        ${p('M0 126L110 104L200 128L300 112L400 136L520 128L640 138L760 104L860 126L950 100L1020 116V150H0Z', 'far')}${p('M0 146H1020V170H0Z', 'water')}
+        ${p('M0 158V136L62 126L128 146L166 158Z', 'near')}${p('M700 158L764 142L830 137L904 120L1020 108V158Z', 'near')}
+        ${this.castle(330, 145, .31)}${p('M236 158L262 148L288 145L306 140L328 143L350 139L366 144L398 147L432 158Z', 'near')}
+        ${[[846, 135, 22], [864, 131, 32], [882, 127, 25]].map(a => pine(...a)).join('')}`,
     };
     return `<svg class="lk-scene" viewBox="0 0 1020 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="170"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>

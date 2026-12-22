@@ -58,14 +58,14 @@
   };
 
   SCENES.chess = () => {
-    // the squares lie on the water below the castle
-    const squares = [0, 1].flatMap(y => [0, 1, 2, 3, 4, 5].map(x => `<rect x="${16 + x * 48}" y="${394 + y * 48}" width="48.4" height="48.4" style="fill:var(--${(x + y) % 2 ? 'p1' : 'p2'})"/>`)).join('');
+    // the lake is the board: only every other square is drawn on it. The knight has the king in check
+    const S = 56, squares = [0, 1].flatMap(y => [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7].filter(x => (x + y) % 2).map(x => `<rect x="${76 + x * S}" y="${382 + y * S}" width="${S}" height="${S}" style="fill:var(--p1)"/>`)).join('');
     const FOOT = 'M22 90V83Q22 78 28 78H72Q78 78 78 83V90Z', PAWN = 'M50 20A14.5 14.5 0 0 1 58.6 46.2H65V53H58.5Q59 66 69 78H31Q41 66 41.5 53H35V46.2H41.4A14.5 14.5 0 0 1 50 20Z',
       KNIGHT = 'M30 78Q31 65 41 57Q47 52 46.5 46Q41 51 33 52L27 58Q19 57 17 49L31 29Q33 19 43 16L46 9L54 17Q75 24 76 54Q76.5 68 72 78Z', KING = 'M46 7H54V14H61V21H54V29Q57 32 58 35Q74 27 80 40Q84 53 69 63L71 78H29L31 63Q16 53 20 40Q26 27 42 35Q43 32 46 29V21H39V14H46Z';
-    const man = (x, y, body, dark) => at(17 + x * 48, 393 + y * 48, `<g style="fill:var(--${dark ? 'ink' : 'paper'});stroke:var(--${dark ? 'paper' : 'ink'})" stroke-width="5" stroke-linejoin="round"><path d="${FOOT}"/><path d="${body}"/></g>${body === KNIGHT ? `<circle cx="39" cy="32" r="3.4" style="fill:var(--${dark ? 'paper' : 'ink'})"/>` : ''}`, ' scale(.47)');
-    return `<circle cx="72" cy="186" r="32" style="fill:var(--sun)"/>${p('M0 322L54 286L104 318L176 270L250 322L320 290V380H0Z', 'far')}${lake.bridge(-20, 110, 384, 20, 4)}
-      ${p('M66 384L98 352L128 344L146 330H226L246 342L276 350L318 384Z', 'near')}${lake.castle(187, 331, 1.18)}${pine(282, 368, 36)}${pine(300, 376, 50)}
-      ${squares}<g class="hm-float">${man(1, 0, PAWN, 1)}${man(3, 0, KING, 1)}${man(4, 1, PAWN, 1)}${man(2, 1, KNIGHT)}${man(4, 0, PAWN, 1)}${man(1, 1, PAWN)}</g>`;
+    const man = (x, y, body, dark) => at(76 + x * S, 381 + y * S, `<g style="fill:var(--${dark ? 'ink' : 'paper'});stroke:var(--${dark ? 'paper' : 'ink'})" stroke-width="5" stroke-linejoin="round"><path d="${FOOT}"/><path d="${body}"/></g>${body === KNIGHT ? `<circle cx="39" cy="32" r="3.4" style="fill:var(--${dark ? 'paper' : 'ink'})"/>` : ''}`, ' scale(.56)');
+    return `${p('M0 300L52 272L104 306L176 312L262 268L320 298V380H0Z', 'far')}
+      ${lake.castle(166, 296, 1.12)}${p('M22 382L62 334L88 322L104 300L138 304L164 290L198 296L226 292L244 318L272 334L306 382Z', 'near')}
+      ${squares}<g class="hm-float">${man(2, 0, KING, 1)}${man(1, 0, PAWN, 1)}${man(2, 1, PAWN, 1)}${man(0, 1, KNIGHT)}</g>`;
   };
 
   const GAMES = [
