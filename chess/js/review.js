@@ -168,7 +168,7 @@ const review = {
       if (!analysis.bad(a)) { this.seen.add(i); this.solved(); }
     } catch (err) { a.failed = true; }
     a.busy = false;
-    if (this.attempt === a) { if (!a.failed && !analysis.bad(a)) sfx.play('win'); this.render(); }
+    if (this.attempt === a) { if (!a.failed && !analysis.bad(a)) sfx.play('turn'); this.render(); }
   },
   sound(took) { sfx.play(took ? 'hit' : 'place', { option: took ? 'capture' : 'chess' }); },
 

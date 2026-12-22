@@ -32,7 +32,7 @@ const cribbage = {
     const frames = [];
     for (let n = from; n < 121; n++) frames.push({ transform: `${spot(n)} scale(1)` }, { transform: `${spot(n + .5 > 120 ? 121 : n)} scale(1.5)` });
     show.move(peg, [...frames, { transform: `${spot(121)} scale(1)` }], { duration: walk, delay: 200 });
-    for (let i = 1; i <= steps; i++) show.at(200 + i * 115 - 25, () => sfx.play('lift', { strength: i === steps ? 1 : .5 }));
+    for (let i = 1; i <= steps; i++) show.at(200 + i * 115 - 25, () => sfx.play('peg', { strength: i === steps ? 1 : .5 }));
     show.move(peg, [{ transform: spot(121) }, { transform: `${spot(121)} scale(1.9)` }, { transform: spot(121) }], { duration: 420, delay: 200 + walk, fill: 'none', easing: 'ease-in-out' });
     show.at(200 + walk, () => shell.sing(v));
     if (won) show.at(300 + walk, () => this.beam(show));
@@ -51,6 +51,7 @@ const cribbage = {
 
   // One card at a time, and whoever is not dealing gets the first
   gap: 75,
+  sample: 'card',
   dealing(v) {
     if (v.phase !== 'discard' || v.crib.length || v.hands.some(h => h.length !== 6)) return null;
     const of = row => [...document.querySelectorAll(`#table ${row} .card`)], mine = of('.cb-hand').map(el => ({ el, turn: 'last' })), theirs = of('.cb-them').map(el => ({ el }));
@@ -91,7 +92,7 @@ const cribbage = {
     if (v.phase === 'play') { shell.act({ type: 'play', card: c }); return; }
     if (v.phase !== 'discard') return;
     this.picked = this.picked.includes(c) ? this.picked.filter(x => x !== c) : [...this.picked.slice(-1), c];
-    sfx.play('lift');
+    sfx.play('cardlift');
     shell.render();
   },
 
@@ -113,7 +114,7 @@ const cribbage = {
     const missed = v.show.items.map(i => (KIND[i.kind] || '').toLowerCase());
     shell.advice = n === right ? { symbol: '✓', title: 'You counted it exactly', text: right ? `${points(right)}, all found.` : 'Nothing there, and you saw it.' }
       : { title: `It is worth ${right}`, text: n < right ? `You found ${n}. Go down the list and tap each line to see its cards: ${list([...new Set(missed)])}. Going in the same order every time, fifteens, then runs, then pairs, stops you missing any.` : `You counted ${n}. Something was counted twice, or a set does not quite add up. Tap a line to see its cards.` };
-    sfx.play('place');
+    sfx.play('peg');
     shell.render();
   },
 
@@ -122,15 +123,15 @@ const cribbage = {
     const mine = e.seat === v.me, who = mine ? 'You' : shell.them(), s = mine ? '' : 's';
     const got = e.items && e.items.length ? ` and score${s} ${Number(e.points) || 0} for ${list(e.items.map(i => NOUN[i.kind] || ''))}` : '';
     switch (e.type) {
-      case 'discard': return { say: mine ? 'You threw two cards.' : `${who} threw two cards.`, sound: 'place', pace: 450 };
-      case 'cut': return { say: e.points ? `The starter is a jack: ${mine ? 'you get' : `${who} gets`} 2 for dealing.` : '', sound: 'place', pace: e.points ? 1500 : 700 };
-      case 'play': return { say: `${mine ? 'You make' : `${who} makes`} ${Number(e.count) || 0}${got}.`, sound: e.points ? 'hit' : 'place', pace: e.points ? 1200 : 650 };
+      case 'discard': return { say: mine ? 'You threw two cards.' : `${who} threw two cards.`, sound: 'card', pace: 450 };
+      case 'cut': return { say: e.points ? `The starter is a jack: ${mine ? 'you get' : `${who} gets`} 2 for dealing.` : '', sound: 'cardturn', pegs: e.points > 0, pace: e.points ? 1500 : 700 };
+      case 'play': return { say: `${mine ? 'You make' : `${who} makes`} ${Number(e.count) || 0}${got}.`, sound: 'card', pegs: e.points > 0, pace: e.points ? 1200 : 650 };
       case 'go': return { say: mine ? 'You cannot play without passing 31, so you say “go”.' : `${who} say${s} “go”: nothing fits under 31.`, pace: 1300 };
-      case 'last': return { say: `${mine ? 'You take' : `${who} takes`} 1 for the last card.`, pace: 1300 };
+      case 'last': return { say: `${mine ? 'You take' : `${who} takes`} 1 for the last card.`, pegs: true, pace: 1300 };
       case 'fresh': return { say: 'The count starts again from nothing.', pace: 500 };
-      case 'show': return { say: '', sound: 'place', pace: 300 };
+      case 'show': return { say: '', sound: 'card', pegs: e.points > 0 && !this.covering(v), pace: 300 };
       case 'ready': return { say: mine ? `Waiting for ${shell.them()}.` : '' };
-      case 'deal': this.reset(); return { say: mine ? 'Your deal.' : `${who} deal${s}.`, sound: 'place', pace: 300 };
+      case 'deal': this.reset(); return { say: mine ? 'Your deal.' : `${who} deal${s}.`, sound: 'cardshuffle', pace: 300 };
     }
     return null;
   },

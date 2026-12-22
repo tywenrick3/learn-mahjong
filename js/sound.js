@@ -31,13 +31,22 @@ const sfx = (() => {
       go: { name: 'Go stone', clips: 1 }, domino: { name: 'Dominoes', clips: 2 }, felt: FELT } },
     turn: { game: 'backgammon', name: 'Your turn', about: 'When the computer has finished', options: {
       knock: { name: 'Two soft knocks', clips: 1 }, marimba: { name: 'Marimba', clips: 1 }, thumb: { name: 'Thumb piano', clips: 1 }, kalimba: { name: 'Kalimba', clips: 1 }, felt: FELT } },
+    // cards: paper and a table, and one shuffle made from nothing but noise and fading tones
+    cardshuffle: { game: 'cards', name: 'Shuffle', about: 'Small packets, hand to hand', options: { hand: { name: 'Hand to hand', clips: 1 } } },
+    card: { game: 'cards', name: 'Play a card', about: 'Also each card of the deal, very quietly', options: { table: { name: 'Card on a table', clips: 4 } } },
+    cardlift: { game: 'cards', name: 'Pick up a card', about: 'Nearly silent', options: { paper: { name: 'Paper brush', clips: 1 } } },
+    cardturn: { game: 'cards', name: 'Turn over a card', about: 'From the deck', options: { page: { name: 'Thick page', clips: 1 } } },
+    cardtake: { game: 'cards', name: 'Take cards', about: 'One card takes another', options: { two: { name: 'Card on a table, twice', clips: 4 } } },
+    peg: { game: 'cards', name: 'Move a peg', about: 'Points in cribbage', options: { wood: { name: 'Deep wooden tap', clips: 5 } } },
     win: { name: 'You win', about: 'In both games', options: {
       marimba: { name: 'Marimba', clips: 1 }, thumb: { name: 'Thumb piano', clips: 1 }, kalimba: { name: 'Kalimba', clips: 1 }, felt: FELT } },
     lose: { name: 'You lose', about: 'In both games', options: {
       marimba: { name: 'Marimba', clips: 1 }, thumb: { name: 'Thumb piano', clips: 1 }, kalimba: { name: 'Kalimba', clips: 1 }, felt: FELT } },
   };
-  const SUGGESTED = { shuffle: 'go', deal: 'domino', draw: 'domino', discard: 'domino', call: 'go', dice: 'wood', lift: 'disc', place: 'disc', hit: 'crisp', off: 'crisp', turn: 'felt', win: 'felt', lose: 'felt' };
-  const CARDS = ['lift', 'place', 'hit', 'turn']; // what the card games borrow
+  const SUGGESTED = { shuffle: 'go', deal: 'domino', draw: 'domino', discard: 'domino', call: 'go', dice: 'wood', lift: 'disc', place: 'disc', hit: 'crisp', off: 'crisp', turn: 'felt', win: 'felt', lose: 'felt',
+    cardshuffle: 'hand', card: 'table', cardlift: 'paper', cardturn: 'page', cardtake: 'two', peg: 'wood' };
+  // What each page borrows from other games, and with which recordings
+  const BORROWS = { cards: { turn: 'felt' }, go: { lift: 'go', place: 'go', hit: 'go', turn: 'felt' }, chess: { lift: 'chess', place: 'chess', hit: 'capture', turn: 'felt' } };
   const fileFor = (action, option, i) => `${action}-${option}-${i + 1}.wav`;
 
   // ---- Felt: worked out as plain numbers (also runs in Node, for the test) ----
@@ -108,7 +117,9 @@ const sfx = (() => {
 
   // ---- playing ----
   const GAME = typeof document === 'undefined' ? null : document.currentScript.dataset.game; // none: a page about every game
-  const needed = Object.keys(ACTIONS).filter(a => !GAME || !ACTIONS[a].game || ACTIONS[a].game === GAME || (GAME === 'cards' && CARDS.includes(a)));
+  const borrowed = BORROWS[GAME] || {};
+  const needed = Object.keys(ACTIONS).filter(a => !GAME || !ACTIONS[a].game || ACTIONS[a].game === GAME || a in borrowed);
+  const picked = a => borrowed[a] || prefs.picks[a];
   const HERE = typeof document === 'undefined' ? '' : new URL('../sounds/', document.currentScript.src).href;
   let ctx = null, thrown = null, clock = null; // clock: { at, time }, to notice an engine that has stopped
   const loaded = {}; // 'place-go' -> promise of its buffers; ready ones are also in `ready`
@@ -142,7 +153,7 @@ const sfx = (() => {
     if (!ctx) {
       ctx = new Audio();
       if (prefs.on) { // fetch what the game will need
-        for (const a of needed) load(a, prefs.picks[a]).catch(() => {});
+        for (const a of needed) load(a, picked(a)).catch(() => {});
         if (needed.includes('dice')) load('dice', 'bounce').catch(() => {});
       }
     }
@@ -153,7 +164,7 @@ const sfx = (() => {
 
   // Fetch the chosen recordings early, so that even the first throw is heard
   if (typeof window !== 'undefined' && prefs.on) window.addEventListener('load', () => {
-    for (const [a, pick] of [...needed.map(a => [a, prefs.picks[a]]), ...(needed.includes('dice') ? [['dice', 'bounce']] : [])]) {
+    for (const [a, pick] of [...needed.map(a => [a, picked(a)]), ...(needed.includes('dice') ? [['dice', 'bounce']] : [])]) {
       const o = ACTIONS[a].options[pick];
       for (let i = 0; o && !o.felt && i < o.clips; i++) fetch(HERE + fileFor(a, pick, i)).catch(() => {});
     }
@@ -164,7 +175,7 @@ const sfx = (() => {
   function play(what, settings = {}) {
     const { strength = 1, option, after = 0, force = false, asked = performance.now() } = settings;
     const action = what === 'throw' || what === 'rattle' ? 'dice' : what;
-    let pick = option || prefs.picks[action];
+    let pick = option || picked(action);
     const o = ACTIONS[action].options[pick];
     if (!o || (!prefs.on && !force) || !ctx) return;
     if (what === 'throw' ? !o.whole : what === 'dice' && o.whole) return; // the other kind of dice sound covers it
@@ -176,12 +187,14 @@ const sfx = (() => {
     }
     const src = ctx.createBufferSource(), gain = ctx.createGain();
     src.buffer = list[Math.floor(Math.random() * list.length)];
-    if (['dice', 'lift', 'place', 'deal', 'draw', 'discard'].includes(what)) src.playbackRate.value = .97 + Math.random() * .06;
+    if (['dice', 'lift', 'place', 'deal', 'draw', 'discard', 'card', 'cardlift', 'cardturn', 'cardtake', 'peg'].includes(what)) src.playbackRate.value = .97 + Math.random() * .06;
     gain.gain.value = strength;
     src.connect(gain).connect(ctx.destination);
     src.start(ctx.currentTime + after);
-    if (what === 'throw' || what === 'shuffle') thrown = gain;
+    if (what === 'throw' || what === 'shuffle' || what === 'cardshuffle') thrown = gain;
   }
+  // Would this be heard right now, and for how many seconds? 0 if not
+  const lasts = what => { const list = ready[`${what}-${picked(what)}`]; return prefs.on && ctx && ctx.state === 'running' && list ? list[0].duration : 0; };
   function hush() { // a skipped throw or shuffle stops sounding too
     if (thrown) thrown.gain.setTargetAtTime(0, ctx.currentTime, .03);
     thrown = null;
@@ -193,11 +206,11 @@ const sfx = (() => {
     el.addEventListener('change', () => {
       prefs.on = el.checked;
       save();
-      if (prefs.on) wake().then(() => load(sample, prefs.picks[sample])).then(() => play(sample)).catch(() => {});
+      if (prefs.on) wake().then(() => load(sample, picked(sample))).then(() => play(sample)).catch(() => {});
     });
   }
 
-  return { box, ACTIONS, SUGGESTED, prefs, save, wake, load, play, hush, felt, fileFor };
+  return { box, ACTIONS, SUGGESTED, prefs, save, wake, load, play, lasts, hush, felt, fileFor };
 })();
 
 if (typeof module !== 'undefined') module.exports = sfx;

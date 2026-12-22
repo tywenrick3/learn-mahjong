@@ -29,7 +29,7 @@ for (const [action, { options }] of Object.entries(sfx.ACTIONS)) {
     if (!o.felt) { used.add(name); if (!fs.existsSync(path.join(DIR, name))) { assert(false, `${name} exists`); continue; } }
     const m = o.felt ? measure(sfx.felt(action, 44100, random), 44100) : measure(...wav(path.join(DIR, name)));
     assert(m.peak > .01 && m.peak <= .901 && m.end < .003, `${name} is clean (peak ${m.peak.toFixed(2)}, end ${m.end.toFixed(4)})`);
-    assert(m.first < (action === 'shuffle' ? .12 : .03), // a shuffle swells in
+    assert(m.first < (action === 'shuffle' || action === 'cardshuffle' ? .12 : action === 'cardlift' ? .06 : .03), // a shuffle swells in, and so does paper
       `${name} starts at once (${m.first.toFixed(3)} s)`);
     row.push([m.loud, name]);
   }

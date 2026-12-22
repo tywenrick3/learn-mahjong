@@ -182,7 +182,7 @@ const review = {
       const moves = this.known.get(i), mine = moves.find(m => same(m.position, a.game.position));
       const cost = Math.max(0, moves[0].equity - mine.equity);
       a.result = { cost, ...coach.compare(t.before, moves[0].position, a.game.position, cost, [moves[0].probabilities, mine.probabilities]) };
-      if (a.result.grade === 'best' || a.result.grade === 'fine') { this.seen.add(i); sfx.play('win'); }
+      if (a.result.grade === 'best' || a.result.grade === 'fine') { this.seen.add(i); sfx.play('turn'); }
     } catch (err) {
       a.result = { failed: true };
     }

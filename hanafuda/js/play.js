@@ -38,6 +38,7 @@ const hanafuda = {
 
   // Four to one player, four to the table, four to the other, twice over
   gap: 42,
+  sample: 'card',
   dealing(v) {
     if (v.phase !== 'play' || v.field.length !== 8 || v.hands.some(h => h.length !== 8) || v.taken.some(t => t.length)) return null;
     const of = row => [...document.querySelectorAll(`#table ${row} .card`)], mine = of('.hf-hand').map(el => ({ el, turn: 'last' })), theirs = of('.hf-back').map(el => ({ el })), table = of('.hf-field').map(el => ({ el, turn: 'now' }));
@@ -88,7 +89,7 @@ const hanafuda = {
     if (!v.hands[v.me].includes(c)) return;
     if (this.held === c) { const fits = hana.matches(v.field, c); if (fits.length !== 2) { this.put(v); return; } }
     this.held = this.held === c ? null : c;
-    sfx.play('lift');
+    sfx.play('cardlift');
     shell.render();
   },
   put(v, take) { const card = this.held, fits = hana.matches(v.field, card); this.held = null; shell.act({ type: 'play', card, take: fits.length === 2 ? take : undefined }); },
@@ -116,14 +117,14 @@ const hanafuda = {
   told(e, v) {
     const mine = e.seat === v.me, who = mine ? 'You' : shell.them(), s = mine ? '' : 's', ok = c => Number.isInteger(c) && c >= 0 && c < 48;
     switch (e.type) {
-      case 'lay': return ok(e.card) ? { say: `${who} play${s} ${draw.name(e.card)}.`, sound: 'place', pace: 620 } : null;
-      case 'flip': return ok(e.card) ? { say: `${who} turn${s} over ${draw.name(e.card)}.`, sound: 'place', pace: 820 } : null;
-      case 'take': return { sound: 'hit', pace: 480 };
+      case 'lay': return ok(e.card) ? { say: `${who} play${s} ${draw.name(e.card)}.`, sound: 'card', pace: 620 } : null;
+      case 'flip': return ok(e.card) ? { say: `${who} turn${s} over ${draw.name(e.card)}.`, sound: 'cardturn', pace: 820 } : null;
+      case 'take': return { sound: 'cardtake', pace: 480 };
       case 'set': return { say: `${who} ${mine ? 'have' : 'has'} a set: ${points(Number(e.points) || 0)}.`, pace: 1100 };
       case 'koi': return { say: `${who} say${s} “koi-koi” and play${s} on.`, sound: 'turn', pace: 1300 };
       case 'end': return { say: '', pace: 200 };
       case 'ready': return { say: mine ? `Waiting for ${shell.them()}.` : '' };
-      case 'deal': this.reset(); return { say: `${who} go${mine ? '' : 'es'} first.`, sound: 'place', pace: 500 };
+      case 'deal': this.reset(); return { say: `${who} go${mine ? '' : 'es'} first.`, sound: 'cardshuffle', pace: 500 };
     }
     return null;
   },

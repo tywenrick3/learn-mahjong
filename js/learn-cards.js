@@ -8,7 +8,7 @@ const cardStage = {
   // game: { key, lessons, ready, scene, card(c, opts), above(step), name(c), sounds: [pick up, put down] }
   // Cards are picked by their place, as a hand may hold the same tile twice.
   start(game) {
-    this.game = { sounds: ['lift', 'place'], ...game };
+    this.game = { sounds: ['cardlift', 'card'], ...game };
     lake.picker($('light'));
     $('scene').innerHTML = lake.scene(game.scene);
     $('table').addEventListener('click', e => {

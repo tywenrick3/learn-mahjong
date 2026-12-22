@@ -55,6 +55,7 @@ function redraw(el, html, from = () => null) {
 // Send cards out from the deck, one after another. Resolves when they lie still;
 // skip() puts them all in place at once.
 function dealOut(cards, deck, gap) {
+  const shuffle = sfx.lasts('cardshuffle') * 1000, each = Math.max(1, Math.round(80 / gap)); // a sound for each card, or for every other one if they fly fast
   const d = deck.getBoundingClientRect(), timers = [], FLY = 300, at = (ms, fn) => timers.push(setTimeout(fn, ms));
   const turn = el => { // over on its long side: edge on, then the face
     el.animate([{ transform: 'none' }, { transform: 'scaleX(.04)' }], { duration: 90, easing: 'ease-in' }).onfinish = () => {
@@ -63,21 +64,27 @@ function dealOut(cards, deck, gap) {
     };
   };
   for (const { el } of cards) el.getAnimations().forEach(a => a.cancel()); // redraw() may be moving the same cards from the last hand
-  let done;
+  let done, mix = null;
   const over = new Promise(r => { done = r; });
   cards.forEach(({ el, turn: when }, i) => {
-    const b = el.getBoundingClientRect(), start = i * gap;
+    const b = el.getBoundingClientRect(), start = shuffle + i * gap;
     if (when) el.classList.add('down');
     el.style.zIndex = 3;
     el.animate([{ transform: `translate(${d.left + d.width / 2 - b.left - b.width / 2}px, ${d.top + d.height / 2 - b.top - b.height / 2}px) scale(${d.height / b.height})`, opacity: 0 }, { opacity: 1, offset: .05 }, { transform: 'none', opacity: 1 }],
       { duration: FLY, delay: start, fill: 'backwards', easing: 'cubic-bezier(.2, .7, .3, 1)' });
-    at(start + FLY * .55, () => sfx.play('lift', { strength: .55 }));
+    if (i % each === 0) at(start + FLY * .55, () => sfx.play('card', { strength: .45 * (1 - .8 * i / cards.length) })); // fading away
     if (when === 'now') at(start + FLY, () => turn(el));
   });
-  const out = (cards.length - 1) * gap + FLY, last = cards.filter(c => c.turn === 'last');
+  if (shuffle) { // the deck passes from hand to hand while it is heard
+    sfx.play('cardshuffle');
+    mix = deck.animate([{ transform: 'none' }, { transform: 'translateX(9px) rotate(2deg)', offset: .45 }, { transform: 'none' }], { duration: shuffle / 5, iterations: 5, easing: 'ease-in-out' });
+  }
+  const out = shuffle + (cards.length - 1) * gap + FLY, last = cards.filter(c => c.turn === 'last');
   last.forEach(({ el }, i) => at(out + 60 + i * 35, () => turn(el)));
   const skip = () => {
     timers.forEach(clearTimeout);
+    sfx.hush();
+    if (mix) mix.cancel();
     for (const { el } of cards) { el.getAnimations().forEach(a => a.cancel()); el.classList.remove('down'); el.style.zIndex = ''; }
     done();
   };
@@ -115,7 +122,7 @@ const shell = {
     for (const b of boxes) b.checked = 'off' in b.dataset ? prefs[b.dataset.pref] === true : prefs[b.dataset.pref] !== false; // data-off: off until chosen
     const keep = () => { store.set(`${this.key}-prefs`, Object.fromEntries([['level', $('level').value], ...boxes.map(b => [b.dataset.pref, b.checked])])); this.render(); };
     [$('level'), ...boxes].forEach(b => b.addEventListener('change', keep));
-    sfx.box($('sound'), 'place');
+    sfx.box($('sound'), game.sample || 'place');
     window.addEventListener('pointerdown', () => { this.keys = false; });
     for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { this.skipped = Boolean(this.deal); if (this.deal) this.deal.skip(); }, true);
     document.addEventListener('click', e => {
@@ -189,6 +196,7 @@ const shell = {
         continue;
       }
       if (t && t.sound) sfx.play(t.sound, { option: t.clip });
+      if (t && t.pegs) sfx.play('peg', { after: t.sound ? .4 : 0 });
       if (t && t.pace && !this.hold) await wait(calm ? t.pace * .7 : t.pace);
       if (run !== this.run) return;
     }
