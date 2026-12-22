@@ -59,7 +59,7 @@ const board = (() => {
 
   // table: { position, off: [mine, theirs], dice: [{ n, used }], diceMine,
   //   sources: [index], selected: index|null, targets: [index] (0 = bear off),
-  //   last: [{ from, to }] in this viewer's numbering, hint: [{ from, to }] }
+  //   last: [{ from, to }] in this viewer's numbering, lastMine, hint: [{ from, to }] }
   function draw(t) {
     const pos = t.position;
     let s = '';
@@ -90,7 +90,7 @@ const board = (() => {
         let extra = '';
         if (top && t.selected === i) extra = `<circle r="${R - 9}" fill="none" style="stroke:var(--paper)" stroke-width="5"/>`;
         else if (top && mine && t.selected == null && t.sources.includes(i)) extra = '<circle r="6" style="fill:var(--paper)"/>';
-        else if (top && !mine && (t.last || []).some(m => m.to === i)) extra = `<circle r="${R - 10}" fill="none" style="stroke:var(--ink)" stroke-width="3"/>`;
+        else if (top && mine === Boolean(t.lastMine) && (t.last || []).some(m => m.to === i)) extra = `<circle r="${R - 10}" fill="none" style="stroke:var(--${mine ? 'paper' : 'ink'})" stroke-width="3"/>`;
         s += at(spot(placeOf(i), k, n), `<g>${checker(mine, extra)}</g>`, top ? `data-top="${i}"` : '');
       }
     }

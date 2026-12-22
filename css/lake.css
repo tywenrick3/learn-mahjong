@@ -65,6 +65,7 @@
   font: 700 1rem/1.2 var(--body); min-height: 44px; padding: 10px 18px; cursor: pointer;
   color: inherit; background: transparent; border: 2px solid currentColor; border-radius: var(--round);
 }
+a.lk-btn { display: inline-block; text-decoration: none; }
 .lk-btn.primary { background: var(--ink); color: var(--paper); border-color: var(--paper); }
 .lk-btn:disabled { opacity: .45; cursor: default; }
 

@@ -45,14 +45,23 @@ mover travels from 24 down to 1. After a turn the position is flipped.
 3. **Built. Playable board.** Solo game against the computer, with undo before
    confirming, and a saved record of the game.
    *Done when* a full game can be finished on desktop and phone.
-4. **Review.** Win-chance graph, a grade for each move, the reason, luck shown
-   apart from skill, and "try again" on the three worst moves.
-   *Done when* a finished game can be reviewed start to finish. Show friends here.
+4. **Built. Review.** `review.html`: the scenery becomes a graph of your chance
+   of winning, dice and moves are weighed apart, and you can try your three
+   costliest moves again before being shown the answer. `js/analysis.js` does the
+   sums. Luck is the best play of a roll compared with the chances just before it,
+   which needs one engine answer per turn; averaging all 21 rolls took over a
+   minute and came out within about 0.03 points of it.
+   *Still to do:* show friends here.
 5. **Friend tables.** Done. `js/table.js` keeps the whole game in both
    browsers, checks every move, and recovers from dropouts; `js/friends.js` is
    the invitation. One browser rolls the dice, which is fine among friends but
    is not cheat-proof. The coach stays out of friend games.
-6. **Lessons**, in the same format as mahjong's.
+6. **Learn, next after the review.** Backgammon gets Learn and Play side by side,
+   like mahjong. Learn starts from zero for someone who has never seen a board,
+   with practice on the real board, and leads into a first game. This is the
+   heart of the site, not an extra: every game needs it.
+   *Done when* a complete beginner can go from the first lesson to finishing a
+   game without outside help.
 7. **Doubling cube**, with review of double and take decisions.
 8. **Later:** habits across games, AI follow-up questions, and a similar review
    for mahjong.

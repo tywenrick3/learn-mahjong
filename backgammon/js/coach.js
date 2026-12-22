@@ -284,10 +284,12 @@ const coach = (() => {
 
   const LABELS = { best: 'Best move', fine: 'Fine', mistake: 'Mistake', blunder: 'Blunder' };
 
+  const gradeOf = loss => (loss < 0.02 ? 'best' : loss < 0.05 ? 'fine' : loss < 0.10 ? 'mistake' : 'blunder');
+
   // Grade a played move against the engine's best. `loss` is equity lost.
   function compare(before, best, played, loss) {
     const same = best.join() === played.join();
-    const grade = same || loss < 0.02 ? 'best' : loss < 0.05 ? 'fine' : loss < 0.10 ? 'mistake' : 'blunder';
+    const grade = same ? 'best' : gradeOf(loss);
     if (same) return { grade, label: LABELS.best, text: 'This is the move the engine would choose too.' };
     if (grade === 'best') return { grade, label: 'As good as best', text: 'The engine rates this about the same as its own first choice.' };
     const found = differences(features(before, best), features(before, played), best, played);
@@ -328,7 +330,7 @@ const coach = (() => {
     return texts.map((t, i) => i && texts[0].startsWith('The better move') ? t.replace(/^The better move/, 'The better move also') : t);
   }
 
-  return { shots, features, explain, compare };
+  return { shots, features, explain, compare, gradeOf, LABELS };
 })();
 
 if (typeof module !== 'undefined') module.exports = { coach };

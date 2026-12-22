@@ -1,0 +1,29 @@
+/* review.css — the game review. The scenery is the graph: the ridge is your
+   chance of winning. */
+#graph { height: clamp(120px, 17vw, 180px); cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+#graph svg { display: block; width: 100%; height: 100%; }
+#graph .tag { font: 700 13px var(--body); fill: #22304a; text-anchor: middle; }
+.rv-main .bg-foot { min-height: 76px; }
+
+#panel p + p { margin-top: 8px; }
+#panel .bg-buttons { margin-top: 14px; }
+#panel h3 { font: 700 1.05rem/1.3 var(--body); margin: 18px 0 6px; }
+.rv-verdict { display: inline-block; min-width: 1.6em; margin-right: 8px; padding: 0 6px; text-align: center; font: 700 1rem/1.6 var(--body); color: var(--paper); background: #22304a; border-radius: var(--round); }
+
+/* dice and play: each bar grows from the middle toward whoever it helped */
+.rv-bars { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; margin: 14px 0 10px; }
+.rv-bars .ends { grid-column: 2; display: flex; justify-content: space-between; font-size: .9rem; color: var(--muted); }
+.rv-bars .ends + span { grid-column: 3; }
+.rv-bars b { font-weight: 700; }
+.rv-bars .bar { position: relative; height: 18px; border: solid #22304a; border-width: 0 2px; background: linear-gradient(#22304a, #22304a) center / 2px 100% no-repeat; }
+.rv-bars .bar i { position: absolute; top: 3px; bottom: 3px; background: #22304a; }
+.rv-bars .num { font-variant-numeric: tabular-nums; text-align: right; }
+
+.rv-worst { display: grid; gap: 8px; padding: 0; list-style: none; }
+.rv-worst button { width: 100%; min-height: 44px; display: flex; gap: 10px; align-items: center; padding: 8px 10px; font: inherit; text-align: left; color: inherit; background: none; border: 2px solid var(--line); border-radius: var(--round); cursor: pointer; }
+.rv-worst button:hover { border-color: #22304a; }
+.rv-worst .cost { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+.rv-path { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 12px 0 0; padding-top: 10px; border-top: 2px solid var(--line); }
+.rv-path dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+#pick[hidden] { display: none; }

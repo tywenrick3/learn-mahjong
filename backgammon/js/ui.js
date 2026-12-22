@@ -366,7 +366,7 @@ const ui = {
     return moves.find((m, i) => (r -= weights[i]) <= 0) || moves[0];
   },
 
-  // Keep finished games for the review to come.
+  // Keep finished games for review.html.
   ended() {
     if (this.game.phase !== 'over') return;
     sfx.play(this.game.result.winner === this.me ? 'win' : 'lose', { after: .4 });
@@ -456,7 +456,8 @@ const ui = {
       : r.value === 2 ? `${won ? Them : 'You'} had not taken any checkers off yet, so the win counts double.`
       : `${won ? Them : 'You'} had taken none off and still had one on the bar or in ${won ? 'your' : `${them}’s`} home, so the win counts triple.`;
     $('result').innerHTML = `<div class="lk-paper" role="dialog" aria-label="Game over"><h2>${won ? `You win${how}` : `${Them} wins${how}`}</h2><p>${why}</p>
-      ${this.table ? friends.again() : '<button type="button" class="lk-btn primary" data-do="newGame">Play again</button>'}</div>`;
+      ${this.table ? friends.again() : '<button type="button" class="lk-btn primary" data-do="newGame">Play again</button>'}
+      <a class="lk-btn" href="review.html" ${this.table ? 'target="_blank"' : ''}>Review this game</a></div>`;
   },
 };
 
