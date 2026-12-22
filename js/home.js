@@ -1,5 +1,5 @@
 // home.js — the games as places in one landscape. The horizon runs across all
-// four panels; what stands on it, and what floats in front, belongs to the game.
+// the panels; what stands on it, and what floats in front, belongs to the game.
 
 (() => {
   const p = (d, c) => `<path d="${d}" style="fill:var(--${c})"/>`;
@@ -46,6 +46,15 @@
         ${line('M330 60Q270 74 236 116', 'near', 9)}${line('M286 76Q262 60 238 62', 'near', 5)}${flower(236, 118, 1.35)}${flower(262, 92, 1.1)}${flower(238, 62, 1.25)}${flower(296, 66, 1.2)}
         <g class="hm-float">${card(100, -7, `<g transform="translate(0 -6)">${line('M0 34V-4', 'ink', 3)}${p('M0-24Q20-18 14 4Q0 10-14 4Q-20-18 0-24Z', 'near')}</g>`)}${card(162, 2, `<circle cy="-12" r="15" style="fill:var(--sun);stroke:var(--ink)" stroke-width="2.5"/>${p('M-24 39Q-24 8 0 8T24 39Z', 'near')}`)}${card(224, 8, [[-8, -18], [9, -2], [-6, 16]].map(([x, y]) => at(x, y, [0, 72, 144, 216, 288].map(a => `<ellipse cy="-6" rx="4.4" ry="6" transform="rotate(${a})" style="fill:var(--near)"/>`).join(''))).join(''))}</g>`;
     },
+    go: () => {
+      // the still water between the islands is the board
+      const isle = (x, w, h) => p(`M${x - w} 382Q${x - w * .94} ${382 - h} ${x - w * .2} ${382 - h}T${x + w} 382Z`, 'near');
+      const grid = [28, 76, 124, 172, 220, 268].map(x => `M${x} 412V508`).join('') + [412, 460, 508].map(y => `M28 ${y}H268`).join('');
+      const stone = (x, y, dark) => `<circle cx="${28 + x * 48}" cy="${412 + y * 48}" r="21" style="fill:var(--${dark ? 'ink' : 'paper'});stroke:var(--${dark ? 'paper' : 'ink'})" stroke-width="2.5"/>`;
+      return `<circle cx="222" cy="196" r="34" style="fill:var(--sun)"/>${p('M0 326Q70 288 150 316T320 300V380H0Z', 'far')}
+        ${isle(84, 74, 74)}${isle(236, 56, 44)}${isle(168, 20, 18)}${[[46, 322, 78], [72, 312, 112], [100, 312, 86], [122, 330, 52], [226, 342, 62], [246, 342, 44], [166, 366, 30]].map(a => pine(...a)).join('')}
+        ${line(grid, 'p2', 2.5)}<g class="hm-float">${stone(1, 0, 1)}${stone(2, 0, 0)}${stone(2, 1, 1)}${stone(3, 1, 0)}${stone(4, 0, 1)}${stone(4, 1, 0)}</g>`;
+    },
   };
 
   const GAMES = [
@@ -53,6 +62,7 @@
     { id: 'backgammon', name: 'Backgammon', about: 'Race your checkers home past theirs. For two.', learn: 'backgammon/learn.html', play: 'backgammon/' },
     { id: 'cribbage', name: 'Cribbage', about: 'Count your cards and peg to 121. For two.', learn: 'cribbage/learn.html', play: 'cribbage/' },
     { id: 'hanafuda', name: 'Hanafuda', about: 'Match flower cards by their month. For two.', learn: 'hanafuda/learn.html', play: 'hanafuda/' },
+    { id: 'go', name: 'Go', about: 'Surround more of the board than they do. For two.', learn: 'go/learn.html', play: 'go/' },
   ];
 
   lake.picker(document.getElementById('light'));

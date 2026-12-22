@@ -1,0 +1,142 @@
+// play.js — Go at the table: what you see, tap and hear
+
+const plural = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
+const half = n => Number.isInteger(n) ? String(n) : n.toFixed(1);
+
+const goGame = {
+  id: 'go',
+  scene: lake.scene('isles'),
+  rules: go,
+  friendly: 'You share one board, and take turns placing stones.',
+  held: null,    // on a touch screen the first tap shows the stone, the second places it
+  touch: false,
+  spot: null,    // where the keyboard is
+  fresh: null,   // the move being shown now: { p, took }
+
+  coach: {
+    async choose(v, strong) {
+      const look = await kata.look(v.moves, v.size).catch(() => null);
+      return coach.choose(v, strong, look ? $('level').value : 'first', look);
+    },
+  },
+
+  reset() { this.held = this.fresh = null; },
+  lost: s => s.moves.length ? `You have played ${plural(Math.ceil(s.moves.length / 2), 'move')}. This game will be lost.` : 'This game will be lost.',
+
+  // ---- drawing ----
+  draw(v, ui) {
+    const { size } = v, me = go.colourOf(v, v.me), mine = ui.ready(), look = kata.have(v.moves, size), alone = !ui.duel.net && !ui.hold;
+    if (!mine || v.phase !== 'play' || (this.held !== null && v.board[this.held])) this.held = null;
+    const last = v.moves.length ? v.moves[v.moves.length - 1] : -1, f = this.fresh;
+    const counted = v.result && v.result.why === 'count' || (v.phase === 'count' && v.suggested) ? go.count(v.board, v.dead, size).owner : null;
+    const land = alone && ui.pref('land') && v.phase === 'play' && look ? look.own.map((o, p) => o > .55 ? 1 : o < -.55 ? 2 : 0) : null;
+    const pic = draw.board(v.board, size, { last, fresh: Boolean(f), gone: f ? f.took.map(p => [p, 3 - v.board[last]]) : [], held: this.held, heldColour: me, dead: v.dead, owner: counted || land, told: ui.told });
+    this.fresh = null;
+    if (this.spot === null || this.spot >= size * size) this.spot = Math.floor(size * size / 2);
+    const can = p => v.phase === 'play' ? !v.board[p] && !v.shut.includes(p) : v.phase === 'count' && v.board[p];
+    const who = seat => {
+      const c = go.colourOf(v, seat), n = v.took[seat], pile = Math.min(n, 14);
+      return `<div class="go-who ${seat === v.me ? 'me' : ''} ${v.waiting.includes(seat) && v.phase === 'play' ? 'on' : ''}"><strong><i class="go-disc c${c}"></i>${seat === v.me ? 'You' : ui.label()}</strong><span>${c === 1 ? 'Black, plays first' : `White, ${half(go.KOMI)} points for going second`}</span>
+        <span class="go-pile">${n ? `${Array(pile).fill(`<i class="go-disc c${3 - c}"></i>`).join('')}<small>${n} taken</small>` : ''}</span></div>`;
+    };
+    return `<div class="go-room">${who(1 - v.me)}<div class="go-board ${mine && v.phase === 'play' ? 'open' : ''} c${me}" style="--n:${size}">${pic}${draw.points(v.board, size, { can, dead: v.dead, spot: this.spot })}</div>${who(v.me)}</div>`;
+  },
+
+  tap(what, v) {
+    const p = Number(what);
+    this.spot = p;
+    if (v.phase === 'count') { if (v.suggested && v.board[p]) { sfx.play('lift', { option: 'go' }); shell.act({ type: 'mark', p }); } return; }
+    if (v.phase !== 'play' || v.board[p]) return;
+    if (v.shut.includes(p)) {
+      this.held = null;
+      shell.said = v.again.includes(p) ? `${go.name(p, v.size)} would repeat the board from a moment ago. Play somewhere else first.` : `A stone at ${go.name(p, v.size)} would have no free side.`;
+      shell.render();
+      return;
+    }
+    if (this.touch && this.held !== p) { this.held = p; shell.render(); return; }
+    this.place(p);
+  },
+  place(p) { this.held = null; shell.act({ type: 'play', p }); },
+
+  status(v) {
+    if (v.phase === 'count') return v.suggested ? `${v.dead.length ? 'Faded stones count as captured.' : 'No stones count as captured.'} Tap a group to change it.` : 'Working out which stones are captured…';
+    if (v.phase !== 'play') return '';
+    if (this.held !== null) return `Tap ${go.name(this.held, v.size)} again to place your stone.`;
+    return v.moves.length && v.moves[v.moves.length - 1] < 0 ? 'Pass too if nothing is left to gain, and the board is counted.' : 'Your turn.';
+  },
+  actions(v) {
+    if (v.phase === 'count') return [['Count the board', () => shell.act({ type: 'agree' }), true, !v.suggested], ['Keep playing', () => shell.act({ type: 'resume' })]];
+    if (v.phase !== 'play') return [];
+    const l = [['Pass', () => { this.held = null; shell.act({ type: 'pass' }); }]];
+    if (!shell.duel.net) l.push(['Take back', () => { this.reset(); shell.rewind(go.back(shell.duel.t.s, 2)); }, false, v.moves.length < 2]);
+    if (this.held !== null) l.unshift(['Place it', () => this.place(this.held), true]);
+    return l;
+  },
+
+  // ---- what happened ----
+  told(e, v) {
+    const mine = e.seat === v.me, who = mine ? 'You' : shell.them(), s = mine ? '' : 's', spot = p => Number.isInteger(p) && p >= 0 && p < v.board.length;
+    switch (e.type) {
+      case 'play': {
+        if (!spot(e.p) || !Array.isArray(e.took) || !e.took.every(spot)) return null;
+        this.fresh = { p: e.p, took: e.took };
+        if (!mine) this.spot = this.spot ?? e.p;
+        const n = e.took.length;
+        return { say: `${who} play${s} ${go.name(e.p, v.size)}${n ? ` and take${s} ${coach.count(n)}` : ''}.`, sound: n ? 'hit' : 'place', clip: 'go', pace: n ? 520 : 260 };
+      }
+      case 'pass': return { say: `${who} pass${mine ? '' : 'es'}.`, sound: 'lift', clip: 'go', pace: 400 };
+      case 'suggest': return { say: 'You have both passed.', pace: 200 };
+      case 'mark': return { say: mine ? '' : `${who} changed a group.` };
+      case 'agree': return { say: mine ? `Waiting for ${shell.them()} to agree.` : shell.duel.net ? `${who} agrees with this count.` : '' };
+      case 'resume': return { say: `${who} want${s} to keep playing.`, pace: 300 };
+      case 'resign': return { say: `${who} give${s} up.` };
+      case 'end': return { say: '' };
+      case 'deal': this.reset(); return { say: v.black === v.me ? 'A new game. You have black.' : `A new game. ${shell.them()} has black.`, pace: 400 };
+    }
+    return null;
+  },
+  from: () => null,
+
+  // Think ahead while the person looks at the board
+  study(v) {
+    if (v.phase === 'count' && !v.suggested && shell.duel.net) { // friends: KataGo offers a first answer, and they decide
+      const offer = look => { if (shell.shown.phase === 'count' && !shell.shown.suggested) shell.duel.act({ type: 'suggest', dead: look ? coach.dead(v.board, look.own, v.size) : [] }); };
+      kata.look(v.moves, v.size).then(offer, () => offer(null));
+    } else if (!shell.duel.net) kata.look(v.moves, v.size).then(() => { if (shell.shown === v && shell.pref('land')) shell.render(); }, () => { if (shell.shown === v) shell.render(); });
+  },
+
+  // ---- the coach ----
+  intro(v) {
+    if (kata.broken) return { title: 'The coach cannot start here', text: 'This browser cannot run it. You can still play, and the computer will play like a beginner.' };
+    if (v.phase === 'over') return { title: 'Good game', text: 'Look at the squares: each one is a point that somebody surrounded.' };
+    if (v.phase === 'count') return { title: 'Counting', text: 'Each side scores its stones on the board and the empty points only it surrounds. Stones that could not avoid capture are taken off first.' };
+    if (v.moves.length < 2) return { title: 'Hold more of the board', text: 'You score your stones and the points they surround. A group is taken when it has no empty point beside it. Ask me whenever you are unsure.' };
+    return { title: 'Your move', text: 'Before you play, check whether any group, yours or theirs, is running out of free sides.' };
+  },
+  asks: v => v.phase === 'play' && !kata.broken,
+  hint: (v, lv) => kata.look(v.moves, v.size).then(look => coach.hint(v, look, lv), () => ({ title: 'The coach has stopped', text: 'Something went wrong on this device. Reload the page to try again.' })),
+  judge(v, a) {
+    if (a.type !== 'play' && a.type !== 'pass') return null;
+    return Promise.all([kata.look(v.moves, v.size), kata.look([...v.moves, a.type === 'pass' ? -1 : a.p], v.size)]).then(([before, after]) => coach.judge(v, a, before, after), () => null);
+  },
+  result(v, them) {
+    const r = v.result, won = r.winner === v.me, name = them === 'The computer' ? 'the computer' : them;
+    const title = won ? 'You win' : `${them} wins`;
+    if (r.why === 'resign') return { title, text: won ? `${them} gave up.` : 'You gave up this game.' };
+    const [black, white] = r.points, mineBlack = v.black === v.me, my = mineBlack ? black : white, their = mineBlack ? white : black, extra = `${half(go.KOMI)} for going second`;
+    return { title: `${title} by ${half(r.by)}`, text: mineBlack ? `You hold ${plural(my, 'point')}. ${them} holds ${their}, plus ${extra}.` : `You hold ${plural(my, 'point')}, plus ${extra}. ${them} holds ${their}.` };
+  },
+};
+
+shell.giveUp = async function () {
+  if (!this.duel.playing || this.shown.phase === 'over') return;
+  if (await lake.ask({ title: 'Give up this game?', text: `${this.them()} will win it.`, yes: 'Give up', no: 'Keep playing' })) this.duel.act({ type: 'resign' });
+};
+
+document.addEventListener('pointerdown', e => {
+  goGame.touch = e.pointerType === 'touch';
+  sfx.wake().then(() => Promise.all(['place', 'hit', 'lift'].map(a => sfx.load(a, 'go')))).catch(() => {});
+}, true);
+document.addEventListener('keydown', () => { goGame.touch = false; });
+draw.arrows(p => { goGame.spot = p; });
+shell.start(goGame);

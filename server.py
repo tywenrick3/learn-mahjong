@@ -109,6 +109,7 @@ def push(peer, text):
 class Handler(http.server.SimpleHTTPRequestHandler):
     server_version = 'TableSense'
     timeout = IO_TIMEOUT
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.mjs': 'text/javascript', '.wasm': 'application/wasm'}
 
     def log_message(self, fmt, *args):
         pass  # keep the journal quiet
@@ -116,6 +117,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         # browsers and Cloudflare must check for a newer copy on every visit
         self.send_header('Cache-Control', 'no-cache')
+        if getattr(self, 'path', '').startswith('/go'):
+            # Go's engine runs on several threads, which browsers only allow on a page kept apart from others
+            self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
+            self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
         super().end_headers()
 
     def reply(self, code, obj):

@@ -50,7 +50,7 @@ const lake = {
   },
 
   // Scenery as an SVG that fills its box, cropped from the bottom up.
-  // place: 'lake' (backgammon), 'harbour' (mahjong), 'pier' (cribbage) or 'hill' (hanafuda)
+  // place: 'lake' (backgammon), 'harbour' (mahjong), 'pier' (cribbage), 'hill' (hanafuda) or 'isles' (go)
   scene(place) {
     const p = (d, c) => `<path d="${d}" style="fill:var(--${c})"/>`;
     const id = `lk-sky-${++this.drawn}`; // each drawing needs its own sky
@@ -77,6 +77,10 @@ const lake = {
       hill: `<circle cx="510" r="24" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 90px)"/>
         ${p('M0 128Q180 96 380 118T760 104T1020 120V170H0Z', 'far')}${p('M-20 170Q200 84 420 122T820 118T1040 170Z', 'near')}
         ${[[96, 60, -14], [116, 76, 4], [138, 62, 16], [852, 58, -12], [874, 74, 6], [896, 60, 16]].map(([x, h, l]) => `<path d="M${x} 170Q${x + l * .2} ${170 - h * .6} ${x + l} ${170 - h}" fill="none" style="stroke:var(--snow)" stroke-width="2.5"/><path d="M${x + l} ${170 - h}q${l > 0 ? 8 : -8} 3 ${l > 0 ? 12 : -12} 14" fill="none" style="stroke:var(--snow)" stroke-width="5" stroke-linecap="round"/>`).join('')}`,
+      isles: `<circle cx="372" r="30" style="fill:var(--sun);cy:var(--sun-y)"/>
+        ${p('M0 130Q170 104 340 122T690 112T1020 126V170H0Z', 'far')}${p('M0 146H1020V170H0Z', 'water')}
+        ${[[150, 92, 40], [352, 40, 20], [560, 66, 30], [806, 118, 50], [968, 34, 16]].map(([x, w, h]) => p(`M${x - w} 152Q${x - w * .94} ${152 - h} ${x - w * .2} ${152 - h}T${x + w} 152Z`, 'near')).join('')}
+        ${[[118, 116, 34], [140, 114, 46], [164, 116, 30], [548, 124, 34], [566, 125, 24], [760, 108, 42], [786, 104, 56], [814, 106, 38], [352, 134, 22]].map(a => pine(...a)).join('')}`,
     };
     return `<svg class="lk-scene" viewBox="0 0 1020 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>

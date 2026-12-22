@@ -1,0 +1,65 @@
+// kata.js — asks KataGo about a position and remembers the answer, so the coach
+// and the computer never pay twice for the same board.
+//
+// look(moves, size) promises { lead, own, best }: how far ahead black is in points,
+// who holds each point (1 black, -1 white), and the good moves, best first.
+
+const kata = {
+  VISITS: 200,
+  worker: null,
+  waiting: new Map(),
+  looks: new Map(), // answers, or promises of them
+  known: new Map(), // only the answers
+  asked: 0,
+  broken: typeof SharedArrayBuffer === 'undefined' || !self.crossOriginIsolated, // it needs threads
+
+  start(size) {
+    this.size = size;
+    this.worker = new Worker('js/kata-worker.js');
+    this.up = new Promise((done, fail) => {
+      this.worker.onmessage = ({ data }) => {
+        if (data.up) done();
+        if (data.fail) { fail(new Error(data.fail)); this.stop(data.fail); }
+        if (data.line && data.line[0] === '{') {
+          const r = JSON.parse(data.line), w = this.waiting.get(r.id);
+          if (w) { this.waiting.delete(r.id); if (r.error) w.fail(new Error(r.error)); else w.done(r); }
+        }
+      };
+      this.worker.onerror = e => { fail(new Error('the engine did not load')); this.stop(e.message); };
+    });
+    this.up.catch(() => {});
+    this.worker.postMessage({ threads: Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2)), size });
+  },
+  stop(why) { // the game goes on without it
+    console.warn('KataGo stopped:', why);
+    this.broken = true;
+    this.waiting.forEach(w => w.fail(new Error('the engine stopped')));
+    this.waiting.clear();
+    this.worker.terminate();
+  },
+
+  // Two passes in a row change nothing on the board, and would tell KataGo that the game is over
+  plain(moves) { const l = []; for (const p of moves) if (p < 0 && l[l.length - 1] === -1) l.pop(); else l.push(p); return l; },
+  have(moves, size) { return this.known.get(`${size}:${this.plain(moves)}`); },
+
+  look(moves, size) {
+    const list = this.plain(moves), key = `${size}:${list}`;
+    if (this.looks.has(key)) return this.looks.get(key);
+    const answer = this.ask(list, size).then(r => { this.known.set(key, r); return r; });
+    this.looks.set(key, answer);
+    answer.catch(() => this.looks.delete(key));
+    if (this.looks.size > 60) { const old = this.looks.keys().next().value; this.looks.delete(old); this.known.delete(old); }
+    return answer;
+  },
+  async ask(list, size) {
+    if (this.broken) throw new Error('no engine');
+    if (!this.worker) this.start(size);
+    await this.up;
+    const id = String(++this.asked);
+    const r = await new Promise((done, fail) => {
+      this.waiting.set(id, { done, fail });
+      this.worker.postMessage(JSON.stringify({ id, moves: list.map((p, i) => ['BW'[i % 2], go.name(p, size)]), rules: 'chinese', komi: go.KOMI, boardXSize: size, boardYSize: size, maxVisits: this.VISITS, includeOwnership: true }));
+    });
+    return { lead: r.rootInfo.scoreLead, own: r.ownership, best: r.moveInfos.sort((a, b) => a.order - b.order).map(m => ({ p: go.point(m.move, size), lead: m.scoreLead, visits: m.visits })) };
+  },
+};

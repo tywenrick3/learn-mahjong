@@ -13,6 +13,10 @@
 //   judge(view, action) { title, text, symbol } after a move, or null
 //   intro(view)         what the coach says before being asked
 //   result(view, them)  { title, text } at the end
+// A game whose coach takes time to think may answer choose, hint and judge with a
+// promise. It then also gives asks(view): is there anything to ask the coach now?
+// Optional: study(view) at the start of a turn, lost(state) for the New game
+// question, friendly: what the Play a friend panel says.
 // The computer sits in seat 1, and its choices come from what seat 1 may see.
 
 const $ = id => document.getElementById(id);
@@ -54,6 +58,7 @@ const shell = {
   told: [],        // cards the coach points at
   keys: false,     // playing with the keyboard
   run: 0,
+  acts: 0,         // the person's moves, so that a late comment knows it is too late
 
   start(game) {
     this.game = game;
@@ -61,8 +66,9 @@ const shell = {
     lake.picker($('light'));
     $('scene').innerHTML = game.scene;
     const prefs = store.get(`${this.key}-prefs`) || {}, boxes = [...document.querySelectorAll('[data-pref]')];
-    $('level').value = prefs.level === 'strong' ? 'strong' : 'easy';
-    for (const b of boxes) b.checked = prefs[b.dataset.pref] !== false;
+    $('level').value = prefs.level;
+    if (!$('level').value) $('level').selectedIndex = 0;
+    for (const b of boxes) b.checked = 'off' in b.dataset ? prefs[b.dataset.pref] === true : prefs[b.dataset.pref] !== false; // data-off: off until chosen
     const keep = () => { store.set(`${this.key}-prefs`, Object.fromEntries([['level', $('level').value], ...boxes.map(b => [b.dataset.pref, b.checked])])); this.render(); };
     [$('level'), ...boxes].forEach(b => b.addEventListener('change', keep));
     sfx.box($('sound'), 'place');
@@ -93,7 +99,7 @@ const shell = {
   saved() { const t = store.get(`${this.key}-game`); return t && t.s && this.game.rules.over(t.s) ? null : t; }, // a finished game is not carried on
   async newGame() {
     const { t } = this.duel;
-    if (t.n && !this.game.rules.over(t.s) && !await lake.ask({ title: 'Start a new game?', text: `You have ${t.s.scores[0]} and the computer has ${t.s.scores[1]}. This game will be lost.`, yes: 'Start a new game', no: 'Keep playing' })) return;
+    if (t.n && !this.game.rules.over(t.s) && !await lake.ask({ title: 'Start a new game?', text: this.game.lost ? this.game.lost(t.s) : `You have ${t.s.scores[0]} and the computer has ${t.s.scores[1]}. This game will be lost.`, yes: 'Start a new game', no: 'Keep playing' })) return;
     this.solo(true);
   },
   open(duel) {
@@ -122,7 +128,7 @@ const shell = {
       if (t && t.say !== undefined) this.said = t.say;
       if (!e) this.said = '';
       this.render(e);
-      if (t && t.sound) sfx.play(t.sound);
+      if (t && t.sound) sfx.play(t.sound, { option: t.clip });
       if (t && t.pace && !this.hold) await wait(calm ? t.pace * .7 : t.pace);
       if (run !== this.run) return;
     }
@@ -132,18 +138,30 @@ const shell = {
     if (this.duel.net || this.hold || !this.shown.waiting.includes(1)) return;
     await wait(this.shown.phase === 'show' ? 0 : 650);
     if (run !== this.run || this.busy) return;
-    const { rules, coach } = this.game;
-    this.duel.answer(coach.choose(rules.view(this.duel.t.s, 1), $('level').value === 'strong'));
+    const { rules, coach } = this.game, { n } = this.duel.t, choice = await coach.choose(rules.view(this.duel.t.s, 1), $('level').value === 'strong');
+    if (run === this.run && this.duel.t.n === n) this.duel.answer(choice);
+  },
+  // Go back to an earlier state of a game against the computer
+  rewind(s) {
+    const { duel } = this;
+    this.run++;
+    this.acts++;
+    duel.t.s = s;
+    duel.t.n++;
+    duel.keep(duel.t);
+    Object.assign(this, { queue: [], busy: false, advice: null, asked: 0, said: '', told: [] });
+    this.take([{ e: null, v: duel.view }]);
   },
 
   // The person's move
   act(action) {
     if (!this.ready()) return;
-    const verdict = !this.duel.net && this.pref('comments') && action.type !== 'ready' ? this.game.judge(this.shown, action) : null, was = this.advice;
-    this.advice = verdict;
+    const verdict = !this.duel.net && this.pref('comments') && action.type !== 'ready' ? this.game.judge(this.shown, action) : null, was = this.advice, late = verdict && verdict.then, now = ++this.acts;
+    this.advice = late ? null : verdict;
     this.asked = 0;
     this.told = [];
     if (!this.duel.act(action)) this.advice = was;
+    else if (late) verdict.then(a => { if (a && now === this.acts && !this.advice) { this.advice = a; this.render(); } });
   },
   playAgain() { if (this.game.reset) this.game.reset(); this.advice = null; this.duel.act({ type: 'again' }); this.render(); },
 
@@ -188,12 +206,21 @@ const shell = {
 
   // The coach waits to be asked: first a nudge, then the answer
   coachPanel(v, mine) {
-    const a = this.advice || this.game.intro(v, this), can = mine && this.game.hint(v, 1);
+    const a = this.advice || this.game.intro(v, this), can = mine && !this.thinking && (this.game.asks ? this.game.asks(v) : this.game.hint(v, 1));
     return `<h2>${a.symbol ? `<span class="verdict">${a.symbol}</span>` : ''}${a.title}</h2>${[].concat(a.text).map(t => `<p>${t}</p>`).join('')}
       ${can && this.asked < 2 ? `<div class="dl-buttons"><button type="button" class="lk-btn" data-do="ask">${this.asked ? 'Show me' : 'Ask the coach'}</button></div>` : ''}`;
   },
-  ask() {
-    const h = this.ready() && this.game.hint(this.shown, this.asked + 1);
+  async ask() {
+    const v = this.shown, { acts } = this;
+    let h = this.ready() && !this.thinking && this.game.hint(v, this.asked + 1);
+    if (h && h.then) {
+      this.thinking = true;
+      const slow = setTimeout(() => { if (acts === this.acts) { this.advice = { title: 'Looking at the board…', text: '' }; this.render(); } }, 250);
+      h = await h;
+      clearTimeout(slow);
+      this.thinking = false;
+      if (acts !== this.acts || v !== this.shown) return this.render();
+    }
     if (!h) return;
     this.asked++;
     this.advice = h;
@@ -205,7 +232,7 @@ const shell = {
   link() { return `${location.origin}${location.pathname}?room=${this.code}`; },
   friendPanel() {
     const d = this.duel, name = d.them || 'your friend';
-    if (this.hold || !d.playing) return '<h2>Play a friend</h2><p>You each see your own cards, and the table between you.</p>';
+    if (this.hold || !d.playing) return `<h2>Play a friend</h2><p>${this.game.friendly || 'You each see your own cards, and the table between you.'}</p>`;
     const knock = d.knock ? `<p><strong>${d.knock.name} would like to take ${name}’s place.</strong> If ${name} opened the link again on another device, this may be them.</p>
       <div class="dl-buttons"><button type="button" class="lk-btn primary" data-do="letIn">Let them in</button><button type="button" class="lk-btn" data-do="turnAway">No</button></div>` : '';
     const place = d.down ? '<p><strong>Your connection dropped.</strong> Trying to get back to the table…</p>'
