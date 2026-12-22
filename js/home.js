@@ -57,19 +57,31 @@
     },
   };
 
+  SCENES.chess = () => {
+    // the squares lie on the water below the castle
+    const squares = [0, 1].flatMap(y => [0, 1, 2, 3, 4, 5].map(x => `<rect x="${16 + x * 48}" y="${394 + y * 48}" width="48.4" height="48.4" style="fill:var(--${(x + y) % 2 ? 'p1' : 'p2'})"/>`)).join('');
+    const FOOT = 'M22 90V83Q22 78 28 78H72Q78 78 78 83V90Z', PAWN = 'M50 20A14.5 14.5 0 0 1 58.6 46.2H65V53H58.5Q59 66 69 78H31Q41 66 41.5 53H35V46.2H41.4A14.5 14.5 0 0 1 50 20Z',
+      KNIGHT = 'M30 78Q31 65 41 57Q47 52 46.5 46Q41 51 33 52L27 58Q19 57 17 49L31 29Q33 19 43 16L46 9L54 17Q75 24 76 54Q76.5 68 72 78Z', KING = 'M46 7H54V14H61V21H54V29Q57 32 58 35Q74 27 80 40Q84 53 69 63L71 78H29L31 63Q16 53 20 40Q26 27 42 35Q43 32 46 29V21H39V14H46Z';
+    const man = (x, y, body, dark) => at(17 + x * 48, 393 + y * 48, `<g style="fill:var(--${dark ? 'ink' : 'paper'});stroke:var(--${dark ? 'paper' : 'ink'})" stroke-width="5" stroke-linejoin="round"><path d="${FOOT}"/><path d="${body}"/></g>${body === KNIGHT ? `<circle cx="39" cy="32" r="3.4" style="fill:var(--${dark ? 'paper' : 'ink'})"/>` : ''}`, ' scale(.47)');
+    return `<circle cx="72" cy="186" r="32" style="fill:var(--sun)"/>${p('M0 322L54 286L104 318L176 270L250 322L320 290V380H0Z', 'far')}${lake.bridge(-20, 110, 384, 20, 4)}
+      ${p('M66 384L98 352L128 344L146 330H226L246 342L276 350L318 384Z', 'near')}${lake.castle(187, 331, 1.18)}${pine(282, 368, 36)}${pine(300, 376, 50)}
+      ${squares}<g class="hm-float">${man(1, 0, PAWN, 1)}${man(3, 0, KING, 1)}${man(4, 1, PAWN, 1)}${man(2, 1, KNIGHT)}${man(4, 0, PAWN, 1)}${man(1, 1, PAWN)}</g>`;
+  };
+
   const GAMES = [
     { id: 'mahjong', name: 'Mahjong', about: 'Build a hand of sets, one tile at a time. For one to four.', learn: 'mahjong/learn.html', play: 'mahjong/' },
     { id: 'backgammon', name: 'Backgammon', about: 'Race your checkers home past theirs. For two.', learn: 'backgammon/learn.html', play: 'backgammon/' },
     { id: 'cribbage', name: 'Cribbage', about: 'Count your cards and peg to 121. For two.', learn: 'cribbage/learn.html', play: 'cribbage/' },
     { id: 'hanafuda', name: 'Hanafuda', about: 'Match flower cards by their month. For two.', learn: 'hanafuda/learn.html', play: 'hanafuda/' },
     { id: 'go', name: 'Go', about: 'Surround more of the board than they do. For two.', learn: 'go/learn.html', play: 'go/' },
+    { id: 'chess', name: 'Chess', about: 'Trap their king before they trap yours. For two.', learn: 'chess/learn.html', play: 'chess/' },
   ];
 
   lake.picker(document.getElementById('light'));
   document.getElementById('games').innerHTML = GAMES.map(g => `<article class="hm-panel">
     <svg viewBox="0 48 320 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs><linearGradient id="sky-${g.id}" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>
-      <rect x="-200" width="720" height="382" fill="url(#sky-${g.id})"/><rect x="-200" y="380" width="720" height="320" style="fill:var(--water)"/>${SCENES[g.id]()}</svg>
+      <rect x="-200" width="720" height="382" fill="url(#sky-${g.id})"/><rect x="-200" y="-900" width="720" height="901" style="fill:var(--sky1)"/><rect x="-200" y="380" width="720" height="900" style="fill:var(--water)"/>${SCENES[g.id]()}</svg>
     <div class="hm-words"><h2>${g.name}</h2><p>${g.about}</p>
       <div class="hm-go"><a class="lk-btn primary" href="${g.play}" aria-label="Play ${g.name}">Play</a><a class="lk-btn" href="${g.learn}" aria-label="Learn ${g.name}">Learn</a></div></div>
   </article>`).join('');

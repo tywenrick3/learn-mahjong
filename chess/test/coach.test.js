@@ -1,0 +1,54 @@
+// The coach and the computer's levels.  node chess/test/coach.test.js
+const B = require('../js/board.js'), R = require('../js/rules.js'), S = require('../js/search.js'), C = require('../js/coach.js');
+let failures = 0;
+const assert = (ok, msg) => { if (!ok) { failures++; console.log('FAIL:', msg); } };
+const view = (fen, moves = '') => { const s = R.start(null, 0, fen); for (const m of moves.split(' ').filter(Boolean)) if (!R.act(s, s.turn, { type: 'move', m })) throw new Error(m); return { ...R.view(s, s.turn), s }; };
+const look = v => S.look(v.from, v.moves, { nodes: 60000 });
+const after = (v, m) => look({ from: v.from, moves: [...v.moves, m] });
+const judged = (v, m) => C.judge(v, { type: 'move', m }, look(v), after(v, m));
+
+// the search finds what it should
+for (const [fen, m] of [['2rr3k/pp3pp1/1nnqbN1p/3pN3/2pP4/2P3Q1/PPB4P/R4RK1 w - - 0 1', 'g3g6'], ['5rk1/1ppb3p/p1pb4/6q1/3P1p1r/2P1R2P/PP1BQ1P1/5RKN w - - 0 1', 'e3g3'], ['7k/p7/1R5K/6r1/6p1/6P1/8/8 w - - 0 1', 'b6b7'],
+  ['3q1rk1/p4pp1/2pb3p/3p4/6Pr/1PNQ4/P1PB1PP1/4RRK1 b - - 0 1', 'd6h2'], ['r4q1k/p2bR1rp/2p2Q1N/5p2/5p2/2P5/PP3PPP/R5K1 w - - 0 1', 'e7f7']]) { const l = S.look(fen, [], { nodes: 150000 }); assert(l.best[0].m === m, `finds ${m}, said ${l.best[0].m}`); }
+const again = S.look(B.START, ['e2e4'], { nodes: 20000 });
+S.look('8/8/8/4k3/8/8/4P3/4K3 w - - 0 1');
+assert(JSON.stringify(again) === JSON.stringify(S.look(B.START, ['e2e4'], { nodes: 20000 })), 'the same answer every time');
+assert(S.look('k7/8/1K6/8/8/8/8/2Q5 w - - 0 1').best[0].score === S.MATE - 1, 'mate in one');
+
+// words after a move
+let v = view(undefined, 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6');
+let j = judged(v, 'f3g5'); assert(!j || j.symbol === '✓', `a normal move passes: ${JSON.stringify(j)}`);
+v = view(undefined, 'e2e4 e7e5 d1h5 b8c6 f1c4');
+j = judged(v, 'g8f6'); assert(j.symbol === '??' && /checkmate with their next move/.test(j.text), `walks into mate: ${j.text}`);
+v = view(undefined, 'e2e4 e7e5 g1f3 b8c6');
+j = judged(v, 'f3g5'); assert(j && /queen on d8 can take your knight on g5/.test(j.text), `hangs a knight: ${j && j.text}`);
+v = view('4k3/8/8/3n4/4P3/8/8/4K3 w - - 0 1');
+j = judged(v, 'e4d5'); assert(j.symbol === '✓' && /takes a knight for nothing/.test(j.text), `takes it: ${j && j.text}`);
+v = view('r3k3/8/8/1N6/8/8/5PPP/6K1 w - - 0 1');
+j = judged(v, 'b5c7'); assert(j && /attacks their (rook and king|king and rook)/.test(j.text), `a fork: ${j && j.text}`);
+
+// nudges say nothing about where; answers do
+const l = look(v), h1 = C.hint(v, l, 1), h2 = C.hint(v, l, 2);
+assert(/two things at once/.test(h1.text) && !/[a-h][1-8]/.test(h1.text) && !h1.cards, `a nudge: ${h1.text}`);
+assert(h2.title === 'Move your knight on b5 to c7' && h2.cards.length === 2, `an answer: ${h2.title}`);
+assert(C.hint(view('6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1'), S.look('6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1'), 2).text === 'That is checkmate.', 'mate is named');
+const d = view('4k3/8/8/3q4/8/8/8/R3K2N w - - 0 1');
+assert(C.danger(d).length === 1 && B.square(C.danger(d)[0]) === 'h1', 'what is in danger');
+
+// every hint, comment and beginner's move holds up over whole games
+let r = 11; const random = () => (r = r * 16807 % 2147483647) / 2147483647, words = new Set();
+for (let g = 0; g < 6; g++) {
+  const s = R.start(null);
+  while (s.phase === 'play' && s.moves.length < 90) {
+    const x = R.view(s, s.turn), a = S.look(x.from, x.moves, { nodes: 1500 }), m = C.novice(x, g / 6, random);
+    assert(x.can.includes(m), `${m} is allowed`);
+    const n1 = C.hint(x, a, 1), n2 = C.hint(x, a, 2), c = C.judge(x, { type: 'move', m }, a, S.look(x.from, [...x.moves, m], { nodes: 1500 }));
+    for (const t of [n1.text, n2.title, n2.text, c ? c.text : 'x']) { words.add(t); if (/undefined|null|NaN|  | on (?![a-h][1-8]|the )|\bon $/.test(t) || !t) assert(false, `odd words: "${t}" at ${x.fen}`); }
+    R.act(s, s.turn, { type: 'move', m });
+  }
+}
+assert(words.size > 60, 'plenty to say');
+
+if (process.env.LONG) console.log([...words].sort(() => random() - .5).slice(0, 60).join('\n'));
+console.log(failures ? `${failures} failures` : 'ALL TESTS PASSED');
+process.exit(failures ? 1 : 0);

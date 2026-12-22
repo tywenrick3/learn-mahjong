@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Learn chess | Table Sense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Old+Mincho:wght@500;700&display=swap">
+  <link rel="stylesheet" href="../css/lake.css">
+  <link rel="stylesheet" href="../css/duel.css">
+  <link rel="stylesheet" href="css/chess.css">
+  <link rel="stylesheet" href="../css/learn.css">
+  <script src="../js/lake.js"></script>
+</head>
+<body>
+  <header class="lk-bar">
+    <a class="lk-brand" href="../">Table Sense</a>
+    <span class="lk-game">Chess</span>
+    <nav class="lk-tabs" aria-label="Chess"><a href="learn.html" aria-current="page">Learn</a><a href="./">Play</a><a href="history.html">History</a></nav>
+    <div class="lk-light" id="light"></div>
+  </header>
+  <main class="ln-main">
+    <section class="ln-stage cl-stage" id="stage" aria-label="Practice board">
+      <div class="dl-scene" id="scene"></div>
+      <div id="table"></div>
+    </section>
+    <aside class="ln-side">
+      <section class="lk-paper" id="panel"></section>
+      <nav aria-label="Lessons"><ol class="ln-list" id="lessons"></ol></nav>
+    </aside>
+  </main>
+  <script src="../js/sound.js" data-game="cards"></script>
+  <script src="js/board.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/coach.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/drag.js"></script>
+  <script src="../js/learn.js"></script>
+  <script src="js/lessons.js"></script>
+  <script src="js/answers.js"></script>
+  <script src="js/stage.js"></script>
+</body>
+</html>

@@ -27,6 +27,8 @@ const GAMES = {
   go: ['Go', `${CARDS} const rows = won ? ['..XO.....','.XXOOO...','XX.XXO...','...XXXO..','.X.XXO...','...XXXO..','.X.XXO...','...XXXO..','....XXO..'] : ['..XO.....','.XXOOO...','XX.XXO...','..XXOO.O.','.X.XO....','..XXO.O..','.X.XXO...','...X.XO..','....XXO..'];
     Object.assign(v, { board: rows.join('').split('').map(c => c === 'X' ? 1 : c === 'O' ? 2 : 0), black: 0, dead: [], moves: [4] });
     const o = go.count(v.board, [], 9).owner, points = [1, 2].map(c => o.filter(x => x === c).length); v.result = { why: 'count', winner: won ? 0 : 1, points, by: Math.abs(points[0] - points[1] - go.KOMI) }; ${TAKE}`],
+  chess: ['Chess', `const s = chess.start(null, won ? 0 : 1); for (const m of 'e2e4 e7e5 f1c4 b8c6 d1h5 g8f6'.split(' ')) chess.act(s, s.turn, { type: 'move', m }); shell.rewind(s);
+    chess.act(s, s.turn, { type: 'move', m: 'h5f7' }); shell.take([{ e: { type: 'move', seat: won ? 0 : 1, m: 'h5f7', took: 1 }, v: chess.view(s, 0) }]);`],
   hanafuda: ['Hanafuda', `${CARDS} Object.assign(v, { round: 6, scores: won ? [23, 14] : [14, 23], result: { seat: won ? 0 : 1, points: 5, base: 5, items: [{ kind: 'moon', points: 5, cards: [hana.MOON, hana.CUP] }] } }); ${TAKE}`],
   backgammon: ['Backgammon', `const g = new BackgammonGame(), p = Array(26).fill(0); if (won) { p[1] = 1; p[20] = -3; p[22] = -4; } else { p[24] = -1; p[5] = 3; p[3] = 4; }
     const own = won ? p : p.map((n, i) => -p[25 - i] || 0); Object.assign(g, { phase: 'move', turn: won ? 0 : 1, dice: [1, 2], start: [...own], position: own, steps: [], record: [{}] });

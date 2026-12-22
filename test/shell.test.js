@@ -14,7 +14,7 @@ global.Duel = Duel;
 const shell = new Function(`${fs.readFileSync(path.join(root, 'js/shell.js'), 'utf8')}\nreturn shell;`)();
 shell.render = () => {};
 (async () => {
-  for (const id of ['cribbage', 'hanafuda', 'go']) {
+  for (const id of ['cribbage', 'hanafuda', 'go', 'chess']) {
     const rules = require(`../${id}/js/rules.js`), coach = require(`../${id}/js/coach.js`);
     shell.game = { id, rules, coach, told: () => null };
     shell.duel = null;
