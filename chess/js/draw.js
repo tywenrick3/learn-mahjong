@@ -3,19 +3,20 @@
 
 const draw = (() => {
   // Each piece in a box of 100: its outline, then the lines cut into it
-  const FOOT = 'M22 90V83Q22 78 28 78H72Q78 78 78 83V90Z';
+  // The base is wider the more the piece is worth, and the collars are cut alike
+  const foot = w => `M${50 - w} 90V84Q${50 - w} 78 ${56 - w} 78H${44 + w}Q${50 + w} 78 ${50 + w} 84V90Z`, FOOT = { 1: 22, 2: 26, 3: 24, 4: 27, 5: 28, 6: 28 };
   const SHAPE = {
-    1: ['M50 20A14.5 14.5 0 0 1 58.6 46.2H65V53H58.5Q59 66 69 78H31Q41 66 41.5 53H35V46.2H41.4A14.5 14.5 0 0 1 50 20Z', ''],
+    1: ['M50 20.5A13.5 13.5 0 0 1 58 45H61.5Q65 45 65 48.5T61.5 52H57.5Q58.5 66 67 78H33Q41.5 66 42.5 52H38.5Q35 52 35 48.5T38.5 45H42A13.5 13.5 0 0 1 50 20.5Z', ''],
     2: ['M30 78Q31 65 41 57Q47 52 46.5 46Q41 51 33 52L27 58Q19 57 17 49L31 29Q33 19 43 16L46 9L54 17Q75 24 76 54Q76.5 68 72 78Z', 'M57 25Q68 34 67.5 56'],
-    3: ['M50 9A5.5 5.5 0 0 1 53.5 18.5Q69 31 67 43Q66 50 60 54H65V61H59Q60 70 68 78H32Q40 70 41 61H35V54H40Q34 50 33 43Q31 31 46.5 18.5A5.5 5.5 0 0 1 50 9Z', 'M51 27V43M43.5 35H58.5'],
-    4: ['M27 17H39V25H45V17H55V25H61V17H73V37L65 44L68 78H32L35 44L27 37Z', 'M36 44H64'],
-    5: ['M50 11A6 6 0 0 1 53.5 22L61 43L70 26A5.5 5.5 0 1 1 77 28.5L69 58L71 78H29L31 58L23 28.5A5.5 5.5 0 1 1 30 26L39 43L46.5 22A6 6 0 0 1 50 11Z', 'M33 60Q50 54.5 67 60'],
-    6: ['M46 7H54V14H61V21H54V29Q57 32 58 35Q74 27 80 40Q84 53 69 63L71 78H29L31 63Q16 53 20 40Q26 27 42 35Q43 32 46 29V21H39V14H46Z', 'M33 64Q50 58 67 64M50 39V57'],
+    3: ['M50 8.5A5.2 5.2 0 0 1 53.6 17.7Q57 20.5 59.7 24L49.5 36.5L53.5 40L63.4 29.6Q66.5 35.5 65.5 42Q64 49 58.5 53H62.5Q66 53 66 56.5T62.5 60H58.5Q60 70 68 78H32Q40 70 41.5 60H37.5Q34 60 34 56.5T37.5 53H41.5Q36 49 34.5 42Q33.5 29 46.4 17.7A5.2 5.2 0 0 1 50 8.5Z', ''],
+    4: ['M28 17H38.5V24.5H45V17H55V24.5H61.5V17H72V36L64 43Q65 63 70.5 78H29.5Q35 63 36 43L28 36Z', 'M37 43H63'],
+    5: ['M50 9A5.6 5.6 0 0 1 53.3 19.3L59 38L69.6 25A5 5 0 1 1 76.4 27.5L65 56H67Q70.5 56 70.5 59.5T67 63H63.5Q64.5 71 71 78H29Q35.5 71 36.5 63H33Q29.5 63 29.5 59.5T33 56H35L23.6 27.5A5 5 0 1 1 30.4 25L41 38L46.7 19.3A5.6 5.6 0 0 1 50 9Z', 'M34 48Q50 43.5 66 48'],
+    6: ['M46.5 6.5H53.5V12.5H59.5V19.5H53.5V24.5Q61 26 62.5 32Q75.5 29 75.5 38.5Q74 48 65 56H67Q70.5 56 70.5 59.5T67 63H63.5Q64.5 71 71 78H29Q35.5 71 36.5 63H33Q29.5 63 29.5 59.5T33 56H35Q26 48 24.5 38.5Q24.5 29 37.5 32Q39 26 46.5 24.5V19.5H40.5V12.5H46.5Z', 'M32.5 50Q50 45 67.5 50'],
   };
   const EYE = 'M39.5 29.5A2.7 2.7 0 1 1 39.5 34.9A2.7 2.7 0 1 1 39.5 29.5Z';
   const piece = n => {
     const [body, cut] = SHAPE[Math.abs(n)], [fill, rim] = n < 0 ? ['ink', 'paper'] : ['paper', 'ink'];
-    return `<svg viewBox="0 0 100 100" aria-hidden="true"><g style="fill:var(--${fill});stroke:var(--${rim})" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="${FOOT}"/><path d="${body}"/>${cut ? `<path d="${cut}" fill="none"/>` : ''}</g>${Math.abs(n) === 2 ? `<path d="${EYE}" style="fill:var(--${rim})"/>` : ''}</svg>`;
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><g style="fill:var(--${fill});stroke:var(--${rim})" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="${foot(FOOT[Math.abs(n)])}"/><path d="${body}"/>${cut ? `<path d="${cut}" fill="none"/>` : ''}</g>${Math.abs(n) === 2 ? `<path d="${EYE}" style="fill:var(--${rim})"/>` : ''}</svg>`;
   };
 
   const place = (s, flip) => flip ? [7 - s % 8, 7 - (s >> 3)] : [s % 8, s >> 3];
@@ -33,7 +34,7 @@ const draw = (() => {
     } else point = told.map(s => { const [x, y] = xy(s); return `<circle class="ch-told" cx="${x + 8.4}" cy="${y + 1.6}" r="1.15"/>`; }).join('');
     return `<svg class="ch-squares" viewBox="0 0 80 80" aria-hidden="true">${rects.join('')}${last.map(s => wash(s, 'ch-last')).join('')}${held !== null ? wash(held, 'ch-held') : ''}${found.map(s => wash(s, 'ch-found')).join('')}${names}${check >= 0 ? ring(check, 'ch-check', 4.7) : ''}</svg>
       ${pieces.map(([s, { id, piece: n }]) => { const [x, y] = place(s, flip); return `<i class="ch-piece ${s === fell ? 'fell' : ''}" ${still ? '' : `data-card="${id}"`} data-on="${s}" style="left:${x * 12.5}%;top:${y * 12.5}%">${piece(n)}</i>`; }).join('')}
-      <svg class="ch-over" viewBox="0 0 80 80" aria-hidden="true">${danger.map(s => { const [x, y] = xy(s); return `<path class="ch-danger" d="M${x + 7.9} ${y + .8}L${x + 9.5} ${y + 3.6}H${x + 6.3}Z"/>`; }).join('')}${can.map(s => on.has(s) ? ring(s, 'ch-take', 4.5) : ring(s, 'ch-can', 1.3)).join('')}${point}</svg>`;
+      <svg class="ch-over" viewBox="0 0 80 80" aria-hidden="true">${danger.map(s => { const [x, y] = xy(s); return `<g class="ch-danger"><circle cx="${x + 8.1}" cy="${y + 1.9}" r="1.75"/><path d="M${x + 8.1} ${y + .95}V${y + 2.05}M${x + 8.1} ${y + 2.85}V${y + 2.86}"/></g>`; }).join('')}${can.map(s => on.has(s) ? ring(s, 'ch-take', 4.5) : ring(s, 'ch-can', 1.3)).join('')}${point}</svg>`;
   }
   const NAMES = ['empty', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
   const word = n => n ? `${n > 0 ? 'white' : 'black'} ${NAMES[Math.abs(n)]}` : 'empty';
