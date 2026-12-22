@@ -48,13 +48,7 @@ const review = {
       if (e.key === 'ArrowLeft') this.back(); else if (e.key === 'ArrowRight') this.next(); else return;
       e.preventDefault();
     });
-    const pick = e => {
-      if (e.type === 'pointermove' && !e.buttons) return;
-      const r = $('graph').getBoundingClientRect(), n = this.game ? this.game.record.length : 0;
-      if (n) this.show(Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left) / r.width * n) - 1)));
-    };
-    $('graph').addEventListener('pointerdown', pick);
-    $('graph').addEventListener('pointermove', pick);
+    ridge.follow($('graph'), () => this.game ? this.game.record.length : 0, i => this.show(i));
     new ResizeObserver(() => this.drawGraph()).observe($('graph'));
 
     const toBoard = e => { const r = $('over').getBoundingClientRect(), k = 1020 / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }; };
@@ -275,36 +269,10 @@ const review = {
 
   // The landscape above the board: the ridge is the person's chance of winning
   drawGraph() {
-    const el = $('graph'), W = el.clientWidth, H = el.clientHeight, n = this.game ? this.game.record.length : 1;
-    if (!W) return;
-    const top = 16, foot = 12, x = i => i / n * W, y = win => top + (1 - win) * (H - top - foot);
-    const mine = this.turns.map(t => t.player === this.me ? t.played.win : 1 - t.played.win);
-    const ridge = [.5, ...mine].map((w, i) => [x(i), y(w)]), end = ridge[ridge.length - 1];
-    const line = ridge.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L');
-    const tag = (cx, cy, text) => {
-      const w = 12 + text.length * 8;
-      return `<g transform="translate(${Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, cx)).toFixed(1)} ${cy.toFixed(1)})"><rect x="${-w / 2}" y="-10" width="${w}" height="20" rx="3" fill="#f5eedf" stroke="#22304a" stroke-width="1.5"/><text class="tag" y="5">${text}</text></g>`;
-    };
-    const worst = analysis.summary(this.turns, this.me).worst, bad = (t, i) => t.player === this.me && (t.grade === 'mistake' || t.grade === 'blunder') && !worst.includes(i);
-    const dots = this.turns.map((t, i) => (bad(t, i) ? `<circle cx="${ridge[i + 1][0].toFixed(1)}" cy="${ridge[i + 1][1].toFixed(1)}" r="4" fill="#f5eedf" stroke="#22304a" stroke-width="1.5"/>` : '')).join('');
-    const marks = this.turns.map((t, i) => {
-      if (!worst.includes(i)) return '';
-      const [cx, cy] = ridge[i + 1];
-      return tag(cx, cy < 40 ? cy + 18 : cy - 18, SYMBOL[t.grade]);
-    }).join('');
-    const now = this.at !== null && ridge[this.at + 1];
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
-      <defs><linearGradient id="rv-sky" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>
-      <rect width="${W}" height="${H}" fill="url(#rv-sky)"/>
-      <path d="M${line}L${end[0].toFixed(1)} ${H}H0Z" style="fill:var(--near)"/>
-      <path d="M0 ${y(.5)}H${W}" style="stroke:var(--snow)" stroke-width="1.5" stroke-dasharray="3 7" opacity=".8"/>
-      <path d="M${line}" fill="none" style="stroke:var(--snow)" stroke-width="3" stroke-linejoin="round"/>
-      ${now ? `<path d="M${now[0].toFixed(1)} 0V${H}" style="stroke:var(--snow)" stroke-width="2"/>` : ''}${tag(W, y(.5), 'Even')}${dots}${marks}
-      ${now ? `<circle cx="${now[0].toFixed(1)}" cy="${now[1].toFixed(1)}" r="7" fill="#22304a" stroke="#f5eedf" stroke-width="3"/>` : ''}</svg>`;
-    el.setAttribute('aria-valuemin', 0);
-    el.setAttribute('aria-valuemax', n);
-    el.setAttribute('aria-valuenow', this.at === null ? 0 : this.at + 1);
-    el.setAttribute('aria-valuetext', now ? `Turn ${this.at + 1}, ${percent(mine[this.at])} chance of winning` : 'Summary');
+    const heights = this.turns.map(t => t.player === this.me ? t.played.win : 1 - t.played.win), { worst } = analysis.summary(this.turns, this.me);
+    const bad = this.turns.map((t, i) => i).filter(i => this.turns[i].player === this.me && ['mistake', 'blunder'].includes(this.turns[i].grade));
+    ridge.draw($('graph'), { heights, total: this.game ? this.game.record.length : 1, at: this.at, tags: bad.filter(i => worst.includes(i)).map(i => [i, SYMBOL[this.turns[i].grade]]), dots: bad.filter(i => !worst.includes(i)),
+      text: i => `Turn ${i + 1}, ${percent(heights[i])} chance of winning` });
   },
 
   renderPanel() {

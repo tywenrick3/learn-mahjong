@@ -31,7 +31,9 @@ Not known yet: other phones, Firefox; how the 5.6 MB network does on the positio
 - KataGo slows to a crawl in a background tab, because browsers hold those back. Test it in front.
 - History (`go/history.html`): 10 short pieces, with the sources listed at the foot. The board drawing makes its pictures.
 - Go's panel on the home page. Five panels across on a wide screen, three above two on a tablet, one column on a phone.
+- Review (`go/review.html`): the last 20 finished games are kept in the browser. The ridge is how many points you were ahead, `go/js/analysis.js` prices every move, and you can try your worst moves again. 89 moves took about 10 seconds to read. The ridge is shared with backgammon (`js/ridge.js`, `css/review.css`).
+- A loss of 3 points is a mistake and 12 is costly. If KataGo wanted the same move and only saw the trouble afterwards, the review says the coach missed it.
 
 ## Next
-1. A review of a finished game.
-2. 13x13 and 19x19. The rules and drawing take any size; the engine is started for one size.
+1. 13x13 and 19x19. The rules and drawing take any size; the engine is started for one size.
+2. The Strong computer can pass too early: in one test game it lost 36 points that way, because the small network thought everything was settled. More visits before passing, or the 5.6 MB network, may cure it.

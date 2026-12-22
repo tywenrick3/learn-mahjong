@@ -18,6 +18,9 @@ assert(C.judge(v, { type: 'play', p: at('B5') }, look(20, [['B5', 20]]), look(20
 let j = C.judge(v, { type: 'play', p: at('F5') }, look(20, [['B5', 20]]), look(5, []));
 assert(j.symbol === '??' && /15 points/.test(j.text) && !/B5/.test(j.text), 'a mistake is described without the answer');
 assert(C.judge(v, { type: 'play', p: at('F5') }, look(20, [['B5', 20]]), look(18.5, [])) === null, 'small losses are left alone');
+s = game('E5', 'E4'); v = see(s);
+assert(/around the upper right corner/.test(C.judge(v, { type: 'play', p: at('B2') }, look(5, [['H8', 5]]), look(0, [])).text), 'it points towards the better move');
+assert(/close by/.test(C.judge(v, { type: 'play', p: at('B2') }, look(5, [['C3', 5]]), look(0, [])).text), 'or says it was near');
 s = game('A1', 'B2'); v = see(s);
 assert(/one free side/.test(C.judge(v, { type: 'play', p: at('B1') }, look(0, []), look(-6, [])).text) === (C.facts(v, at('B1')).room === 1), 'danger is explained');
 v = see(game('A1')); // white to move: numbers are black's, so a rise is white's loss

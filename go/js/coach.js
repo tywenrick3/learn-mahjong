@@ -103,6 +103,20 @@ const coach = (() => {
     return { title: `Play ${G.name(best.p, v.size)}`, cards: [best.p], text: why ? `It ${why}.` : v.moves.length < 8 ? `It claims space around ${place} while there is still plenty to claim.` : `It is worth the most just now, around ${place}.` };
   }
 
+  // How bad a loss is, in points. Small ones are within what KataGo itself can miss.
+  const grade = lost => lost >= 12 ? 'blunder' : lost >= 3 ? 'mistake' : lost >= .8 ? 'fine' : 'good';
+
+  // What went wrong with a stone, without saying where it should have gone
+  function trouble(v, p, before, after) {
+    const c = mine(v), k = sign(c), f = facts(v, p), name = G.name(p, v.size);
+    if (f.room === 1 && !f.took.length) return `Your ${G.group(f.board, p, v.size).stones.length === 1 ? 'stone' : 'group'} at ${name} has only one free side left, so it can be taken.`;
+    const slipped = f.board.map((x, q) => q).filter(q => f.board[q] === c && q !== p && k * before.own[q] > .2 && k * after.own[q] < -.2);
+    if (slipped.length) return `Your stones around ${G.name(slipped[0], v.size)} are now in danger.`;
+    if (k * after.own[p] < -.4) return `${name} is deep in their area, where a stone will have trouble finding room.`;
+    const best = top(v, before), place = best && where(best.p, v.size);
+    return !best ? 'It was not needed.' : place === where(p, v.size) ? 'There was a better point close by.' : `Something bigger was waiting around ${place}.`;
+  }
+
   // What a move gave away, from a look before it and one after
   function judge(v, a, before, after) {
     const c = mine(v), k = sign(c), lost = k * (before.lead - after.lead), about = Math.round(lost);
@@ -113,17 +127,11 @@ const coach = (() => {
       return f.took.length || f.saved.length || only ? { symbol: '✓', title: 'Well played', text: why ? `${name} ${why}.` : `${name} was the most important point on the board.` } : null;
     }
     if (lost < 3) return null;
-    const title = lost >= 12 ? 'That was costly' : 'That gave something away', cost = `It cost about ${about} points.`, back = 'You can take it back and try again.';
-    const symbol = lost >= 12 ? '??' : '?', tell = text => ({ symbol, title, text: `${text} ${cost} ${back}` });
-    if (f.room === 1 && !f.took.length) return tell(`Your ${G.group(f.board, a.p, v.size).stones.length === 1 ? 'stone' : 'group'} at ${name} has only one free side left, so it can be taken.`);
-    const slipped = f.board.map((x, p) => p).filter(p => f.board[p] === c && p !== a.p && k * before.own[p] > .2 && k * after.own[p] < -.2);
-    if (slipped.length) return tell(`Your stones around ${G.name(slipped[0], v.size)} are now in danger.`);
-    if (k * after.own[a.p] < -.4) return tell(`${name} is deep in their area, where a stone will have trouble finding room.`);
-    const most = f.board.map((x, p) => [k * (before.own[p] - after.own[p]), p]).sort((x, y) => y[0] - x[0])[0];
-    return tell(`Something bigger was waiting around ${where(most[1], v.size)}.`);
+    const costly = grade(lost) === 'blunder';
+    return { symbol: costly ? '??' : '?', title: costly ? 'That was costly' : 'That gave something away', text: `${trouble(v, a.p, before, after)} It cost about ${about} points. You can take it back and try again.` };
   }
 
-  return { LEVELS, choose, novice, facts, eye, dead, settled, hint, judge, where, count };
+  return { LEVELS, choose, novice, facts, eye, dead, settled, hint, judge, grade, trouble, top, reasons, where, count };
 })();
 
 if (typeof module !== 'undefined') module.exports = coach;

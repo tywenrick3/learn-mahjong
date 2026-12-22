@@ -1,12 +1,12 @@
-/* review.css — the game review. The scenery is the graph: the ridge is your
-   chance of winning. */
+/* review.css — looking back at a finished game. The scenery is the graph: the
+   ridge shows how you stood after each move (js/ridge.js). */
 #graph { height: clamp(120px, 17vw, 180px); cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 #graph svg { display: block; width: 100%; height: 100%; }
 #graph .tag { font: 700 13px var(--body); fill: #22304a; text-anchor: middle; }
 .rv-main .bg-foot { min-height: 76px; }
 
 #panel p + p { margin-top: 8px; }
-#panel .bg-buttons { margin-top: 14px; }
+#panel .bg-buttons, #panel .dl-buttons { margin-top: 14px; }
 #panel h3 { font: 700 1.05rem/1.3 var(--body); margin: 18px 0 6px; }
 .rv-verdict { display: inline-block; min-width: 1.6em; margin-right: 8px; padding: 0 6px; text-align: center; font: 700 1rem/1.6 var(--body); color: var(--paper); background: #22304a; border-radius: var(--round); }
 

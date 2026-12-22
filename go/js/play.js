@@ -21,6 +21,14 @@ const goGame = {
   },
 
   reset() { this.held = this.fresh = null; },
+
+  // Keep the last games for review.html
+  finished(v) {
+    if (v.moves.length < 2) return;
+    const kept = store.get('ts-go-finished'), list = Array.isArray(kept) ? kept : [];
+    this.kept = Date.now();
+    store.set('ts-go-finished', [...list, { when: this.kept, size: v.size, black: v.black, me: v.me, moves: v.moves, dead: v.dead, result: v.result, ...(shell.duel.net && { friend: shell.them() }) }].slice(-20));
+  },
   lost: s => s.moves.length ? `You have played ${plural(Math.ceil(s.moves.length / 2), 'move')}. This game will be lost.` : 'This game will be lost.',
 
   // ---- drawing ----
@@ -120,11 +128,12 @@ const goGame = {
     return Promise.all([kata.look(v.moves, v.size), kata.look([...v.moves, a.type === 'pass' ? -1 : a.p], v.size)]).then(([before, after]) => coach.judge(v, a, before, after), () => null);
   },
   result(v, them) {
-    const r = v.result, won = r.winner === v.me, name = them === 'The computer' ? 'the computer' : them;
+    const r = v.result, won = r.winner === v.me;
+    const more = v.moves.length < 2 ? '' : `<a class="lk-btn" href="review.html${this.kept ? `?game=${this.kept}` : ''}" ${shell.duel.net ? 'target="_blank"' : ''}>Review this game</a>`;
     const title = won ? 'You win' : `${them} wins`;
-    if (r.why === 'resign') return { title, text: won ? `${them} gave up.` : 'You gave up this game.' };
+    if (r.why === 'resign') return { title, more, text: won ? `${them} gave up.` : 'You gave up this game.' };
     const [black, white] = r.points, mineBlack = v.black === v.me, my = mineBlack ? black : white, their = mineBlack ? white : black, extra = `${half(go.KOMI)} for going second`;
-    return { title: `${title} by ${half(r.by)}`, text: mineBlack ? `You hold ${plural(my, 'point')}. ${them} holds ${their}, plus ${extra}.` : `You hold ${plural(my, 'point')}, plus ${extra}. ${them} holds ${their}.` };
+    return { title: `${title} by ${half(r.by)}`, more, text: mineBlack ? `You hold ${plural(my, 'point')}. ${them} holds ${their}, plus ${extra}.` : `You hold ${plural(my, 'point')}, plus ${extra}. ${them} holds ${their}.` };
   },
 };
 

@@ -23,7 +23,7 @@
 .go-who.on strong { border-color: currentColor; }
 .go-pile { display: flex; flex-wrap: wrap; align-items: center; min-height: 26px; padding-left: 9px; }
 .go-pile .go-disc { margin-left: -9px; }
-.go-pile small { flex-basis: 100%; margin-left: -9px; font-size: .92rem; }
+.go-pile small { flex: 0 0 calc(100% + 9px); margin-left: -9px; font-size: .92rem; } /* always below the stones */
 @media (hover: hover) {
   .go-board.open .can:hover::after { content: ''; position: absolute; inset: 4%; border-radius: 50%; opacity: .5; background: var(--ink); }
   .go-board.open.c2 .can:hover::after { background: var(--paper); }
@@ -38,7 +38,7 @@
 #over { position: static; padding: 0 22px 10px; }
 #over .lk-paper { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: center; width: 100%; max-width: none; padding: 8px 18px; }
 #over h2 { font-size: 1.35rem; margin: 0; } #over h2, #over p { grid-column: 1; }
-#over .lk-btn { grid-area: 1 / 2 / span 3; margin: 0; }
+#over .dl-buttons { grid-area: 1 / 2 / span 3; justify-content: end; } #over .lk-btn { margin: 0; }
 .dl-table:has(#over > *) .dl-foot { display: none; }
 
 @media (max-height: 840px) and (min-width: 601px) { #table { --board: clamp(280px, calc(100vh - 156px - clamp(32px, calc(100vh - 640px), 72px)), 640px); } }
@@ -57,8 +57,8 @@
   .go-room { grid-template-columns: minmax(74px, 1fr) calc(100svh - 56px) minmax(74px, 1fr); gap: 8px; }
   .go-board { grid-area: auto; width: 100%; min-width: 0; }
   .go-who, .go-who.me { grid-row: auto; font-size: .85rem; } .go-who strong { font-size: 1rem; gap: 6px; } .go-who.me { align-self: end; padding-bottom: 14px; }
-  .go-pile { flex-wrap: wrap; } .go-pile small { flex-basis: 100%; }
-  #over .lk-paper { display: block; } #over .lk-btn { margin-top: 10px; }
+  .go-pile { flex-wrap: wrap; } .go-pile small { flex-basis: calc(100% + 10px); }
+  #over .lk-paper { display: block; } #over .dl-buttons { margin-top: 10px; justify-content: start; }
   .dl-table:has(#over > *) .dl-foot { display: flex; }
 }
 
@@ -74,6 +74,16 @@
   .gl-stage .go-board { width: min(100%, calc(100svh - 62px)); }
   .ln-main:has(.gl-stage) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 0 14px 20px 0; gap: 14px; }
   .gl-stage { position: sticky; top: 0; }
+}
+
+/* the review: the ridge is taller than the scenery it replaces */
+.rv-go #graph { height: clamp(96px, 16vh, 150px); }
+.rv-go #table { --board: clamp(280px, calc(100vh - 190px - clamp(96px, 16vh, 150px)), 640px); }
+.rv-go .go-board.open button:not(.can) { cursor: default; }
+@media (max-height: 480px) and (min-width: 561px) { /* the ridge, the buttons and the coach share the right side */
+  .rv-go { grid-template-rows: auto auto 1fr; }
+  .rv-go #table { grid-row: 1 / 4; }
+  .rv-go #graph { height: 76px; }
 }
 
 /* the history page: small boards, all to the same scale, and a pair of stones */

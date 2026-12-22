@@ -16,7 +16,8 @@
 // A game whose coach takes time to think may answer choose, hint and judge with a
 // promise. It then also gives asks(view): is there anything to ask the coach now?
 // Optional: study(view) at the start of a turn, lost(state) for the New game
-// question, friendly: what the Play a friend panel says.
+// question, friendly: what the Play a friend panel says, finished(view) once when
+// a game ends. result may add more: links to put beside Play again.
 // The computer sits in seat 1, and its choices come from what seat 1 may see.
 
 const $ = id => document.getElementById(id);
@@ -127,6 +128,7 @@ const shell = {
       this.shown = v;
       if (t && t.say !== undefined) this.said = t.say;
       if (!e) this.said = '';
+      if (e && v.phase === 'over' && this.game.finished) this.game.finished(v);
       this.render(e);
       if (t && t.sound) sfx.play(t.sound, { option: t.clip });
       if (t && t.pace && !this.hold) await wait(calm ? t.pace * .7 : t.pace);
@@ -195,7 +197,7 @@ const shell = {
     if (done) {
       const r = game.result(v, this.them()), [mine, theirs] = duel.again;
       html = `<div class="lk-paper" role="dialog" aria-label="The game is over"><h2>${r.title}</h2><p>${r.text}</p>${!duel.net ? '' : mine ? `<p>Waiting for ${duel.them} to say yes…</p>` : theirs ? `<p><strong>${duel.them} wants to play again.</strong></p>` : ''}
-        ${duel.net && mine ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>'}</div>`;
+        ${duel.net && mine && !r.more ? '' : `<div class="dl-buttons">${duel.net && mine ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>'}${r.more || ''}</div>`}</div>`;
       if (!$('over').innerHTML) sfx.play(v.winner === null ? 'turn' : v.winner === v.me ? 'win' : 'lose');
     }
     if ($('over').innerHTML !== html && this.overHtml !== html) $('over').innerHTML = html;
