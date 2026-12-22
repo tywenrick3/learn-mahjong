@@ -1,0 +1,4 @@
+/* lessons.css — mahjong tiles on the lessons stage */
+.lc-stage #table { --shape: 3 / 4; --card: 64px; --gap: 6px; }
+.lc-stage .card { border-width: 1.5px; border-radius: 4px; }
+@media (max-width: 600px) { .lc-stage #table { --card: calc((100vw - 28px - 8 * 3px) / 9); --gap: 3px; } .lc-stage #table .row:has(button):not(:has(:nth-child(8))) { --card: calc((100vw - 28px - 6 * 5px) / 7); --gap: 5px; } }

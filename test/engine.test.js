@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 global.setTimeout = (fn) => { fn(); }; // run timers immediately so a round plays out in one go
 const root = path.join(__dirname, '..');
-const code = ['js/tiles.js', 'js/hand.js', 'js/game.js', 'js/tutorial.js']
+const code = ['js/tiles.js', 'js/hand.js', 'js/game.js', 'mahjong/js/lessons.js']
   .map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
 eval(code + '\n;globalThis.MahjongEngine = MahjongEngine; globalThis.START_SCORE = START_SCORE; globalThis.LESSONS = LESSONS;');
 
@@ -254,28 +254,27 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
 
 // --- The lessons agree with the game ---
 {
-  const flat = v => (Array.isArray(v) ? v : [v]);
-  let bad = 0;
-  for (const l of LESSONS) {
-    for (const g of l.groups) if (!g.tiles.every(isTileId)) bad++;
-    for (const q of l.quiz) {
-      if (!(q.answer >= 0 && q.answer < q.options.length)) bad++;
-      for (const g of q.show || []) if (!g.tiles.every(isTileId)) bad++;
-      for (const o of q.options) if (Array.isArray(o) && !o.every(isTileId)) bad++;
+  const steps = LESSONS.flatMap(l => l.steps), find = title => steps.find(s => s.title === title);
+  const pickings = (l, n) => n ? l.flatMap((c, i) => pickings(l.slice(i + 1), n - 1).map(r => [c, ...r])) : [[]];
+  for (const s of steps) {
+    let good = Boolean(s.title && s.text) && (s.rows || []).every(r => r.cards.every(isTileId));
+    if (s.options) good = good && Boolean(s.options[s.answer] && s.why) && !s.task;
+    if (s.task) {
+      const all = pickings(s.rows.find(r => r.tap).cards, s.pick), right = all.filter(s.goal);
+      good = good && right.length === 1 && Boolean(s.ok) && all.every(p => s.goal(p) || (typeof s.no === 'function' ? s.no(p) : s.no));
     }
+    if (!good) assert(false, `lesson step "${s.title}" is sound`);
   }
-  assert(bad === 0, 'every lesson tile is real and every quiz answer points at an option');
-  const find = text => LESSONS.flatMap(l => l.quiz).find(q => q.q.includes(text));
-  const handOf = q => q.show.flatMap(g => g.tiles);
-  const picked = q => flat(q.options[q.answer]);
+  assert(steps.length > 20, `${steps.length} lesson steps: real tiles, one right answer each, and every miss gets a reply`);
+  const handOf = s => s.rows.filter(r => !r.tap).flatMap(r => r.cards), choices = s => s.rows.find(r => r.tap).cards;
 
-  let q = find('Which tile completes this hand');
-  assert(waitsFor(handOf(q)).join() === picked(q).join(), 'lesson: the "completes this hand" answer is the hand\'s only wait');
-  q = find('Which tiles finish the last set');
-  assert(waitsFor(handOf(q)).join() === picked(q).join(), 'lesson: the two-sided wait answer matches the hand\'s waits');
-  q = find('Which discard could you call pon on');
-  assert(q.options.filter(o => handOf(q).filter(t => t === o).length >= 2).join() === picked(q).join(), 'lesson: exactly one option is held twice');
-  q = find('How many han is it worth');
+  let q = find('One tile away');
+  assert(waitsFor(handOf(q)).join() === choices(q).filter(t => q.goal([t])).join(), 'lesson: the "completes this hand" answer is the hand\'s only wait');
+  q = find('Waiting on two tiles');
+  assert(handOf(q).length === 13 && q.goal(waitsFor(handOf(q))) && waitsFor(handOf(q)).length === 2, 'lesson: the two-sided wait answer matches the hand\'s waits');
+  q = find('Pon');
+  assert(choices(q).every(o => (handOf(q).filter(t => t === o).length >= 2) === q.goal([o])), 'lesson: exactly one option is held twice');
+  q = find('Counting han');
   {
     const e = new MahjongEngine({ seats: ALL_HUMAN });
     e.players[1].hand = handOf(q); e.players[1].melds = [];
@@ -291,12 +290,12 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
     const ronHan = r.winner.han;
     assert(b2[3] - r.scores[3] === 1000 * ronHan && r.scores[0] === b2[0], 'lesson: ron costs the discarder 1,000 per han and nobody else');
   }
-  q = find('Which set scores an extra han');
+  q = find('Your wind');
   {
     const e = new MahjongEngine({ seats: ALL_HUMAN }); // seat 1 sits South in round 1
-    const withSet = set => { e.players[1].hand = ['m2','m3','m4','p3','p4','p5','s4','s5','s6','p8','p8']; e.players[1].melds = [{ type: 'pon', tiles: set }];
+    const withSet = wind => { e.players[1].hand = ['m2','m3','m4','p3','p4','p5','s4','s5','s6','p8','p8']; e.players[1].melds = [{ type: 'pon', tiles: [wind, wind, wind] }];
       return e.scoreHand(1, 'ron').some(y => /seat wind/.test(y.name)); };
-    assert(e.players[1].seatWind === 'S' && q.options.map(withSet).join() === q.options.map((o, i) => i === q.answer).join(), 'lesson: only the South set scores for the South seat');
+    assert(e.players[1].seatWind === 'S' && choices(q).every(w => withSet(w) === q.goal([w])), 'lesson: only the South set scores for the South seat');
   }
 }
 

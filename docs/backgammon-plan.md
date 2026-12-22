@@ -92,3 +92,4 @@ under 0.10 mistake, 0.10 or more blunder. Forced moves are not graded.
 - Cribbage: to 121, a skunk is mentioned but not scored double across games, no muggins. Throws are valued exactly, with `crib-table.js` made by `test/make-crib-table.js`.
 - Hanafuda: Koi-Koi, six rounds, 7 or more doubles, points double if the other player had said koi-koi. No instant wins from the deal; such deals are dealt again only for four of a month.
 - Card sounds borrow the wooden disc recordings until there are real card sounds to choose from.
+- Mahjong's lessons now use the same page (`mahjong/learn.html`, `mahjong/js/lessons.js`); the old read-then-quiz lessons are gone.

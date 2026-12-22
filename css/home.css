@@ -5,13 +5,16 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .lk-bar { padding: 14px 24px; }
 .hm-line { font-size: 1.05rem; }
 .hm-screen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 24px 24px; height: calc(100vh - 78px); min-height: 520px; max-height: 860px; }
-.hm-panel { position: relative; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: var(--water); color: var(--on-water); }
-.hm-panel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hm-panel { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: var(--water); color: var(--on-water); }
+.hm-panel svg { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; }
 .hm-panel svg * { transition: fill .6s, stop-color .6s, stroke .6s; }
-.hm-words { position: relative; padding: 0 20px 22px; }
+.hm-words { padding: 0 20px 22px; }
 .hm-words h2 { font: 700 clamp(1.6rem, 2.5vw, 2.3rem)/1.1 var(--head); margin-bottom: 4px; }
 .hm-words p { margin-bottom: 14px; }
 .hm-go { display: flex; flex-wrap: wrap; gap: 10px; }
+/* the whole panel is the Play link; Learn sits above it */
+.hm-go .primary::after { content: ''; position: absolute; inset: 0; }
+.hm-go .lk-btn:not(.primary) { position: relative; z-index: 1; }
 /* what floats on the water stirs when you point at a panel */
 .hm-float { transition: transform .5s ease-out; }
 @media (hover: hover) { .hm-panel:hover .hm-float { transform: translateY(-9px); } }

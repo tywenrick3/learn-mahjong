@@ -49,7 +49,7 @@
   };
 
   const GAMES = [
-    { id: 'mahjong', name: 'Mahjong', about: 'Build a hand of sets, one tile at a time. For one to four.', learn: 'mahjong/', play: 'mahjong/?play' },
+    { id: 'mahjong', name: 'Mahjong', about: 'Build a hand of sets, one tile at a time. For one to four.', learn: 'mahjong/learn.html', play: 'mahjong/' },
     { id: 'backgammon', name: 'Backgammon', about: 'Race your checkers home past theirs. For two.', learn: 'backgammon/learn.html', play: 'backgammon/' },
     { id: 'cribbage', name: 'Cribbage', about: 'Count your cards and peg to 121. For two.', learn: 'cribbage/learn.html', play: 'cribbage/' },
     { id: 'hanafuda', name: 'Hanafuda', about: 'Match flower cards by their month. For two.', learn: 'hanafuda/learn.html', play: 'hanafuda/' },
