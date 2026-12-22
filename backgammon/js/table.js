@@ -14,7 +14,7 @@
   const inNode = typeof module !== 'undefined';
   const Game = inNode ? require('./game.js').BackgammonGame : BackgammonGame;
   const clean = name => String(name || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || 'Friend';
-  const whole = n => Number.isInteger(n) && n >= 0;
+  const whole = n => Number.isSafeInteger(n) && n >= 0;
   const flickOf = f => f && [f.x, f.y].every(v => Number.isFinite(v) && Math.abs(v) < 20000) ? { x: Math.round(f.x), y: Math.round(f.y) } : null;
   const PATIENCE = 4000; // how long to wait for the keeper's dice before asking for the table again
 
@@ -24,10 +24,13 @@
       Object.assign(this, { net, view, random, keep });
       this.name = clean(name);
       this.t = saved && Table.read(saved, random); // { id, n, seats, game, opening, again, score }
+      this.knock = null;    // someone who asks for the place of a player who dropped out: { cid, name }
+      this.knocking = false; // we are the one asking
       this.full = false;    // both places are taken by other people
       this.down = true;     // not connected to the relay
       this.asking = null;   // waiting for the keeper to roll for us
       this.greet = true;
+      this.peers = 0;
       this.queue = Promise.resolve();
     }
 
@@ -58,6 +61,10 @@
     roster() {
       this.down = false;
       if (!this.t && this.net.isHost()) this.set({ id: this.newId(), n: 0, seats: [{ cid: this.net.id, name: this.name }, null], game: null, opening: false, again: [false, false], score: [0, 0] });
+      if (this.knock && (!this.net.peers.includes(this.knock.cid) || (this.here(0) && this.here(1)))) this.answer(false);
+      const left = this.net.peers.length < this.peers;
+      this.peers = this.net.peers.length;
+      if (this.full && left) this.greet = true; // a place may have come free: ask again
       if (this.greet) { this.greet = false; this.hello(); }
       this.view.refresh();
     }
@@ -85,7 +92,29 @@
       return { id: d.id, n: d.n, seats, game, opening: Boolean(d.opening), again, score };
     }
 
+    // May this table replace ours? It must carry on from the game we have: our
+    // own moves and any dice already seen stay as they are, and only the sender's
+    // turn can have moved on. A new game needs the last one to be over.
+    follows(t, from) {
+      const mine = this.t, me = this.me;
+      if (!mine || !mine.game) return true;
+      if (!t.game || !t.seats.some(s => s && s.cid === from)) return false;
+      if (t.id !== mine.id) return mine.game.phase === 'over' && t.opening && t.n === 0;
+      if (t.n > mine.n + 1000 || (t.opening && !mine.opening)) return false;
+      const a = mine.game.pack(), b = t.game.pack(), eq = (x, y) => String(x) === String(y), dice = x => x.slice(0, 2);
+      if (!eq(a.opening, b.opening) || a.turns.some((turn, i) => !b.turns[i] || !eq(turn, b.turns[i]))) return false;
+      const more = b.turns.slice(a.turns.length), ours = mine.game.turn === me;
+      if (more.length) return more.length === 1 && !ours && (!a.now || eq(dice(a.now), dice(more[0]))) && (!b.now || b.now.length === 2);
+      if (!a.now) return !b.now || !ours || b.now.length === 2;
+      return Boolean(b.now) && eq(dice(a.now), dice(b.now)) && (!ours || eq(a.now, b.now));
+    }
+
     take(t) {
+      if (this.t && this.t.game && t.game) { // the score is ours to keep, not the sender's to say
+        t.score = [...this.t.score];
+        if (t.id === this.t.id && t.game.phase === 'over' && this.t.game.phase !== 'over') t.score[t.game.result.winner]++;
+      }
+      this.knocking = false;
       const plain = x => JSON.stringify(x.game && x.game.pack());
       const same = this.t && this.t.id === t.id && this.t.n === t.n && plain(this.t) === plain(t);
       if (same) t.game = this.t.game; // nothing to redraw
@@ -98,6 +127,7 @@
     // ---- what the others say, one at a time and in order ----
     async hear(from, m) {
       if (this.gone) return;
+      if (m.do === 'knock') { if (!this.playing) { this.knocking = true; this.full = false; this.view.refresh(); } return; }
       if (m.do === 'full') { if (!this.playing) { this.full = true; this.view.refresh(); } return; }
       const seat = this.t ? this.t.seats.findIndex(s => s && s.cid === from) : -1;
       if (m.do === 'hello') { this.welcome(from, seat, m); return; }
@@ -106,7 +136,7 @@
         if (!t) return;
         const known = this.t && t.id === this.t.id, boss = from === this.keeper();
         if (known && t.n < this.t.n) { if (boss) this.tell(from); return; } // never swap a newer table for an older one
-        if (!this.t || boss || (known && t.n > this.t.n && seat >= 0)) this.take(t);
+        if ((!this.t || boss || (known && t.n > this.t.n && seat >= 0)) && this.follows(t, from)) this.take(t);
         return;
       }
       if (seat < 0 || !this.playing) return;
@@ -130,17 +160,35 @@
     welcome(from, seat, m) {
       const theirs = m.table && Table.read(m.table, this.random);
       if (!this.t) return;
-      if (theirs && seat >= 0 && theirs.id === this.t.id && theirs.n > this.t.n) { this.take(theirs); return; }
+      if (theirs && seat >= 0 && theirs.id === this.t.id && theirs.n > this.t.n && this.follows(theirs, from)) { this.take(theirs); return; }
       if (this.keeping) {
-        if (seat < 0) { // a new face: an empty place, or one whose player has gone
+        if (seat < 0) { // a new face
           seat = [0, 1].find(i => this.t.seats[i] === null);
-          if (seat === undefined) seat = [0, 1].find(i => !this.here(i));
-          if (seat === undefined) { this.say(from, 'full'); return; }
+          if (seat === undefined) { // the place of someone who dropped out is only given away if the player here agrees
+            const free = [0, 1].some(i => !this.here(i)) && (!this.knock || this.knock.cid === from);
+            if (free) this.knock = { cid: from, name: clean(m.name) };
+            this.say(from, free ? 'knock' : 'full');
+            this.view.refresh();
+            return;
+          }
         }
         this.t.seats[seat] = { cid: from, name: clean(m.name) };
         if (this.t.seats.every(Boolean) && !this.t.game) this.deal(); else { this.save(); this.view.refresh(); }
         this.tell();
       } else if (theirs && theirs.id === this.t.id && theirs.n < this.t.n) this.tell(from);
+    }
+
+    // Our answer to someone asking for the empty place
+    answer(yes) {
+      const k = this.knock, seat = this.t ? [0, 1].find(i => !this.here(i)) : undefined;
+      this.knock = null;
+      if (!k) return;
+      if (yes && this.keeping && seat !== undefined && this.net.peers.includes(k.cid)) {
+        this.t.seats[seat] = { cid: k.cid, name: k.name };
+        this.save();
+        this.tell();
+      } else this.say(k.cid, 'full');
+      this.view.refresh();
     }
 
     // ---- playing ----

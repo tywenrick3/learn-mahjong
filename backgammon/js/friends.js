@@ -72,6 +72,7 @@ const friends = {
     if (card === 'join') html = `<h2>A friend has invited you</h2><p>Pick a name and take your place at the board.</p>
       <form>${name}<div class="bg-buttons"><button class="lk-btn primary">Join the game</button>${cancel('Play the computer')}</div></form>`;
     if (card === 'wait') html = t.full ? `<h2>This table is full</h2><p>Two people are already playing here. Ask your friend for a new link, or open a table of your own.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
+      : t.knocking ? `<h2>Asking to join…</h2><p>A game is under way and one player has dropped out. The other player can let you take their place.</p><div class="bg-buttons">${cancel('Cancel')}</div>`
       : t.t && !t.down ? `<h2>Waiting for your friend</h2><p>Send them this link. The game starts as soon as they join.</p>
         <label>Link to this table <input readonly value="${this.link()}"></label>
         <div class="bg-buttons"><button type="button" class="lk-btn primary" data-copy>Copy link</button>${cancel('Cancel')}</div>`
@@ -106,7 +107,9 @@ const friends = {
     const them = this.name(), [mine, theirs] = [t.t.score[t.me], t.t.score[1 - t.me]];
     const place = t.down ? '<p><strong>Your connection dropped.</strong> Trying to get back to the table…</p>'
       : !t.here(1 - t.me) ? `<p><strong>${them} has dropped out.</strong> Their place is kept. They can come back with the same link:</p><p><input readonly value="${this.link()}" aria-label="Link to this table" onfocus="this.select()"></p>` : '';
-    return `<h2>Playing ${them}</h2>${place}<p>${mine + theirs ? `Games won: you ${mine}, ${them} ${theirs}.` : 'First game.'} The coach sits this one out.</p>`;
+    const knock = t.knock ? `<p><strong>${t.knock.name} would like to take ${them}’s place.</strong> If ${them} opened the link again on another device, this may be them.</p>
+      <div class="bg-buttons"><button type="button" class="lk-btn primary" data-do="letIn">Let them in</button><button type="button" class="lk-btn" data-do="turnAway">No</button></div>` : '';
+    return `<h2>Playing ${them}</h2>${knock || place}<p>${mine + theirs ? `Games won: you ${mine}, ${them} ${theirs}.` : 'First game.'} The coach sits this one out.</p>`;
   },
 
   again() {

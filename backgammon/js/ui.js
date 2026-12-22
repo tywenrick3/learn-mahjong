@@ -305,6 +305,8 @@ const ui = {
   // ---- a friend's table: what friends.js asks for ----
   invite() { friends.invite(); },
   leaveTable() { friends.leave(); },
+  letIn() { this.table.answer(true); },
+  turnAway() { this.table.answer(false); },
   playAgain() { this.table.again(); },
 
   // The table is new, or caught up after a dropout: show it as it now is

@@ -74,7 +74,39 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
     const on = [a, b][turn]; on.net.send(null, { type: 'bg', do: 'act', what: 'play', from: 3, to: 1, n: on.table.t.n, id: on.table.t.id }); await settle();
     assert(!off.table.t.game.steps.length && equal(a, b), 'an illegal move is refused');
     b.net.down(); await settle(); c.net.down(); c.sit(); await settle();
-    assert(c.table.playing && c.table.me === 1 && equal(a, c), 'an empty place can be taken, and the game goes on'); }
+    assert(!c.table.playing && c.table.knocking && a.table.knock.name === 'Cy' && a.table.t.seats[1].cid === 'B', 'a newcomer has to ask for the place of someone who dropped out');
+    a.table.answer(false); await settle(); assert(c.table.full && !c.table.playing, 'and can be turned away');
+    c.net.down(); c.sit(); await settle(); b.net.up(); await settle();
+    assert(b.table.playing && b.table.me === 1 && !a.table.knock && c.table.full && equal(a, b), 'the player who dropped out gets their place back');
+    b.net.down(); c.net.down(); c.sit(); await settle(); a.table.answer(true); await settle();
+    assert(c.table.playing && c.table.me === 1 && equal(a, c), 'if you say yes, the game goes on with the newcomer'); }
+
+  // --- told "full" because the dropout had not been noticed yet: asks again when it is ---
+  { const r = seeded(4), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r), c = person(relay, 'C', 'Cy', r);
+    a.sit(); b.sit(); await settle(); c.sit(); await settle();
+    const full = c.table.full; b.net.down(); await settle();
+    assert(full && c.table.knocking && !c.table.full && a.table.knock, 'someone told the table is full asks again when a player leaves'); }
+
+  // --- a table that rewrites the game is refused ---
+  { const r = seeded(9), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r);
+    a.sit(); b.sit(); await settle();
+    for (let i = 0; i < 90; i++) { for (const p of [a, b]) step(p, r); await settle(); }
+    const before = JSON.stringify(a.table.pack()), real = () => JSON.parse(JSON.stringify(b.table.pack()));
+    const other = new BackgammonGame({ random: seeded(5) });
+    const forged = {
+      'another game under the same number': t => { t.game = other.pack(); },
+      'fewer turns than were played': t => { t.game.turns.pop(); t.game.now = null; },
+      'a new game in the middle of this one': t => { t.id = 5; t.n = 0; t.game = other.pack(); t.opening = true; },
+      'a huge count': t => { t.n = Number.MAX_SAFE_INTEGER; },
+    };
+    for (const [name, change] of Object.entries(forged)) for (const how of ['table', 'hello']) {
+      const t = real(); t.n += 5; change(t);
+      b.net.send(null, { type: 'bg', do: how, name: 'Ben', table: t }); await settle();
+      if (JSON.stringify(a.table.pack()) !== before) { failures++; console.log('FAILED: accepted', name, how); }
+    }
+    const t = real(); t.n += 1; t.score = [0, 99];
+    b.net.send(null, { type: 'bg', do: 'table', table: t }); await settle();
+    assert(JSON.stringify(a.table.t.score) === '[0,0]', 'a forged score is ignored, and rewritten games are refused'); }
 
   // --- whole games through trouble ---
   let trouble = 0, done = 0, stuck = 0, differ = 0;
