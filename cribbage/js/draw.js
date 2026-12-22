@@ -16,7 +16,7 @@ const draw = (() => {
   const COURT = {
     10: h => `<path d="M50 62Q72 80 68 104L50 107ZM46 70Q28 84 31 104L46 107Z" fill="none" stroke="${h}" stroke-width="3" stroke-linejoin="round"/><path d="M24 111H78L69 124H34Z" fill="${h}"/>`,
     11: h => `<circle cx="50" cy="84" r="19" fill="none" stroke="${h}" stroke-width="3"/><path d="M18 112H82M28 121H72" stroke="${h}" stroke-width="3" stroke-linecap="round"/>`,
-    12: h => `<path d="M14 122L42 76L54 92L62 82L88 122Z" fill="${h}"/><path d="M42 76L52 91L45 89L40 96L34 90Z" fill="#f5eedf"/>`,
+    12: h => `<path d="M12 123L46 68L61 91L68 82L90 123Z" fill="${h}"/><path d="M46 75L57.5 92.5L51.5 90L46 98L40.5 90L34.5 92.5Z" fill="#f5eedf"/>`,
   };
   const name = c => `${NAMES[rank(c)]} of ${SUIT_NAMES[suit(c)]}`;
 
@@ -35,18 +35,19 @@ const draw = (() => {
 
   // The board is a pier: three planks of forty holes, there and back and there
   // again. Each side walks its own lane with two pegs, the back one marking where
-  // the last points started.
+  // the last points started. Every plank across the pier holds five holes.
   const hole = (n, lane) => { // n: 0 to 121
     if (n === 0) return [16, 24 + lane * 27];
     if (n >= 121) return [1002, 24 + 2 * 60 + lane * 27];
-    const row = Math.floor((n - 1) / 40), i = (n - 1) % 40, x = 44 + i * 23.4 + Math.floor(i / 5) * 2.2;
-    return [row === 1 ? 1020 - x - 7 : x, 24 + row * 60 + lane * 27];
+    const row = Math.floor((n - 1) / 40), i = (n - 1) % 40, x = 46 + i * 21.4 + Math.floor(i / 5) * 13.4;
+    return [row === 1 ? 1020.4 - x : x, 24 + row * 60 + lane * 27];
   };
   function board(scores, back, names) {
     const dots = [0, 1].map(l => Array.from({ length: 122 }, (_, n) => { const [x, y] = hole(n, l); return `<circle class="hole" cx="${x.toFixed(1)}" cy="${y}"/>`; }).join('')).join('');
     const peg = (n, l, front) => { const [x, y] = hole(n, l); return `<circle class="peg p${l} ${front ? 'front' : ''}" style="transform:translate(${x.toFixed(1)}px,${y}px)"/>`; };
-    const lines = [0, 1, 2].map(r => `<path d="M0 ${r * 60 + 67.5}H1020"/>`).slice(0, 2).join('');
-    return `<div class="cb-board"><svg viewBox="0 0 1020 195" role="img" aria-label="Peg board: you ${scores[0]}, ${names[1]} ${scores[1]}"><rect x="1.5" y="1.5" width="1017" height="192" rx="6" class="plank"/><g class="seam">${lines}</g>${dots}
+    const planks = Array.from({ length: 7 }, (_, i) => `M${(46 + (i + 1) * 120.4 - 17.4).toFixed(1)} 3V192`).join(''); // between the fives
+    const posts = [70, 363, 656, 950].map(x => `<rect x="${x - 9}" y="186" width="18" height="24" class="post"/>`).join('');
+    return `<div class="cb-board"><svg viewBox="0 0 1020 210" role="img" aria-label="Peg board: you ${scores[0]}, ${names[1]} ${scores[1]}">${posts}<rect x="1.5" y="1.5" width="1017" height="192" rx="6" class="plank"/><path class="across" d="${planks}"/><path class="seam" d="M0 67.5H968M52 127.5H1020"/>${dots}
       ${[0, 1].map(l => peg(back[l], l, false) + peg(scores[l], l, true)).join('')}</svg></div>`;
   }
   return { card, board, hole, name, RANKS, NAMES, SUIT_NAMES };

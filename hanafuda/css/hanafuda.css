@@ -13,7 +13,7 @@
 .hf-taken .p { --step: .25; }
 .hf-taken .card { border-width: 1.5px; }
 .hf-back { --card: 22px; display: flex; gap: 3px; margin-top: 4px; }
-.hf-back .card { border-width: 1px; border-radius: 2px; } .hf-back .card + .card { margin-left: calc(var(--card) * -.36); } /* eight must fit beside what is taken */
+.hf-back .card { border-width: 1px; border-radius: 2px; outline: 0; background-size: 74% auto; } .hf-back .card + .card { margin-left: calc(var(--card) * -.36); } /* eight must fit beside what is taken */
 .hf-mid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: center; margin: 8px 0 4px; padding: 10px 0; border-block: 2px solid color-mix(in srgb, currentColor 30%, transparent); }
 .hf-deck { text-align: center; font-size: .92rem; }
 .hf-field { display: grid; grid-template-columns: repeat(auto-fill, var(--card)); gap: 10px; min-height: calc(var(--card) * 3.2 + 10px); align-content: center; --card: 68px; }

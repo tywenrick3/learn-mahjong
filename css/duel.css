@@ -11,11 +11,11 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .dl-foot p { flex: 1 1 260px; font-weight: 700; font-size: 1.1rem; line-height: 1.4; }
 .dl-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 
-/* cards: paper and ink. The back is ink with a paper rim. */
+/* cards: paper and ink. The back is ink, with a mountain and its reflection in the lake. */
 .card { position: relative; flex: none; display: block; width: var(--card); aspect-ratio: var(--shape, 5 / 7); padding: 0; background: var(--paper); border: 2px solid var(--ink); border-radius: 5px; color: #22304a; font: inherit; }
 .card svg { display: block; width: 100%; height: 100%; }
-.card.back { background: var(--ink); border-color: var(--paper); }
-.card.down { background: var(--ink); border-color: var(--paper); } .card.down svg { visibility: hidden; } /* being dealt */
+.card.back, .card.down { background: #22304a url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 100'><path d='M2 48L30 6L58 48Z' fill='%235f8ba3'/><path d='M30 6L41 22.5L35 20L30 27L25 20L19 22.5Z' fill='%23f5eedf'/><path d='M2 52L30 94L58 52Z' fill='%233d5a78'/><path d='M30 94L41 77.5L35 80L30 73L25 80L19 77.5Z' fill='%23a9bcc4'/><path d='M0 60H60M0 69H60M0 85H60' stroke='%2322304a' stroke-width='2.4'/></svg>") center / 58% auto no-repeat; border-color: var(--paper); outline: max(1px, calc(var(--card) * .014)) solid #5f8ba3; outline-offset: calc(var(--card) * -.09 - 2px); }
+.card.down svg { visibility: hidden; } /* being dealt */
 button.card { cursor: pointer; touch-action: manipulation; }
 .card.up { transform: translateY(-16px); outline: 3px solid var(--on-water); outline-offset: 2px; }
 .card.dim svg { opacity: .5; }

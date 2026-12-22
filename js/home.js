@@ -30,7 +30,7 @@
     cribbage: () => {
       // a pier is a cribbage board: planks, holes, and pegs for mooring posts
       const holes = Array.from({ length: 8 }, (_, i) => [0, 1].map(r => `<circle cx="${44 + i * 33}" cy="${441 + r * 24}" r="4" style="fill:var(--ink)"/>`).join('')).join('');
-      const peg = (x, y, c, rim) => `<path d="M${x - 5} ${y}L${x - 8} ${y - 46}H${x + 8}L${x + 5} ${y}Z" style="fill:var(--${c});stroke:var(--${rim})" stroke-width="2.5" stroke-linejoin="round"/>`;
+      const peg = (x, y, c, rim) => `<path d="M${x - 5} ${y + 5}L${x - 8} ${y - 42}H${x + 8}L${x + 5} ${y + 5}Z" style="fill:var(--${c});stroke:var(--${rim})" stroke-width="2.5" stroke-linejoin="round"/>`;
       return `${p('M0 304Q80 330 170 316T320 334V380H0Z', 'far')}${p('M126 382Q176 318 244 316T340 340V382Z', 'near')}
         ${p('M216 318L223 200H255L262 318Z', 'snow')}${p('M221 238H257L259 268H219Z', 'near')}${p('M218 200V188H260V200ZM226 188V164H252V188ZM222 164L239 146L256 164Z', 'near')}<rect x="231" y="168" width="16" height="16" style="fill:var(--sun)"/>
         ${[34, 122, 210, 298].map(x => `<rect x="${x - 7}" y="478" width="14" height="40" style="fill:var(--near)"/>`).join('')}

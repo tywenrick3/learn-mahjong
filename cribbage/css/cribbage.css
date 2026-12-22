@@ -2,7 +2,9 @@
 .cb-board { margin-bottom: 14px; }
 .cb-board svg { display: block; width: 100%; height: auto; }
 .cb-board .plank { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
-.cb-board .seam { stroke: var(--ink); stroke-width: 2; }
+.cb-board .seam { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; } /* open at the end where the pegs turn back */
+.cb-board .across { stroke: var(--ink); stroke-width: 1.5; opacity: .3; }
+.cb-board .post { fill: var(--ink); }
 .cb-board .hole { r: 4px; fill: var(--ink); }
 .cb-board .peg { r: 9.5px; stroke-width: 3; transition: transform .5s ease-out; }
 .cb-board .p0 { fill: var(--ink); stroke: var(--paper); }
