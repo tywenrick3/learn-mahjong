@@ -87,42 +87,56 @@ const KANJI_FONT = `'Zen Old Mincho','Songti TC','STSong','Noto Serif CJK SC','S
 const PIN_LAYOUT = (() => {
   const { blue: B, green: G, red: R } = INK;
   return {
-    1: [[30, 40, 19, R]],
+    1: [[30, 40, 24, R]],
     2: [[30, 21, 11, G], [30, 59, 11, B]],
     3: [[15, 17, 9, B], [30, 40, 9, R], [45, 63, 9, G]],
     4: [[18, 23, 10, B], [42, 23, 10, G], [18, 57, 10, G], [42, 57, 10, B]],
     5: [[16, 20, 9, B], [44, 20, 9, G], [30, 40, 9, R], [16, 60, 9, G], [44, 60, 9, B]],
     6: [[18, 16, 8.5, G], [42, 16, 8.5, G], [18, 40, 8.5, R], [42, 40, 8.5, R], [18, 64, 8.5, R], [42, 64, 8.5, R]],
-    7: [[13, 11, 6.5, G], [30, 19, 6.5, G], [47, 27, 6.5, G], [18, 47, 7.5, R], [42, 47, 7.5, R], [18, 67, 7.5, R], [42, 67, 7.5, R]],
+    7: [[14, 13, 7.5, G], [30, 21, 7.5, G], [46, 29, 7.5, G], [18, 50, 8, R], [42, 50, 8, R], [18, 69, 8, R], [42, 69, 8, R]],
     8: [[18, 11, 7.5, B], [42, 11, 7.5, B], [18, 30, 7.5, B], [42, 30, 7.5, B], [18, 50, 7.5, B], [42, 50, 7.5, B], [18, 69, 7.5, B], [42, 69, 7.5, B]],
     9: [[12, 15, 8, G], [30, 15, 8, G], [48, 15, 8, G], [12, 40, 8, R], [30, 40, 8, R], [48, 40, 8, R], [12, 65, 8, B], [30, 65, 8, B], [48, 65, 8, B]],
   };
 })();
 
-// [x, y, colour]
+// [x, y, colour, lean]. Green, with red only where real sets have it
 const SOU_LAYOUT = (() => {
-  const { green: G, red: R, blue: B } = INK;
+  const { green: G, red: R } = INK, row = (y, c = G) => [14, 30, 46].map(x => [x, y, c]);
   return {
-    2: [[30, 21, G], [30, 59, B]],
-    3: [[30, 20, G], [18, 60, B], [42, 60, G]],
-    4: [[18, 21, G], [42, 21, B], [18, 59, B], [42, 59, G]],
-    5: [[16, 21, G], [44, 21, B], [30, 40, R], [16, 59, B], [44, 59, G]],
-    6: [[14, 22, G], [30, 22, G], [46, 22, G], [14, 58, B], [30, 58, B], [46, 58, B]],
-    7: [[30, 13, R], [14, 40, G], [30, 40, G], [46, 40, G], [14, 67, B], [30, 67, B], [46, 67, B]],
-    8: [[11, 22, G], [24, 22, G], [36, 22, G], [49, 22, G], [11, 58, B], [24, 58, B], [36, 58, B], [49, 58, B]],
-    9: [[14, 13, G], [30, 13, R], [46, 13, B], [14, 40, G], [30, 40, R], [46, 40, B], [14, 67, G], [30, 67, R], [46, 67, B]],
+    2: [[30, 21, G], [30, 59, G]],
+    3: [[30, 21, G], [17, 59, G], [43, 59, G]],
+    4: [[17, 21, G], [43, 21, G], [17, 59, G], [43, 59, G]],
+    5: [[14, 21, G], [46, 21, G], [30, 40, R], [14, 59, G], [46, 59, G]],
+    6: [...row(21), ...row(59)],
+    7: [[30, 14, R], ...row(41), ...row(67)],
+    8: [[9, 21, G], [23, 21, G, 24], [37, 21, G, -24], [51, 21, G], [9, 59, G], [23, 59, G, -24], [37, 59, G, 24], [51, 59, G]], // an M over a W
+    9: [14, 40, 66].flatMap(y => [[14, y, G], [30, y, R], [46, y, G]]),
   };
 })();
 
 function pinDot([x, y, r, c]) {
-  return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>` +
-         `<circle cx="${x}" cy="${y}" r="${(r * 0.64).toFixed(1)}" fill="${INK.bone}"/>` +
-         `<circle cx="${x}" cy="${y}" r="${(r * 0.34).toFixed(1)}" fill="${c}"/>`;
+  const ring = (k, fill) => `<circle cx="${x}" cy="${y}" r="${(r * k).toFixed(1)}" fill="${fill}"/>`;
+  if (r < 20) return ring(1, c) + ring(.66, INK.bone) + ring(.38, c);
+  // the 1 is a coin with a flower in it
+  return ring(1, c) + ring(.84, INK.bone) + ring(.74, INK.green) +
+    [0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="${x}" cy="${y - r * .42}" rx="${r * .17}" ry="${r * .25}" fill="${INK.bone}" transform="rotate(${a} ${x} ${y})"/>`).join('') + ring(.2, INK.bone) + ring(.13, c);
 }
 
-function souStick([x, y, c], h = 20, w = 7) {
-  return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${w / 2}" fill="${c}"/>` +
-         `<rect x="${x - w / 2}" y="${y - 1.2}" width="${w}" height="2.4" fill="${INK.bone}" opacity=".75"/>`;
+// A length of bamboo: two joints, with a knuckle at each end and in the middle
+function souStick([x, y, c, lean = 0], h) {
+  const knot = dy => `<rect x="${x - 5.2}" y="${y + dy - 1.8}" width="10.4" height="3.6" rx="1.8"/>`;
+  return `<g fill="${c}" ${lean ? `transform="rotate(${lean} ${x} ${y})"` : ''}><rect x="${x - 3.5}" y="${y - h / 2}" width="7" height="${h}"/>${knot(1.8 - h / 2)}${knot(0)}${knot(h / 2 - 1.8)}</g>`;
+}
+
+// 1 of bamboo is a bird, as in most sets: a sparrow on a cane, for the game's old name
+function souBird() {
+  const { green: G, red: R, bone: B } = INK;
+  return `<path d="M39 44L57 70L49 71L46 77L31 55Z" fill="${G}"/><path d="M41 55L50 69" stroke="${B}" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M10 17Q16 7 27 9Q36 11 38 22Q49 31 47 46Q43 60 29 60Q13 58 11 42Q10 33 14 27Q10 23 10 17Z" fill="${G}"/>
+    <path d="M12 14L1 20L11 23Z" fill="${R}"/><circle cx="20" cy="18" r="2.6" fill="${B}"/>
+    <path d="M14 29Q20 33 26 28Q20 47 25 58Q13 55 12 42Q11 34 14 29Z" fill="${R}"/>
+    <path d="M32 31Q44 38 42 53Q29 48 32 31Z" fill="${B}"/><path d="M34.5 36Q41 42 40 49.5Q33 45 34.5 36Z" fill="${G}"/>
+    <path d="M23 59V66M31 59V66" stroke="${R}" stroke-width="2.6"/><rect x="2" y="64.5" width="38" height="6.6" rx="2" fill="${G}"/><path d="M14 64V72M29 64V72" stroke="${B}" stroke-width="1.6"/>`;
 }
 
 function kanji(ch, y, size, colour) {
@@ -133,23 +147,17 @@ function tileArt(id) {
   const suit = id[0];
   if (suit === 'm') {
     const n = parseInt(id[1]);
-    return kanji(KANJI_NUM[n - 1], 33, 32, INK.black) + kanji('萬', 72, 32, INK.red);
+    return kanji(KANJI_NUM[n - 1], 33, 34, INK.black) + kanji('萬', 73, 36, INK.red);
   }
   if (suit === 'p') return PIN_LAYOUT[parseInt(id[1])].map(pinDot).join('');
   if (suit === 's') {
     const n = parseInt(id[1]);
-    if (n === 1) {
-      // one of bamboo: a single thick stalk
-      return `<rect x="22" y="8" width="16" height="64" rx="8" fill="${INK.green}"/>` +
-             `<rect x="22" y="27" width="16" height="4" fill="${INK.bone}" opacity=".8"/>` +
-             `<rect x="22" y="49" width="16" height="4" fill="${INK.bone}" opacity=".8"/>` +
-             `<circle cx="30" cy="40" r="4.5" fill="${INK.red}"/>`;
-    }
-    return SOU_LAYOUT[n].map(s => souStick(s, n >= 7 ? 19 : 22)).join('');
+    if (n === 1) return souBird();
+    return SOU_LAYOUT[n].map(s => souStick(s, n === 7 || n === 9 ? 23 : 31)).join('');
   }
-  if (suit === 'w') return kanji(tileInfo(id).symbol, 57, 48, INK.black);
-  if (id === 'dR') return kanji('中', 57, 48, INK.red);
-  if (id === 'dG') return kanji('發', 57, 48, INK.green);
+  if (suit === 'w') return kanji(tileInfo(id).symbol, 60, 54, INK.black);
+  if (id === 'dR') return kanji('中', 60, 54, INK.red);
+  if (id === 'dG') return kanji('發', 60, 54, INK.green);
   // white dragon: an empty frame
   return `<rect x="9" y="10" width="42" height="60" rx="5" fill="none" stroke="${INK.blue}" stroke-width="4"/>` +
          `<rect x="16" y="17" width="28" height="46" rx="2" fill="none" stroke="${INK.blue}" stroke-width="1.5"/>`;
@@ -159,8 +167,8 @@ function tileArt(id) {
 function tileSVG(id) {
   const info = tileInfo(id);
   return `<svg viewBox="0 0 60 80" aria-hidden="true" focusable="false">` +
-    `<text class="idx" x="4" y="14" font-size="14" font-weight="700" fill="${INK.black}">${info.index}</text>` +
-    `<g transform="translate(7 15) scale(.77)">${tileArt(id)}</g></svg>`;
+    `<text class="idx" x="3.5" y="12.5" font-size="13" font-weight="700" fill="${INK.black}">${info.index}</text>` +
+    `<g class="art" transform="translate(5 9.5) scale(.86)">${tileArt(id)}</g></svg>`;
 }
 
 // HTML for one tile. opts: { tag, cls, attrs }

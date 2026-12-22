@@ -162,7 +162,7 @@ const lake = {
         ${p('M278 14L342 64L323 62L304 82L280 58L255 78L240 62L217 60Z', 'snow')}
         ${p('M640 170Q800 128 1020 142V170Z', 'near')}
         ${[[862, 142, 30], [884, 141, 42], [908, 141, 34], [936, 141, 48], [962, 142, 36]].map(a => pine(...a)).join('')}`,
-      harbour: `<circle cx="236" r="34" style="fill:var(--sun);cy:var(--sun-y)"/>
+      harbour: `<circle cx="236" r="26" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 72px)"/>
         ${p('M0 128Q130 88 280 116T560 98T800 118T1020 92V150H0Z', 'far')}
         ${p('M0 140H1020V170H0Z', 'water')}
         <g class="lk-tall">${sail(742, 150, .8)}</g>${sail(876, 144, .5)}${sail(560, 142, .36)}

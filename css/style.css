@@ -87,6 +87,7 @@ button.tile { cursor: pointer; }
   margin: 0 auto;
   align-items: start;
 }
+.view { --bed: color-mix(in srgb, var(--p1) 55%, var(--water)); }
 .stage { background: var(--water); color: var(--on-water); --focus: var(--on-water); }
 .shore { aspect-ratio: 6 / 1; min-height: 88px; width: 100%; }
 
@@ -139,11 +140,12 @@ button.tile { cursor: pointer; }
 .meld { display: inline-flex; gap: 2px; padding-bottom: 4px; border-bottom: 2px solid currentColor; }
 .meld .tile { --tw: 24px; }
 
-/* centre: four discard ponds around the compass */
+/* centre: the compass, and a shallow in the water in front of each player for their discards */
 .center {
+  --pt: min(24.9px, calc((100vw - 790px) / 21)); /* one discard: 6 + 9 + 6 of them fit across */
   grid-area: center;
   display: grid;
-  grid-template-columns: repeat(3, 160px);
+  grid-template-columns: calc(var(--pt) * 6 + 31px) calc(var(--pt) * 9 + 40px) calc(var(--pt) * 6 + 31px);
   grid-template-areas:
     ".    ptop    ."
     "pleft compass pright"
@@ -152,19 +154,25 @@ button.tile { cursor: pointer; }
   gap: 8px;
   align-content: center;
 }
-.pond { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; gap: 4px 3px; align-content: flex-start; min-height: 78px; }
-.pond .tile { --tw: 24px; }
+.pond {
+  --rows: 2;
+  position: relative; isolation: isolate; display: flex; flex-wrap: wrap; gap: 4px 3px; align-content: flex-start; padding: 8px;
+  min-height: calc((var(--pt) * 1.34 + 4px) * var(--rows) + 12px);
+  background: var(--bed); border-radius: var(--round);
+}
+.pond .tile { --tw: var(--pt); }
 .pond .tile .idx { display: none; }
-.pond-top { grid-area: ptop; align-content: flex-end; }
-.pond-left { grid-area: pleft; align-self: center; justify-content: flex-end; }
-.pond-right { grid-area: pright; align-self: center; }
+.pond .tile .art { transform: translate(3px, 4px) scale(.9); } /* no number in the corner, so the picture has the whole face */
+.pond-top { grid-area: ptop; }
+.pond-left { --rows: 3; grid-area: pleft; }
+.pond-right { --rows: 3; grid-area: pright; }
 .pond-bottom { grid-area: pbottom; }
 
 .compass {
   grid-area: compass;
   place-self: center;
   position: relative;
-  width: 116px; height: 116px;
+  width: 124px; height: 124px;
   border: 2px solid var(--on-water);
   border-radius: var(--round);
 }
@@ -309,6 +317,7 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
 @media (max-width: 1120px) {
   #game-view { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; display: grid; grid-template-columns: 1fr 1fr; }
+  .center { --pt: min(26px, calc((100vw - 476px) / 21)); }
 }
 
 /* One column of water, with the coach just under your hand. The
@@ -332,9 +341,9 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
   .seat-right { padding-right: 14px; }
   .seat-top { flex-wrap: wrap; padding: 0 14px; gap: 8px 14px; }
   /* discards across from you and your own run the full width, so they stay one or two rows deep */
-  .center { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "ptop ptop ptop" "pleft compass pright" "pbottom pbottom pbottom"; gap: 6px; padding: 0 14px; }
-  .pond .tile { --tw: clamp(16px, 4.7vw, 28px); }
-  .pond-top, .pond-bottom { justify-content: center; }
+  .center { --pt: clamp(16px, 4.7vw, 28px); grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "ptop ptop ptop" "pleft compass pright" "pbottom pbottom pbottom"; gap: 6px; padding: 0 14px; }
+  .pond { padding: 5px; min-height: calc((var(--pt) * 1.34 + 4px) * var(--rows) + 6px); }
+  .pond-top, .pond-bottom { --rows: 1; }
   .compass { width: 112px; height: 112px; }
   .c-mid strong { font-size: 1.5rem; }
   .c-mid span { font-size: .75rem; }
@@ -361,7 +370,7 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
   .seat .backs { display: none; } /* everyone holds the same number, so this says nothing new */
   .seat .melds { justify-content: center; gap: 4px 6px; } .seat .meld { padding-bottom: 2px; gap: 1px; } .seat .meld .tile { --tw: 16px; }
   .you .melds .tile { --tw: 22px; }
-  .pond { min-height: 27px; }
+  .pond { padding: 4px; gap: 3px 2px; min-height: calc(var(--pt) * 1.34 * var(--rows) + 11px); }
   .compass { width: 104px; height: 104px; }
   /* what the coach says comes first, just under your hand; its settings follow */
   #coach { display: flex; flex-direction: column; margin-top: 0; min-height: 0; padding: 10px 14px 12px; }
@@ -388,10 +397,12 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
 /* Short windows: the scenery gives way first, so your hand stays on the screen */
 @media (max-height: 860px) and (min-width: 861px) {
   .view { padding-top: 0; }
-  #game-view:not(.in-lobby) .shore { aspect-ratio: auto; min-height: 0; height: clamp(32px, calc(100vh - 660px), 160px); }
+  #game-view:not(.in-lobby) .shore { aspect-ratio: auto; min-height: 0; height: clamp(32px, calc(100vh - 690px), 160px); }
+  .center { gap: 6px; } .compass { width: 116px; height: 116px; } .pond { padding: 6px 8px; min-height: calc((var(--pt) * 1.34 + 4px) * var(--rows) + 8px); }
   .table { gap: 6px; padding-top: 8px; padding-bottom: 14px; }
   .you { gap: 12px; }
 }
+@media (max-height: 860px) and (min-width: 861px) and (max-width: 1120px) { #game-view:not(.in-lobby) .shore { height: clamp(32px, calc(100vh - 660px), 160px); } }
 @media (min-width: 601px) and (max-width: 860px) {
   #game-view:not(.in-lobby) .shore { aspect-ratio: auto; min-height: 0; height: clamp(32px, calc(100vh - 910px), 140px); overflow: hidden; }
 }
@@ -400,7 +411,7 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
   #game-view:not(.in-lobby) .shore { height: 24px; }
   #game-view:not(.in-lobby) > .net-note.hidden ~ .stage .shore { margin-top: -6px; }
   .seat .plate { padding: 2px 4px 2px 2px; } .seat .wind { width: 24px; height: 30px; font-size: 1rem; }
-  .center { gap: 2px; } .pond { min-height: 22px; gap: 3px 2px; } .pond .tile { --tw: 16px; }
+  .center { --pt: 16px; gap: 2px; } .pond { --rows: 1; padding: 2px; gap: 2px; min-height: 26px; }
   .prompt-text { line-height: 1.3; }
   .compass { width: 92px; height: 92px; } .c-mid span { display: none; }
   .you { gap: 6px; }
@@ -431,8 +442,8 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
   .who { line-height: 1.1; } .who strong { font-size: .88rem; } .pts { font-size: .78rem; }
   .seat .melds { gap: 3px 6px; } .seat .meld { gap: 1px; padding-bottom: 2px; } .seat .meld .tile { --tw: 15px; }
   .center { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: ". ptop ." "pleft compass pright" "pbottom pbottom pbottom"; gap: 3px 6px; padding: 4px 0 0; min-height: calc(100svh - 162px); }
-  .pond { min-height: 20px; gap: 2px; } .pond .tile { --tw: 15px; }
-  .pond-top { width: 104px; } .pond-bottom { justify-content: center; }
+  .center { --pt: 15px; } .pond { --rows: 1; min-height: 24px; gap: 2px; padding: 2px; }
+  .pond-top { width: 106px; }
   .compass { width: 84px; height: 84px; } .compass > span { width: 21px; height: 21px; font-size: 1rem; }
   .compass .c-top, .compass .c-bottom { left: calc(50% - 10px); } .compass .c-left, .compass .c-right { top: calc(50% - 10px); }
   .c-mid strong { font-size: 1.3rem; } .c-mid span { display: none; }
@@ -452,5 +463,5 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
 }
 
 /* a strip of scenery too thin for the big sail */
-@media (max-height: 760px) and (min-width: 601px) { #game-view:not(.in-lobby) .lk-tall { display: none; } }
+@media (max-height: 760px) and (min-width: 601px), (max-height: 800px) and (min-width: 1121px) { #game-view:not(.in-lobby) .lk-tall { display: none; } }
 .junk { position: absolute; left: 0; top: 0; transform-origin: 50% 90%; } .junk svg { display: block; overflow: visible; }
