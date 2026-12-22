@@ -40,19 +40,23 @@ const coach = (() => {
     return h1.length ? h1 : l1;
   }
 
-  // How many of the 36 rolls let the opponent hit a lone checker next turn.
-  function shots(pos) {
-    if (!lone(pos).length || !contact(pos)) return 0;
+  // How many of the 36 rolls let the opponent hit a lone checker next turn, on
+  // points 1 to `top`. A checker hit further back than FAR has little to lose:
+  // it is sent back fewer than 10 steps.
+  const FAR = 15;
+  function shots(pos, top = 24) {
+    const alone = lone(pos).filter(i => i <= top);
+    if (!alone.length || !contact(pos)) return 0;
     const them = R.flip(pos);
     // how far each of their checkers is from each lone checker
-    const gaps = new Set(lone(pos).flatMap(i => pos.slice(0, i).flatMap((n, j) => n < 0 ? [i - j] : [])));
+    const gaps = new Set(alone.flatMap(i => pos.slice(0, i).flatMap((n, j) => n < 0 ? [i - j] : [])));
     let count = 0;
     for (let high = 1; high <= 6; high++) {
       for (let low = 1; low <= high; low++) {
         const reachable = high === low ? [1, 2, 3, 4].map(n => n * high) : [high, low, high + low];
         if (!reachable.some(d => gaps.has(d))) continue; // too far or too near, skip the slow part
-        // a hit adds one of our checkers to the bar, and it stays there
-        if (results(them, high, low).some(p => p[0] < them[0])) count += high === low ? 1 : 2;
+        // our lone checker is gone from its point only if it was hit
+        if (results(them, high, low).some(p => alone.some(i => p[25 - i] >= 0))) count += high === low ? 1 : 2;
       }
     }
     return count;
@@ -94,7 +98,8 @@ const coach = (() => {
       pointsMade: now.filter(i => !was.includes(i)),
       pointsBroken: was.filter(i => !now.includes(i)),
       loneBefore: lone(before), loneAfter: lone(after),
-      shotsBefore: shots(before), shotsAfter: shots(after),
+      shotsBefore: shots(before), shotsAfter: shots(after), // any hit
+      costlyBefore: shots(before, FAR), costlyAfter: shots(after, FAR), // sent back 10 steps or more
       entered: before[R.BAR] - after[R.BAR],
       stillOnBar: after[R.BAR],
       backBefore: back(before), backAfter: back(after),
@@ -128,7 +133,12 @@ const coach = (() => {
     35, 35, 35, 35, 35, 65, 50, 78, 70, 45, 30, 30];
   const byWorth = points => [...points].sort((a, b) => WORTH[b] - WORTH[a]);
 
+  const costly = 'can send a checker back 10 steps or more';
   function riskText(f) {
+    if (!f.costlyAfter) return 'Some rolls can hit you, but only near the start of your path, so you would lose little.';
+    if (f.costlyAfter < f.shotsAfter) {
+      return f.costlyAfter < f.costlyBefore ? `The risk drops from ${f.costlyBefore} to ${rolls(f.costlyAfter)} that ${costly}.` : `The risk: ${rolls(f.costlyAfter)} ${costly}.`;
+    }
     if (f.pointsMade.length && !f.hits && f.shotsAfter >= f.shotsBefore) {
       return `The risk: ${rolls(f.shotsAfter)} can hit a lone checker elsewhere.`;
     }
@@ -212,10 +222,10 @@ const coach = (() => {
     if (!f.race && f.shotsAfter === 0 && rear <= 18 && f.pointsBroken.includes(rear) && after[rear] === 0) {
       add(59, `Clear ${pointName(rear)}`, 'You leave no straggler behind there, and no roll can hit you next turn.');
     }
-    if (f.shotsBefore - f.shotsAfter >= 4) {
-      add(f.shotsAfter ? 46 : 58, f.shotsAfter ? 'Cut down the risk' : 'Get to safety', f.shotsAfter
-        ? 'Fewer rolls can hit you than before.'
-        : `Before this move ${rolls(f.shotsBefore)} could hit you, and now none can.`);
+    if (!f.shotsAfter && f.shotsBefore >= 4) {
+      add(58, 'Get to safety', `Before this move ${rolls(f.shotsBefore)} could hit you, and now none can.`);
+    } else if (f.shotsAfter && f.costlyBefore - f.costlyAfter >= 4) {
+      add(46, 'Cut down the risk', 'Fewer rolls can send one of your checkers far back.');
     }
     if (f.entered) {
       add(44, f.entered === 1 ? 'Enter from the bar' : `Enter ${number(f.entered)} checkers from the bar`, f.stillOnBar
@@ -323,9 +333,9 @@ const coach = (() => {
     if (b.borneOff > p.borneOff) {
       add(90, `The better move took ${checkers(b.borneOff)} off, and this one took off ${p.borneOff ? number(p.borneOff) : 'none'}.`);
     }
-    const extra = p.shotsAfter - b.shotsAfter;
+    const extra = p.costlyAfter - b.costlyAfter, plain = p.costlyAfter === p.shotsAfter && b.costlyAfter === b.shotsAfter;
     if (extra >= 3) {
-      add(extra >= 10 ? 95 : 55, `This move left ${rolls(p.shotsAfter)} that can hit you, and the better move left ${b.shotsAfter || 'none'}.`);
+      add(extra >= 10 ? 95 : 55, `This move left ${rolls(p.costlyAfter)} that ${plain ? 'can hit you' : costly}, and the better move left ${b.costlyAfter || 'none'}.`);
     }
     const missed = byWorth(b.pointsMade.filter(i => played[i] < 2 && !b.hitPoints.includes(i)));
     if (missed.length && b.contactAfter) add(WORTH[missed[0]], `The better move made ${pointName(missed[0])}, ${theirsBehind(best, missed[0]) ? 'where your opponent could not land' : 'where two checkers together would be safe'}.`);

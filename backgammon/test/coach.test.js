@@ -37,12 +37,12 @@ assert(coach.shots(start) === 0, 'no lone checkers at the start');
 
 // --- Shots against a slow, separate count ---
 // Tries every legal turn listed by rules.js (which is itself checked against wildbg).
-function slowShots(pos) {
+function slowShots(pos, top = 24) {
   const them = pos.map((_, i) => -pos[25 - i]);
   let n = 0;
   for (let a = 1; a <= 6; a++) {
     for (let b = 1; b <= 6; b++) {
-      if (R.legalSequences(them, a, b).some(t => t.steps.some(s => s.to > 0 && pos[25 - s.to] === 1))) n++;
+      if (R.legalSequences(them, a, b).some(t => t.steps.some(s => s.to > 0 && 25 - s.to <= top && pos[25 - s.to] === 1))) n++;
     }
   }
   return n;
@@ -63,7 +63,7 @@ function scatter() { // random checkers on random free points
 let compared = 0, wrong = 0;
 for (const until = Date.now() + 5000; Date.now() < until && compared < 400; compared++) {
   const p = scatter();
-  if (coach.shots(p) !== slowShots(p)) { if (!wrong++) console.log('  differs at', p.join()); }
+  if (coach.shots(p) !== slowShots(p) || coach.shots(p, 15) !== slowShots(p, 15)) { if (!wrong++) console.log('  differs at', p.join()); }
 }
 assert(compared >= 50 && !wrong, `${compared} random positions give the same count as the slow way`);
 
@@ -123,8 +123,11 @@ const wrongClaims = (before, after, { title, text }) => {
   }
   const lost = text.match(/give up (your|their) (\d+|bar)-point/);
   if (lost && !(before[point(lost)] >= 2 && after[point(lost)] < 2)) out.push('point lost');
-  const risk = text.match(/(\d+) of 36 rolls (?:that )?can hit/), real = coach.shots(after);
-  if ((risk ? Number(risk[1]) : 0) !== real) out.push('risk');
+  const risk = text.match(/(\d+) of 36 rolls (?:that )?can (hit|send)/), real = coach.shots(after), costly = coach.shots(after, 15);
+  if (risk && Number(risk[1]) !== costly) out.push('risk');
+  if (risk && risk[2] === 'hit' && costly !== real) out.push('risk leaves out some hits');
+  if (!risk && costly || !risk && real && !/Some rolls can hit you, but/.test(text)) out.push('risk not told');
+  if (/Some rolls can hit you, but/.test(text) && (!real || costly)) out.push('risk played down');
   if (/[Nn]o roll can hit|none can|nobody can be hit/.test(text) && real) out.push('safe');
   if (/None of your checkers is left alone/.test(text) && after.some((n, i) => i > 0 && i < 25 && n === 1)) out.push('alone');
   const off = title.match(/^Bear off (?:your last )?(\w+)/);
@@ -144,8 +147,8 @@ const wrongReview = (before, best, played, text) => {
   if (made && !(before[point(made)] < 2 && best[point(made)] >= 2 && played[point(made)] < 2)) out.push('review point');
   const lost = text.match(/gave up (your|their) (\d+|bar)-point/);
   if (lost && !(before[point(lost)] >= 2 && best[point(lost)] >= 2 && played[point(lost)] < 2)) out.push('review point lost');
-  const risk = text.match(/left (\d+) of 36 rolls that can hit you, and the better move left (\d+|none)/);
-  if (risk && !(Number(risk[1]) === coach.shots(played) && (Number(risk[2]) || 0) === coach.shots(best))) out.push('review risk');
+  const risk = text.match(/left (\d+) of 36 rolls that can (hit|send).*, and the better move left (\d+|none)/);
+  if (risk && [played, best].some((p, i) => (Number(risk[i ? 3 : 1]) || 0) !== coach.shots(p, 15) || (risk[2] === 'hit' && coach.shots(p) !== coach.shots(p, 15)))) out.push('review risk');
   return out;
 };
 let gameShots = 0;
