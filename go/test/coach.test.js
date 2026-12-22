@@ -30,6 +30,9 @@ const all = Array(81).fill(.95);
 assert(C.choose(v, true, 'strong', look(5, [['E5', 5]], all)).type === 'pass', 'the computer passes when all is settled');
 assert(C.choose(v, true, 'strong', look(5, [['A1', 5], ['E5', 5]])).p === at('E5'), 'and never picks a closed point');
 assert(C.hint(v, look(5, [['E5', 5]], all), 2).title === 'Pass', 'so does the coach');
+const waits = { ...look(5, [['E5', 5], ['H8', 4]], all), after: 41 }; // looks settled, but only if white answers at E5
+assert(C.choose(v, true, 'strong', waits).p === at('E5') && C.hint(v, waits, 2).title === 'Play E5', 'no pass when passing would lose points');
+assert(C.choose(v, true, 'strong', { ...waits, after: 5.4 }).type === 'pass', 'but a harmless pass is fine');
 const early = { lead: 30, own: Array(81).fill(0), best: [{ p: -1, lead: 30, visits: 150 }, { p: at('E5'), lead: 34, visits: 20 }] };
 assert(C.choose(see(game()), true, 'strong', early).p === at('E5') && C.hint(see(game()), early, 2).title === 'Play E5', 'a sure win is still played out while there are points to gain');
 s = game('E5', 'A1', 'pass', 'pass');

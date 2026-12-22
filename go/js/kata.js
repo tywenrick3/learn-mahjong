@@ -3,6 +3,7 @@
 //
 // look(moves, size) promises { lead, own, best }: how far ahead black is in points,
 // who holds each point (1 black, -1 white), and the good moves, best first.
+// read(view) is the same for a player about to move, and checks whether passing is safe.
 
 const kata = {
   VISITS: 200,
@@ -50,6 +51,12 @@ const kata = {
     answer.catch(() => this.looks.delete(key));
     if (this.looks.size > 60) { const old = this.looks.keys().next().value; this.looks.delete(old); this.known.delete(old); }
     return answer;
+  },
+  // The same for a player about to move. When passing looks right, it also finds what passing would cost.
+  async read(v) {
+    const look = await this.look(v.moves, v.size);
+    if (look.after == null && !coach.top(v, look)) look.after = (await this.look([...v.moves, -1], v.size)).lead;
+    return look;
   },
   async ask(list, size) {
     if (this.broken) throw new Error('no engine');

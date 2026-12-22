@@ -15,7 +15,7 @@ const goGame = {
 
   coach: {
     async choose(v, strong) {
-      const look = await kata.look(v.moves, v.size).catch(() => null);
+      const look = await kata.read(v).catch(() => null);
       return coach.choose(v, strong, look ? $('level').value : 'first', look);
     },
   },
@@ -110,7 +110,7 @@ const goGame = {
     if (v.phase === 'count' && !v.suggested && shell.duel.net) { // friends: KataGo offers a first answer, and they decide
       const offer = look => { if (shell.shown.phase === 'count' && !shell.shown.suggested) shell.duel.act({ type: 'suggest', dead: look ? coach.dead(v.board, look.own, v.size) : [] }); };
       kata.look(v.moves, v.size).then(offer, () => offer(null));
-    } else if (!shell.duel.net) kata.look(v.moves, v.size).then(() => { if (shell.shown === v && shell.pref('land')) shell.render(); }, () => { if (shell.shown === v) shell.render(); });
+    } else if (!shell.duel.net) kata.read(v).then(() => { if (shell.shown === v && shell.pref('land')) shell.render(); }, () => { if (shell.shown === v) shell.render(); });
   },
 
   // ---- the coach ----
@@ -122,10 +122,10 @@ const goGame = {
     return { title: 'Your move', text: 'Before you play, check whether any group, yours or theirs, is running out of free sides.' };
   },
   asks: v => v.phase === 'play' && !kata.broken,
-  hint: (v, lv) => kata.look(v.moves, v.size).then(look => coach.hint(v, look, lv), () => ({ title: 'The coach has stopped', text: 'Something went wrong on this device. Reload the page to try again.' })),
+  hint: (v, lv) => kata.read(v).then(look => coach.hint(v, look, lv), () => ({ title: 'The coach has stopped', text: 'Something went wrong on this device. Reload the page to try again.' })),
   judge(v, a) {
     if (a.type !== 'play' && a.type !== 'pass') return null;
-    return Promise.all([kata.look(v.moves, v.size), kata.look([...v.moves, a.type === 'pass' ? -1 : a.p], v.size)]).then(([before, after]) => coach.judge(v, a, before, after), () => null);
+    return Promise.all([kata.read(v), kata.look([...v.moves, a.type === 'pass' ? -1 : a.p], v.size)]).then(([before, after]) => coach.judge(v, a, before, after), () => null);
   },
   result(v, them) {
     const r = v.result, won = r.winner === v.me;

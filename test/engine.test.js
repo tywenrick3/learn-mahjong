@@ -264,7 +264,7 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
     const e = new MahjongEngine({ seats: SOLO, rounds: 4, onRender: x => kept.push(JSON.stringify(x)) });
     playRound(e);
     kept.push(JSON.stringify(e));
-    for (const text of [...new Set(kept)].filter((_, i) => i % 9 === g % 9)) {
+    for (const text of [...new Set(kept)].filter((t, i) => i % 9 === g % 9 || /"phase":"(over|claim)"/.test(t))) {
       const saved = JSON.parse(text);
       tries++;
       phases[saved.phase] = (phases[saved.phase] || 0) + 1;

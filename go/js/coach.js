@@ -51,9 +51,13 @@ const coach = (() => {
   }
   const settled = look => look.own.every(o => Math.abs(o) > .8);
 
-  // KataGo passes once it is sure to win. People play on while there are points to gain.
+  // The move to play, or null to pass. KataGo passes once it is sure to win, but people
+  // play on while there are points to gain. A board can also look settled only because
+  // KataGo expects one more move to be made, so look.after says how black stands after
+  // a pass (kata.read finds it), and a pass that loses points is never the answer.
   function top(v, look) {
     const k = sign(mine(v)), list = look.best.filter(m => m.p < 0 || (!v.board[m.p] && !v.shut.includes(m.p)));
+    if (look.after != null && k * (look.lead - look.after) >= 1) return list.find(m => m.p >= 0) || null;
     if (!list.length || settled(look)) return null;
     return list[0].p >= 0 ? list[0] : list.find(m => m.p >= 0 && m.visits > 3 && k * (m.lead - list[0].lead) > .7) || null;
   }

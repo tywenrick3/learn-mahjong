@@ -36,4 +36,6 @@ Not known yet: other phones, Firefox; how the 5.6 MB network does on the positio
 
 ## Next
 1. 13x13 and 19x19. The rules and drawing take any size; the engine is started for one size.
-2. The Strong computer can pass too early: in one test game it lost 36 points that way, because the small network thought everything was settled. More visits before passing, or the 5.6 MB network, may cure it.
+
+## Passing (22 December 2026)
+A board can look settled only because KataGo expects one more move. So before passing, `kata.read` also asks how things stand after a pass, and a pass that loses a point or more is not played or advised. Over nine games against the beginner, the old rule would have given away 1,372 points in 207 passes; the moves played instead gave away 162.

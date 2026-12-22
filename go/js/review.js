@@ -79,11 +79,16 @@ const review = {
   async study() {
     const { item, views } = this, kept = store.get('ts-go-reviews') || {}, had = kept[item.when];
     this.failed = false;
-    if (Array.isArray(had) && had.length === views.length) { this.looks = had; this.turns = analysis.turns(views, had); this.render(); return; }
+    if (Array.isArray(had) && had.length === views.length && had.every(l => 'after' in l)) { // older ones did not check passing
+      this.looks = had;
+      this.turns = analysis.turns(views, had);
+      this.render();
+      return;
+    }
     this.renderPanel();
     try {
       for (let i = this.looks.length; i < views.length; i++) {
-        const look = analysis.pack(await kata.look(views[i].moves, views[i].size));
+        const look = analysis.pack(await (i < views.length - 1 ? kata.read(views[i]) : kata.look(views[i].moves, views[i].size)));
         if (this.item !== item) return;
         this.looks.push(look);
         this.turns = analysis.turns(views, this.looks);
