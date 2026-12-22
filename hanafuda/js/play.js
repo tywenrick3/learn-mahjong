@@ -15,6 +15,15 @@ const hanafuda = {
   reset() { this.held = null; },
   covering() { return false; },
 
+  // Four to one player, four to the table, four to the other, twice over
+  gap: 42,
+  dealing(v) {
+    if (v.phase !== 'play' || v.field.length !== 8 || v.hands.some(h => h.length !== 8) || v.taken.some(t => t.length)) return null;
+    const of = row => [...document.querySelectorAll(`#table ${row} .card`)], mine = of('.hf-hand').map(el => ({ el, turn: 'last' })), theirs = of('.hf-back').map(el => ({ el })), table = of('.hf-field').map(el => ({ el, turn: 'now' }));
+    const [a, b] = v.dealer === v.me ? [mine, theirs] : [theirs, mine];
+    return [0, 4].flatMap(i => [a, table, b].flatMap(l => l.slice(i, i + 4)));
+  },
+
   // ---- drawing ----
   draw(v, ui) {
     this.drawSets(v);

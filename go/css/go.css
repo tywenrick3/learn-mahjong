@@ -17,6 +17,8 @@
 .go-disc { display: inline-block; flex: none; width: 1.1em; height: 1.1em; border-radius: 50%; border: 2px solid; }
 .go-disc.c1 { background: var(--ink); border-color: var(--paper); }
 .go-disc.c2 { background: var(--paper); border-color: var(--ink); }
+.go-disc.coming { visibility: hidden; }
+.go-air { position: absolute; inset: 0; pointer-events: none; z-index: 4; } .go-air .go-disc { position: absolute; box-sizing: border-box; }
 .go-who { display: grid; gap: 4px; align-content: start; line-height: 1.35; padding-top: 10px; }
 .go-who.me { align-self: end; padding: 0 0 26px; }
 .go-who strong { display: flex; align-items: center; gap: 8px; justify-self: start; font-size: 1.15rem; padding-bottom: 3px; border-bottom: 3px solid transparent; }

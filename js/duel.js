@@ -144,8 +144,7 @@ class Duel {
   seat(cid, name) {
     const { t } = this;
     Object.assign(t, { cid, other: name, again: [false, false] });
-    if (!t.s) t.s = this.rules.start(this.random);
-    t.n++;
+    if (t.s) t.n++; else t.s = this.rules.start(this.random); // n stays 0 until someone plays
     this.keep(t);
     this.inform();
     this.show([{ e: null, v: this.view }]);

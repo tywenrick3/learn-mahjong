@@ -21,6 +21,15 @@ const cribbage = {
   mineToCount(v, ui) { return v.show && v.show.seat === v.me && ui.pref('count') && this.counted !== `${v.round}-${v.show.at}`; },
   covering(v) { return this.mineToCount(v, shell); },
 
+  // One card at a time, and whoever is not dealing gets the first
+  gap: 75,
+  dealing(v) {
+    if (v.phase !== 'discard' || v.crib.length || v.hands.some(h => h.length !== 6)) return null;
+    const of = row => [...document.querySelectorAll(`#table ${row} .card`)], mine = of('.cb-hand').map(el => ({ el, turn: 'last' })), theirs = of('.cb-them').map(el => ({ el }));
+    const [a, b] = v.dealer === v.me ? [theirs, mine] : [mine, theirs];
+    return a.flatMap((c, i) => [c, b[i]]);
+  },
+
   // ---- drawing ----
   draw(v, ui) {
     const me = v.me, them = 1 - me, name = ui.label(), hiding = this.mineToCount(v, ui);

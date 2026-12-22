@@ -171,7 +171,8 @@ const motion = (() => {
     const area = box($('.center'));
     if (!area) return;
     const S = Math.min(area.w * .96, Math.max(area.h, 230), 330), tw = S / 20.5, th = tw * 1.34;
-    const cx = area.x + area.w / 2, cy = area.y + area.h / 2, timers = [], tiles = [];
+    const cx = area.x + area.w / 2, bar = box(document.querySelector('.lk-bar')), timers = [], tiles = [];
+    const cy = Math.max(area.y + area.h / 2, bar ? bar.y + bar.h + S / 2 + 4 : 0); // on a short screen, keep clear of the bar at the top
     let ended = false, dealt = 0; // how many tiles each hand shows so far
     const veilHands = () => {
       const cover = (els, n) => els.forEach((el, k) => { el.style.visibility = k < n ? '' : 'hidden'; });

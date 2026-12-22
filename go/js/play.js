@@ -12,6 +12,7 @@ const goGame = {
   touch: false,
   spot: null,    // where the keyboard is
   fresh: null,   // the move being shown now: { p, took }
+  coming: null,  // taken stones on their way to a pile: { seat, n, layer, timer }
 
   coach: {
     async choose(v, strong) {
@@ -20,7 +21,38 @@ const goGame = {
     },
   },
 
-  reset() { this.held = this.fresh = null; },
+  reset() { this.held = this.fresh = null; this.land(); },
+
+  // Taken stones slide from the board to the pile of whoever took them. They fly in a
+  // layer of their own, so the table can be redrawn meanwhile.
+  FLY: 400,
+  gap: n => Math.min(50, 350 / n),
+  moved(e, v) {
+    if (!this.coming || e.type !== 'play') return;
+    const table = document.querySelector('.dl-table'), t = table.getBoundingClientRect(), b = $('table').querySelector('.go-board').getBoundingClientRect(), pile = $('table').querySelectorAll('.go-disc.coming');
+    if (!pile.length) { this.land(); return; }
+    const unit = b.width / draw.width(v.size), d = unit * 9.6, n = e.took.length, layer = document.createElement('div');
+    layer.className = 'go-air';
+    layer.setAttribute('aria-hidden', 'true');
+    e.took.forEach((p, i) => {
+      const el = document.createElement('i'), to = pile[Math.min(i, pile.length - 1)].getBoundingClientRect(), delay = 140 + i * this.gap(n);
+      const x = b.left - t.left + (draw.EDGE + p % v.size * 10) * unit - d / 2, y = b.top - t.top + (draw.EDGE + Math.floor(p / v.size) * 10) * unit - d / 2;
+      el.className = `go-disc c${3 - go.colourOf(v, e.seat)}`;
+      el.style.cssText = `left:${x}px;top:${y}px;width:${d}px;height:${d}px;border-width:${unit * .55}px`;
+      el.animate([{ transform: 'none' }, { transform: `translate(${to.left + to.width / 2 - t.left - x - d / 2}px, ${to.top + to.height / 2 - t.top - y - d / 2}px) scale(${to.width / d})` }], { duration: this.FLY, delay, fill: 'both', easing: 'cubic-bezier(.45, .05, .25, 1)' });
+      layer.append(el);
+      if (i < 8) sfx.play('place', { option: 'go', strength: .3, after: (delay + this.FLY * .9) / 1000 });
+    });
+    table.append(layer);
+    Object.assign(this.coming, { layer, timer: setTimeout(() => this.land(), 140 + (n - 1) * this.gap(n) + this.FLY) });
+  },
+  land() {
+    if (!this.coming) return;
+    clearTimeout(this.coming.timer);
+    if (this.coming.layer) this.coming.layer.remove();
+    this.coming = null;
+    document.querySelectorAll('.go-disc.coming').forEach(el => el.classList.remove('coming'));
+  },
 
   // Keep the last games for review.html
   finished(v) {
@@ -38,14 +70,14 @@ const goGame = {
     const last = v.moves.length ? v.moves[v.moves.length - 1] : -1, f = this.fresh;
     const counted = v.result && v.result.why === 'count' || (v.phase === 'count' && v.suggested) ? go.count(v.board, v.dead, size).owner : null;
     const land = alone && ui.pref('land') && v.phase === 'play' && look ? look.own.map((o, p) => o > .55 ? 1 : o < -.55 ? 2 : 0) : null;
-    const pic = draw.board(v.board, size, { last, fresh: Boolean(f), gone: f ? f.took.map(p => [p, 3 - v.board[last]]) : [], held: this.held, heldColour: me, dead: v.dead, owner: counted || land, told: ui.told });
+    const pic = draw.board(v.board, size, { last, fresh: Boolean(f), held: this.held, heldColour: me, dead: v.dead, owner: counted || land, told: ui.told });
     this.fresh = null;
     if (this.spot === null || this.spot >= size * size) this.spot = Math.floor(size * size / 2);
     const can = p => v.phase === 'play' ? !v.board[p] && !v.shut.includes(p) : v.phase === 'count' && v.board[p];
     const who = seat => {
-      const c = go.colourOf(v, seat), n = v.took[seat], pile = Math.min(n, 14);
+      const c = go.colourOf(v, seat), n = v.took[seat], pile = Math.min(n, 14), here = this.coming && this.coming.seat === seat ? Math.min(n - this.coming.n, 13) : pile;
       return `<div class="go-who ${seat === v.me ? 'me' : ''} ${v.waiting.includes(seat) && v.phase === 'play' ? 'on' : ''}"><strong><i class="go-disc c${c}"></i>${seat === v.me ? 'You' : ui.label()}</strong><span>${c === 1 ? 'Black, plays first' : `White, ${half(go.KOMI)} points for going second`}</span>
-        <span class="go-pile">${n ? `${Array(pile).fill(`<i class="go-disc c${3 - c}"></i>`).join('')}<small>${n} taken</small>` : ''}</span></div>`;
+        <span class="go-pile">${n ? `${Array.from({ length: pile }, (_, i) => `<i class="go-disc c${3 - c} ${i < here ? '' : 'coming'}"></i>`).join('')}<small>${n} taken</small>` : ''}</span></div>`;
     };
     return `<div class="go-room">${who(1 - v.me)}<div class="go-board ${mine && v.phase === 'play' ? 'open' : ''} c${me}" style="--n:${size}">${pic}${draw.points(v.board, size, { can, dead: v.dead, spot: this.spot })}</div>${who(v.me)}</div>`;
   },
@@ -90,7 +122,9 @@ const goGame = {
         this.fresh = { p: e.p, took: e.took };
         if (!mine) this.spot = this.spot ?? e.p;
         const n = e.took.length;
-        return { say: `${who} play${s} ${go.name(e.p, v.size)}${n ? ` and take${s} ${coach.count(n)}` : ''}.`, sound: n ? 'hit' : 'place', clip: 'go', pace: n ? 520 : 260 };
+        this.land();
+        if (n && !calm && !document.hidden) this.coming = { seat: e.seat, n };
+        return { say: `${who} play${s} ${go.name(e.p, v.size)}${n ? ` and take${s} ${coach.count(n)}` : ''}.`, sound: n ? 'hit' : 'place', clip: 'go', pace: n ? 560 + (n - 1) * this.gap(n) : 260 };
       }
       case 'pass': return { say: `${who} pass${mine ? '' : 'es'}.`, sound: 'lift', clip: 'go', pace: 400 };
       case 'suggest': return { say: 'You have both passed.', pace: 200 };

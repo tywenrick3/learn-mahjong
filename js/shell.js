@@ -16,7 +16,10 @@
 // A game whose coach takes time to think may answer choose, hint and judge with a
 // promise. It then also gives asks(view): is there anything to ask the coach now?
 // Optional: study(view) at the start of a turn, lost(state) for the New game
-// question, friendly: what the Play a friend panel says, finished(view) once when
+// question, dealing(view): when a hand is new, the cards on the table in the order they
+// are dealt, [{ el, turn }] (turn: 'now' face up as it lands, 'last' once all are out),
+// moved(event, view): called once the table shows an event, for motion of the game's own,
+// friendly: what the Play a friend panel says, finished(view) once when
 // a game ends. result may add more: links to put beside Play again.
 // The computer sits in seat 1, and its choices come from what seat 1 may see.
 
@@ -46,6 +49,39 @@ function redraw(el, html, from = () => null) {
   }
 }
 
+// Send cards out from the deck, one after another. Resolves when they lie still;
+// skip() puts them all in place at once.
+function dealOut(cards, deck, gap) {
+  const d = deck.getBoundingClientRect(), timers = [], FLY = 300, at = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const turn = el => { // over on its long side: edge on, then the face
+    el.animate([{ transform: 'none' }, { transform: 'scaleX(.04)' }], { duration: 90, easing: 'ease-in' }).onfinish = () => {
+      el.classList.remove('down');
+      el.animate([{ transform: 'scaleX(.04)' }, { transform: 'none' }], { duration: 130, easing: 'ease-out' });
+    };
+  };
+  for (const { el } of cards) el.getAnimations().forEach(a => a.cancel()); // redraw() may be moving the same cards from the last hand
+  let done;
+  const over = new Promise(r => { done = r; });
+  cards.forEach(({ el, turn: when }, i) => {
+    const b = el.getBoundingClientRect(), start = i * gap;
+    if (when) el.classList.add('down');
+    el.style.zIndex = 3;
+    el.animate([{ transform: `translate(${d.left + d.width / 2 - b.left - b.width / 2}px, ${d.top + d.height / 2 - b.top - b.height / 2}px) scale(${d.height / b.height})`, opacity: 0 }, { opacity: 1, offset: .05 }, { transform: 'none', opacity: 1 }],
+      { duration: FLY, delay: start, fill: 'backwards', easing: 'cubic-bezier(.2, .7, .3, 1)' });
+    at(start + FLY * .55, () => sfx.play('lift', { strength: .55 }));
+    if (when === 'now') at(start + FLY, () => turn(el));
+  });
+  const out = (cards.length - 1) * gap + FLY, last = cards.filter(c => c.turn === 'last');
+  last.forEach(({ el }, i) => at(out + 60 + i * 35, () => turn(el)));
+  const skip = () => {
+    timers.forEach(clearTimeout);
+    for (const { el } of cards) { el.getAnimations().forEach(a => a.cancel()); el.classList.remove('down'); el.style.zIndex = ''; }
+    done();
+  };
+  at(out + 60 + last.length * 35 + 230, skip);
+  return { over, skip };
+}
+
 const shell = {
   game: null,
   duel: null,
@@ -59,6 +95,8 @@ const shell = {
   told: [],        // cards the coach points at
   keys: false,     // playing with the keyboard
   run: 0,
+  deal: null,      // cards on their way out: { over, skip }
+  skipped: false,  // the press that ended a deal should do nothing else
   acts: 0,         // the person's moves, so that a late comment knows it is too late
 
   start(game) {
@@ -74,9 +112,11 @@ const shell = {
     [$('level'), ...boxes].forEach(b => b.addEventListener('change', keep));
     sfx.box($('sound'), 'place');
     window.addEventListener('pointerdown', () => { this.keys = false; });
+    for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { this.skipped = Boolean(this.deal); if (this.deal) this.deal.skip(); }, true);
     document.addEventListener('click', e => {
-      const b = e.target.closest('[data-tap], [data-do], [data-act]');
-      if (!b || b.disabled) return;
+      const b = e.target.closest('[data-tap], [data-do], [data-act]'), { skipped } = this;
+      this.skipped = false;
+      if (!b || b.disabled || (skipped && !b.dataset.do)) return;
       if (b.dataset.do) this[b.dataset.do]();
       else if (b.dataset.act) { const a = this.buttons[Number(b.dataset.act)]; if (a) a[1](); }
       else if (this.ready()) game.tap(b.dataset.tap, this.shown);
@@ -105,8 +145,9 @@ const shell = {
   },
   open(duel) {
     this.run++;
+    if (this.deal) this.deal.skip();
     if (this.duel) this.duel.stop();
-    Object.assign(this, { duel, queue: [], busy: false, advice: null, asked: 0, said: '', told: [], shown: null });
+    Object.assign(this, { deal: null, duel, queue: [], busy: false, advice: null, asked: 0, said: '', told: [], shown: null });
     if (this.game.reset) this.game.reset();
     if (duel.playing) this.take([{ e: null, v: duel.view }]);
   },
@@ -130,6 +171,15 @@ const shell = {
       if (!e) this.said = '';
       if (e && v.phase === 'over' && this.game.finished) this.game.finished(v);
       this.render(e);
+      if (e && this.game.moved) this.game.moved(e, v);
+      this.deal = this.dealing(e, v);
+      if (this.deal) {
+        $('status').textContent = this.said;
+        await this.deal.over;
+        if (run !== this.run) return;
+        this.deal = null;
+        continue;
+      }
       if (t && t.sound) sfx.play(t.sound, { option: t.clip });
       if (t && t.pace && !this.hold) await wait(calm ? t.pace * .7 : t.pace);
       if (run !== this.run) return;
@@ -142,6 +192,13 @@ const shell = {
     if (run !== this.run || this.busy) return;
     const { rules, coach } = this.game, { n } = this.duel.t, choice = await coach.choose(rules.view(this.duel.t.s, 1), $('level').value === 'strong');
     if (run === this.run && this.duel.t.n === n) this.duel.answer(choice);
+  },
+  // A new hand goes out card by card. Null if there is nothing to deal.
+  dealing(e, v) {
+    const { game, duel } = this, fresh = e ? e.type === 'deal' : !(duel.t || duel.seen).n; // not a game picked up again
+    if (!game.dealing || calm || document.hidden || this.hold || !fresh) return null;
+    const deck = $('table').querySelector('[data-place="deck"] .card'), cards = game.dealing(v);
+    return deck && cards ? dealOut(cards, deck, game.gap) : null;
   },
   // Go back to an earlier state of a game against the computer
   rewind(s) {
@@ -170,7 +227,7 @@ const shell = {
   // ---- drawing ----
   render(event = null) {
     const { game, duel, shown: v } = this;
-    if (!v) return;
+    if (!v || this.deal) return; // a deal is drawn once, and again when it is over
     this.whereKeys();
     redraw($('table'), game.draw(v, this), card => event ? game.from(card, event, v) : null);
     const mine = this.ready();

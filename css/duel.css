@@ -15,6 +15,7 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .card { position: relative; flex: none; display: block; width: var(--card); aspect-ratio: var(--shape, 5 / 7); padding: 0; background: var(--paper); border: 2px solid var(--ink); border-radius: 5px; color: #22304a; font: inherit; }
 .card svg { display: block; width: 100%; height: 100%; }
 .card.back { background: var(--ink); border-color: var(--paper); }
+.card.down { background: var(--ink); border-color: var(--paper); } .card.down svg { visibility: hidden; } /* being dealt */
 button.card { cursor: pointer; touch-action: manipulation; }
 .card.up { transform: translateY(-16px); outline: 3px solid var(--on-water); outline-offset: 2px; }
 .card.dim svg { opacity: .5; }
