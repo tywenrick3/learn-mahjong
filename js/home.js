@@ -43,7 +43,7 @@
       const flower = (x, y, k) => at(x, y, [0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-9" rx="6" ry="8.5" transform="rotate(${a})" style="fill:var(--snow)"/>`).join('') + `<circle r="3.4" style="fill:var(--sun)"/>`, ` scale(${k})`);
       const card = (x, turn, inner) => at(x, 452, paper(52, 82, inner), ` rotate(${turn})`);
       return `<circle cx="164" cy="244" r="74" style="fill:var(--sun)"/>${p('M0 334Q60 320 110 330T320 318V380H0Z', 'far')}${p('M-30 382Q70 268 166 268T350 382Z', 'near')}${grass}
-        ${line('M330 60Q270 74 236 116', 'near', 9)}${line('M286 76Q262 60 238 62', 'near', 5)}${flower(236, 118, 1.35)}${flower(262, 92, 1.1)}${flower(238, 62, 1.25)}${flower(296, 66, 1.2)}
+        <g class="hm-blossom">${line('M330 60Q270 74 236 116', 'near', 9)}${line('M286 76Q262 60 238 62', 'near', 5)}${flower(236, 118, 1.35)}${flower(262, 92, 1.1)}${flower(238, 62, 1.25)}${flower(296, 66, 1.2)}</g>
         <g class="hm-float">${card(100, -7, `<g transform="translate(0 -6)">${line('M0 34V-4', 'ink', 3)}${p('M0-24Q20-18 14 4Q0 10-14 4Q-20-18 0-24Z', 'near')}</g>`)}${card(162, 2, `<circle cy="-12" r="15" style="fill:var(--sun);stroke:var(--ink)" stroke-width="2.5"/>${p('M-24 39Q-24 8 0 8T24 39Z', 'near')}`)}${card(224, 8, [[-8, -18], [9, -2], [-6, 16]].map(([x, y]) => at(x, y, [0, 72, 144, 216, 288].map(a => `<ellipse cy="-6" rx="4.4" ry="6" transform="rotate(${a})" style="fill:var(--near)"/>`).join(''))).join(''))}</g>`;
     },
     go: () => {

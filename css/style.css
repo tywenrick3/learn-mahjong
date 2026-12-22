@@ -249,7 +249,6 @@ button.tile { cursor: pointer; }
 .panel h2 { font: 700 1.25rem/1.25 var(--head); }
 .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); cursor: pointer; }
-.switch input { accent-color: #22304a; width: 20px; height: 20px; }
 #coach { min-height: 150px; padding: 10px 18px 16px; }
 #coach p { margin-bottom: 10px; }
 #coach p:last-child { margin-bottom: 0; }

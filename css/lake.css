@@ -73,6 +73,12 @@ a.lk-btn { display: inline-block; text-decoration: none; }
 .lk-btn.primary { background: var(--ink); color: var(--paper); border-color: var(--paper); }
 .lk-btn:disabled { opacity: .45; cursor: default; }
 
+/* checkboxes, drawn so that they show in every light */
+input[type=checkbox] { --tick: var(--page); appearance: none; flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 0; border: 2px solid var(--text); border-radius: var(--round); cursor: pointer; }
+input[type=checkbox]:checked { background: var(--text); }
+input[type=checkbox]:checked::before { content: ''; width: 5px; height: 10px; margin-top: -3px; border: solid var(--tick); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.lk-paper input[type=checkbox] { --tick: var(--paper); }
+
 /* a sheet of paper: coach advice, results, menus. Always paper and ink. */
 .lk-paper { color-scheme: light; --text: #22304a; --muted: #4f5b70; --line: rgba(34, 48, 74, .25); background: var(--paper); color: #22304a; border-radius: var(--round); padding: 18px 20px; font: 400 1rem/1.5 var(--body); }
 .lk-paper h2 { font: 700 1.35rem/1.25 var(--head); margin: 0 0 6px; }

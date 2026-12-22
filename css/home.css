@@ -4,7 +4,7 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 :focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .lk-bar { padding: 14px 24px; }
 .hm-line { font-size: 1.05rem; }
-.hm-screen { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 0 24px 24px; height: calc(100vh - 78px); min-height: 520px; max-height: 860px; }
+.hm-screen { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 0 24px 24px; height: calc(100vh - 78px); min-height: 520px; max-height: max(860px, 45vw); max-width: calc(max(100vh - 78px, 520px) * 2.25); margin: 0 auto; } /* never so wide that the peaks are cut off */
 .hm-panel { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: var(--water); color: var(--on-water); }
 /* side by side the panels are narrow: the picture goes by their width, and its sky and water run on */
 .hm-panel svg { position: absolute; z-index: -1; inset: auto 0 66px; width: 100%; height: auto; aspect-ratio: 236 / 620; overflow: visible; }
@@ -27,19 +27,21 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
   .hm-go { gap: 8px; }
   .hm-go .lk-btn { padding: 10px 14px; }
 }
-/* narrower: two rows, then three. The picture ends above the words */
+.hm-blossom { transform: translateY(44px); }
+/* narrower: two rows, then three. The picture keeps its shape and the words follow it */
 @media (max-width: 1230px) {
-  .hm-screen { grid-template-columns: repeat(3, minmax(0, 1fr)); height: auto; max-height: none; }
-  .hm-panel { height: 480px; }
-  .hm-panel svg { inset: 0; height: calc(100% - 162px); aspect-ratio: auto; }
+  .hm-screen { grid-template-columns: repeat(3, minmax(0, 1fr)); height: auto; max-height: none; max-width: none; }
+  .hm-panel { padding-top: 127%; }
+  .hm-panel svg { inset: 0 0 auto; margin-top: -20%; aspect-ratio: 320 / 620; }
+  .hm-blossom { transform: translateY(70px); }
 }
 @media (max-width: 800px) { .hm-screen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .lk-bar { padding: 12px 14px; }
   .hm-line { order: 3; width: 100%; }
   .hm-screen { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 0 0 20px; min-height: 0; }
-  .hm-panel { height: 212px; display: grid; grid-template-columns: 42% minmax(0, 1fr); align-items: center; }
-  .hm-panel svg { width: 42%; height: 100%; overflow: hidden; }
+  .hm-panel { height: 212px; padding-top: 0; display: grid; grid-template-columns: 42% minmax(0, 1fr); align-items: center; }
+  .hm-panel svg { width: 42%; height: calc(100% + 40px); margin-top: 0; aspect-ratio: auto; overflow: hidden; } /* a little low, so that the peaks are whole */
   .hm-words { grid-column: 2; padding: 12px 14px; }
   .hm-words h2 { font-size: 1.7rem; }
   .hm-words p { font-size: .95rem; margin-bottom: 10px; }

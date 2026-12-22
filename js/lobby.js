@@ -66,6 +66,7 @@ const mp = {
   link() { return `${location.origin}${location.pathname}?room=${this.code}`; },
 
   showTable(on) {
+    if (on && this.view.classList.contains('in-lobby')) scrollTo(0, 0); // the lobby may have been scrolled
     this.view.classList.toggle('in-lobby', !on);
     if (!on) lake.along(null);
     document.body.classList.toggle('with-friend', this.mode !== 'solo');

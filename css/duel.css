@@ -31,7 +31,6 @@ button.card { cursor: pointer; touch-action: manipulation; }
 .dl-settings { display: grid; gap: 12px; justify-items: start; }
 .dl-settings label { display: flex; align-items: center; gap: 10px; min-height: 32px; }
 .dl-settings select { font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
-.dl-settings input { width: 20px; height: 20px; accent-color: var(--ink); }
 body:not(.with-friend) .friends, .with-friend .solo { display: none; }
 
 #over:empty, #invite:empty { display: none; }

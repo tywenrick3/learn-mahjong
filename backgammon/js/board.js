@@ -3,8 +3,8 @@
 // (their home board is bottom right).
 
 const board = (() => {
-  const W = 1020, H = 680, TOP = 26, SIDE = 22, BARW = 46, PW = 880 / 12, PH = 258, R = 30;
-  const TRAY = SIDE + 880 + BARW, REACH = 305; // REACH: how far a stack may grow
+  const W = 1020, H = 680, TOP = 26, SIDE = 22, BARW = 46, PW = 880 / 12, PH = 258, R = 27;
+  const TRAY = SIDE + 880 + BARW, REACH = 280; // REACH: how far a stack may grow, short of the dice
   const barX = SIDE + 6 * PW + BARW / 2, trayX = (TRAY + W) / 2 + 2;
 
   const pointX = p => { const c = p <= 12 ? 12 - p : p - 13; return SIDE + c * PW + (c > 5 ? BARW : 0); };

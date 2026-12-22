@@ -27,3 +27,11 @@
 .rv-path { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 12px 0 0; padding-top: 10px; border-top: 2px solid var(--line); }
 .rv-path dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 #pick[hidden] { display: none; }
+
+/* a phone held sideways: the ridge, the buttons and the verdict share the right side */
+@media (max-height: 480px) and (min-width: 561px) {
+  .bg-main.rv-main { grid-template-rows: auto auto 1fr; }
+  .rv-main .bg-stage { grid-area: 1 / 1 / 4; }
+  .rv-main #graph { height: 76px; } .rv-main #graph, .rv-main .bg-foot, .rv-main .bg-side { grid-column: 2; }
+  .rv-main .bg-foot { min-height: 0; }
+}

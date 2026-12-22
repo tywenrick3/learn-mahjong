@@ -31,3 +31,16 @@
 .lc-rows figcaption { font-weight: 700; margin-bottom: 6px; }
 .lc-rows .row { flex-wrap: wrap; padding-top: 18px; }
 @media (max-width: 600px) { .lc-stage { min-height: 0; } .lc-stage .dl-scene { height: 56px; } .lc-stage #table { --card: calc((100vw - 28px - 5 * 5px) / 6); --gap: 5px; padding: 10px 14px 18px; } .lc-rows { gap: 12px 24px; } .lc-rows .row { padding-top: 10px; } }
+
+/* A phone held sideways: the stage stays in sight on the left while the words scroll beside it */
+@media (max-height: 480px) and (min-width: 561px) {
+  .ln-main { --tall: calc(100vh - 42px); --tall: calc(100svh - 42px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 0 14px 20px 0; }
+  .ln-side { gap: 14px; }
+  .ln-side .lk-paper { padding: 12px 16px; }
+  .ln-stage { position: sticky; top: 0; }
+  .lc-stage { min-height: var(--tall); max-height: var(--tall); overflow: hidden auto; }
+  .lc-stage #table { --card: min(62px, calc((50vw - 78px) / 6)); position: static; height: auto; padding: 8px 14px 14px; overflow: visible; }
+  .lc-rows { gap: 8px 22px; } .lc-rows .row { padding-top: 12px; }
+  .ln-main:has(.bg-table) { grid-template-columns: minmax(0, min(57vw, calc(var(--tall) * 1.5))) minmax(0, 1fr); }
+  .ln-stage.bg-table, .ln-stage .bg-water { display: block; }
+}
