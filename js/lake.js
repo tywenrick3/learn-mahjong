@@ -37,7 +37,7 @@ const lake = {
   },
 
   // Scenery as an SVG that fills its box, cropped from the bottom up.
-  // place: 'lake' (backgammon) or 'harbour' (mahjong)
+  // place: 'lake' (backgammon), 'harbour' (mahjong), 'pier' (cribbage) or 'hill' (hanafuda)
   scene(place) {
     const p = (d, c) => `<path d="${d}" style="fill:var(--${c})"/>`;
     const id = `lk-sky-${++this.drawn}`; // each drawing needs its own sky
@@ -57,6 +57,13 @@ const lake = {
         ${p('M0 140H1020V170H0Z', 'water')}
         ${sail(742, 150, 1.05)}${sail(876, 144, .5)}${sail(560, 142, .36)}
         ${p('M0 170V126Q60 112 118 134T230 170Z', 'near')}`,
+      pier: `<circle cx="640" r="22" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 94px)"/>
+        ${p('M0 122Q160 140 330 126T700 132T1020 112V170H0Z', 'far')}${p('M0 146H1020V170H0Z', 'water')}
+        ${p('M110 170Q190 112 290 112T470 170Z', 'near')}<g transform="translate(278 116) scale(.48) translate(-278 -116)">${p('M258 116L265 48H291L298 116Z', 'snow')}${p('M262 78H294L296 98H260Z', 'near')}${p('M260 48V40H296V48ZM267 40V24H289V40ZM263 24L278 11L293 24Z', 'near')}
+        <rect x="271" y="27" width="14" height="12" style="fill:var(--sun)"/></g>${sail(860, 150, .5)}`,
+      hill: `<circle cx="510" r="24" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 90px)"/>
+        ${p('M0 128Q180 96 380 118T760 104T1020 120V170H0Z', 'far')}${p('M-20 170Q200 84 420 122T820 118T1040 170Z', 'near')}
+        ${[[96, 60, -14], [116, 76, 4], [138, 62, 16], [852, 58, -12], [874, 74, 6], [896, 60, 16]].map(([x, h, l]) => `<path d="M${x} 170Q${x + l * .2} ${170 - h * .6} ${x + l} ${170 - h}" fill="none" style="stroke:var(--snow)" stroke-width="2.5"/><path d="M${x + l} ${170 - h}q${l > 0 ? 8 : -8} 3 ${l > 0 ? 12 : -12} 14" fill="none" style="stroke:var(--snow)" stroke-width="5" stroke-linecap="round"/>`).join('')}`,
     };
     return `<svg class="lk-scene" viewBox="0 0 1020 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>

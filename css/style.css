@@ -32,13 +32,8 @@ button { font: inherit; color: inherit; }
 }
 
 /* ---- Top bar ---- */
-.lk-brand, .lk-games a { display: inline-flex; align-items: center; min-height: 44px; }
+.lk-brand { display: inline-flex; align-items: center; min-height: 44px; }
 .lk-light select { min-height: 44px; }
-.tabs { display: flex; border: 2px solid var(--text); border-radius: var(--round); }
-.tab { border: 0; background: none; cursor: pointer; min-height: 40px; padding: 6px 18px; font-weight: 700; }
-.tab:hover { text-decoration: underline; text-underline-offset: 4px; }
-.tab.active { background: var(--text); color: var(--page); }
-
 .view { padding: 8px 16px 40px; }
 
 /* ---- Buttons ---- */
@@ -416,11 +411,6 @@ button.tile { cursor: pointer; }
 }
 
 @media (max-width: 600px) {
-  .lk-light { order: 1; }
-  .lk-games { order: 2; gap: 4px 14px; }
-  .tabs { order: 3; margin-left: auto; }
-  .tab { padding: 6px 12px; }
-  .lk-light label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   /* the whole round on one screen: seats in a row, then the discards, then your hand */
   #game-view:not(.in-lobby) {
     grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -6,6 +6,7 @@ each hold a stream open and receive whatever the others send:
 
   GET  /api/rooms/CODE/events?key=SECRET   event stream of messages for this browser
   POST /api/rooms/CODE/send?key=SECRET     {"msgs": [{"to": ID or null, "data": ...}]}
+  POST /api/rooms/CODE/leave?key=SECRET&stream=NAME   this browser is going
 
 Each browser keeps a secret key. Its public id, the one other browsers see and
 address, is derived from the key here, so knowing someone's id is not enough to
@@ -22,6 +23,7 @@ import json
 import os
 import queue
 import re
+import secrets
 import socket
 import threading
 import time
@@ -38,9 +40,10 @@ JOIN_LIMIT = 10        # new browsers joining one table per RATE_SECONDS
 RECONNECT_LIMIT = 10   # times one browser may reconnect per RATE_SECONDS
 RATE_SECONDS = 5
 IO_TIMEOUT = 30        # seconds a read or write may stall before the connection is closed
-PING_SECONDS = 10      # keeps streams alive and notices browsers that left
+PING_SECONDS = 5       # keeps streams alive and notices browsers that left
 
-ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send)$')
+ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send|leave)$')
+LEAVE_SECONDS = 2      # a page that says goodbye may only be reloading: wait this long
 KEY_RE = re.compile(r'^[A-Za-z0-9]{20,64}$')
 
 rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}, 'joins': [window_start, n], 'reconnects': {id: [window_start, n]}}
@@ -51,6 +54,15 @@ class Peer:
     def __init__(self, sock):
         self.q = queue.Queue(maxsize=MAX_QUEUE)
         self.sock = sock
+        self.name = secrets.token_hex(8)  # tells this connection from the browser's next one
+        self.leaving = False
+
+    def end(self):
+        """Finish the stream at once, instead of at its next ping."""
+        try:
+            self.q.put_nowait(None)
+        except queue.Full:
+            self.drop()
 
     def drop(self):
         """Close the connection; its stream thread then cleans up after itself."""
@@ -144,6 +156,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.reply(404, {'error': 'not found'})
             return
         code, what, me = r
+        if what == 'leave':
+            name = parse_qs(urlparse(self.path).query).get('stream', [''])[0]
+            with lock:
+                peer = rooms.get(code, {}).get('peers', {}).get(me)
+                if peer and peer.name == name and not peer.leaving:
+                    peer.leaving = True
+                    timer = threading.Timer(LEAVE_SECONDS, peer.end)
+                    timer.daemon = True
+                    timer.start()
+            return self.reply(200, {'ok': True})
         if what != 'send':
             return self.reply(405, {'error': 'use GET'})
         try:
@@ -176,7 +198,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def stream(self, code, me):
         mine = Peer(self.connection)
         q = mine.q
-        q.put_nowait(json.dumps({'you': me}))  # tell the browser its public id
+        q.put_nowait(json.dumps({'you': me, 'stream': mine.name}))  # tell the browser its public id
         with lock:
             room = rooms.get(code)
             if room is None:
@@ -220,6 +242,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     self.wfile.write(b': ping\n\n')
                     self.wfile.flush()
                     continue
+                if msg is None:
+                    break
                 self.wfile.write(b'data: ' + msg.encode() + b'\n\n')
                 self.wfile.flush()
         except OSError:

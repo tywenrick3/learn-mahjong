@@ -1,0 +1,52 @@
+/* cribbage.css — the pier with its pegs, and the middle of the table */
+.cb-board { margin-bottom: 14px; }
+.cb-board svg { display: block; width: 100%; height: auto; }
+.cb-board .plank { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
+.cb-board .seam { stroke: var(--ink); stroke-width: 2; }
+.cb-board .hole { r: 4px; fill: var(--ink); }
+.cb-board .peg { r: 9.5px; stroke-width: 3; transition: transform .5s ease-out; }
+.cb-board .p0 { fill: var(--ink); stroke: var(--paper); }
+.cb-board .p1 { fill: var(--paper); stroke: var(--ink); }
+.cb-board .front { r: 11.5px; stroke-width: 4; }
+.cb-who { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 10px; font-weight: 700; }
+.cb-who b { font: 700 1.5rem/1 var(--head); margin-left: 8px; font-variant-numeric: tabular-nums; }
+.cb-who small { font-size: .9rem; font-weight: 400; }
+.cb-who i { display: inline-block; width: 14px; height: 14px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--paper); background: var(--ink); }
+.cb-who span + span i { background: var(--paper); border-color: var(--ink); }
+.cb-them { --card: 46px; margin-bottom: 14px; min-height: 66px; }
+.cb-mid { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 24px; align-items: center; min-height: 164px; }
+.cb-spot { text-align: center; font-size: .92rem; }
+.cb-spot .cb-stack { --card: 74px; position: relative; min-width: 78px; min-height: 104px; margin-bottom: 4px; }
+.cb-spot .cb-stack .card + .card { position: absolute; top: 0; left: 0; }
+.cb-spot .cb-stack .card:nth-child(2) { left: 5px; top: 3px; } .cb-spot .cb-stack .card:nth-child(3) { left: 10px; top: 6px; } .cb-spot .cb-stack .card:nth-child(4) { left: 15px; top: 9px; }
+.cb-pile { --card: 74px; display: flex; justify-content: center; min-height: 128px; align-items: center; }
+.cb-pile .card { margin-right: -34px; }
+.cb-pile .card:last-child { margin-right: 0; }
+.cb-pile .p0 { transform: translateY(9px); } .cb-pile .p1 { transform: translateY(-9px); }
+.cb-count { text-align: center; font-weight: 700; min-height: 1.6em; }
+.cb-count b { font: 700 1.7rem/1 var(--head); }
+.cb-hand { min-height: calc(var(--card) * 1.4 + 18px); padding-top: 18px; }
+.cb-show { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 30px; align-items: start; align-content: start; min-height: 391px; }
+.cb-show h2 { grid-column: 1 / -1; font: 700 1.35rem/1.2 var(--head); }
+.cb-show .row { --card: 80px; padding-top: 12px; }
+.cb-show .card.up { transform: translateY(-9px); }
+.cb-show .cut { margin-left: 14px; }
+.cb-items { list-style: none; padding: 0; columns: 2; column-gap: 22px; font-size: .97rem; }
+.cb-items li { break-inside: avoid; display: flex; justify-content: space-between; gap: 10px; padding: 3px 4px; border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
+.cb-items button { all: unset; cursor: pointer; flex: 1; display: flex; justify-content: space-between; }
+.cb-items button:focus-visible { outline: 3px solid var(--on-water); }
+.cb-items .on { text-decoration: underline; text-underline-offset: 4px; font-weight: 700; }
+.cb-total { font-weight: 700; margin-top: 8px; }
+.cb-guess { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.cb-guess output { min-width: 2.2em; text-align: center; font: 700 1.9rem/1 var(--head); }
+.cb-guess .lk-btn { min-width: 48px; }
+@media (max-width: 600px) {
+  .cb-board { margin: 0 -8px 8px; }
+  .cb-board .hole { r: 5px; } .cb-board .peg { r: 12px; } .cb-board .front { r: 14px; stroke-width: 5; }
+  .cb-them { --card: 34px; margin-bottom: 8px; min-height: 50px; }
+  .cb-mid { gap: 10px; min-height: 136px; }
+  .cb-spot { font-size: .82rem; } .cb-spot .cb-stack { --card: 50px; min-width: 52px; min-height: 72px; }
+  .cb-pile { --card: 50px; min-height: 92px; } .cb-pile .card { margin-right: -26px; }
+  .cb-show { grid-template-columns: minmax(0, 1fr); min-height: 288px; } .cb-show .row { --card: 58px; }
+}
+@media (prefers-reduced-motion: reduce) { .cb-board .peg { transition: none; } }

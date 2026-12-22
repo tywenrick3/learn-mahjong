@@ -1,0 +1,98 @@
+// learn.js — plays the lessons of any game: short steps beside something you can
+// touch. The game brings the words and draws the stage; this keeps your place.
+//
+// learn.start({
+//   key,        where to remember progress
+//   lessons,    [{ title, steps: [{ title, text, ... }] }]
+//               a step with `options` and `answer` is a question (`why` follows);
+//               a step with `task` waits until the stage says it was done;
+//               any other step is only read
+//   draw(step, say),  shows the step on the stage. say.right(text), say.wrong(text)
+//               (offers another try) and say.hint(text) answer what was done there
+//   ready,      { title, text, links: [[label, address]] } after the last lesson
+// })
+
+const learn = {
+  start(game) {
+    const $ = id => document.getElementById(id);
+    let kept = {};
+    try { kept = JSON.parse(localStorage.getItem(game.key)) || {}; } catch (err) { /* start afresh */ }
+    const total = game.lessons.length;
+    const done = new Set((Array.isArray(kept.done) ? kept.done : []).filter(i => i >= 0 && i < total));
+    let at = Number.isInteger(kept.at) && kept.at >= 0 && kept.at <= total ? kept.at : 0, step = 0, state = {};
+    const save = () => { try { localStorage.setItem(game.key, JSON.stringify({ at, done: [...done] })); } catch (err) { /* off */ } };
+
+    const now = () => at < total && game.lessons[at].steps[step];
+    const waiting = () => { const s = now(); return s && (s.options || s.task) && !state.right; };
+
+    function show() {
+      state = {};
+      const turn = state;
+      const say = kind => text => { if (turn !== state) return; Object.assign(state, { right: kind === 'right' || state.right, text, kind }); panel(); };
+      game.draw(now() || null, { right: say('right'), wrong: say('wrong'), hint: say('hint') });
+      panel();
+      list();
+      save();
+    }
+
+    function panel() {
+      const s = now();
+      if (!s) {
+        const { title, text, links } = game.ready;
+        $('panel').innerHTML = `<h2>${title}</h2><p>${text}</p><div class="ln-buttons">${links.map(([label, to], i) => `<a class="lk-btn ${i ? '' : 'primary'}" href="${to}">${label}</a>`).join('')}</div>`;
+        return;
+      }
+      const n = game.lessons[at].steps.length, answered = s.options && state.pick !== undefined;
+      const options = !s.options ? '' : `<div class="ln-options">${s.options.map((o, i) => {
+        const mark = !answered ? '' : i === s.answer ? '✓' : i === state.pick ? '✕' : '';
+        return `<button type="button" data-pick="${i}" ${answered ? 'disabled' : ''} class="${mark === '✓' ? 'right' : ''}"><span>${o}</span>${mark ? `<b role="img" aria-label="${mark === '✓' ? 'Right answer' : 'Your answer'}">${mark}</b>` : ''}</button>`;
+      }).join('')}</div>`;
+      const word = { right: 'Yes. ', wrong: 'Not quite. ', hint: '' }[state.kind];
+      const last = step === n - 1;
+      $('panel').innerHTML = `<p class="ln-count">Lesson ${at + 1} of ${total}, step ${step + 1} of ${n}</p><h2>${s.title}</h2><p>${s.text}</p>${options}
+        <p class="ln-say" role="status">${state.text !== undefined ? `<strong>${word}</strong>${state.text}` : ''}</p>
+        <div class="ln-buttons">${state.kind === 'wrong' && s.task ? '<button type="button" class="lk-btn primary" data-go="again">Try again</button>' : ''}
+          ${at || step ? '<button type="button" class="lk-btn" data-go="back">Back</button>' : ''}
+          <button type="button" class="lk-btn ${waiting() ? '' : 'primary'}" data-go="next">${waiting() ? 'Skip' : last ? (at === total - 1 ? 'Finish' : 'Next lesson') : 'Next'}</button></div>`;
+    }
+
+    function list() {
+      $('lessons').innerHTML = game.lessons.map((l, i) => `<li><button type="button" data-lesson="${i}" ${i === at ? 'aria-current="step"' : ''}><span class="n">${done.has(i) ? '✓' : i + 1}</span>${l.title}</button></li>`).join('');
+    }
+
+    const go = {
+      again: show,
+      next() {
+        if (step < game.lessons[at].steps.length - 1) step++;
+        else { done.add(at); at++; step = 0; }
+        show();
+      },
+      back() {
+        if (step) step--; else { at--; step = game.lessons[at].steps.length - 1; }
+        show();
+      },
+    };
+    $('panel').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.go) {
+        go[b.dataset.go]();
+        const next = $('panel').querySelector('h2');
+        next.tabIndex = -1;
+        next.focus({ preventScroll: true });
+        // on a phone the stage is above the words
+        if ($('stage').getBoundingClientRect().top < 0) $('stage').scrollIntoView();
+      } else if (b.dataset.pick !== undefined && state.pick === undefined) {
+        const s = now();
+        state.pick = Number(b.dataset.pick);
+        Object.assign(state, { right: true, kind: state.pick === s.answer ? 'right' : 'wrong', text: s.why || '' });
+        panel();
+      }
+    });
+    $('lessons').addEventListener('click', e => {
+      const b = e.target.closest('[data-lesson]');
+      if (b) { at = Number(b.dataset.lesson); step = 0; show(); $('stage').scrollIntoView({ block: 'nearest' }); }
+    });
+    show();
+  },
+};

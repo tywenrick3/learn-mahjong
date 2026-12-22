@@ -1,0 +1,261 @@
+// shell.js — the screen around a card game for two: whose turn, the coach, the
+// computer's moves, inviting a friend, and moving the cards about.
+//
+// shell.start(game) wants:
+//   id, scene, rules, coach { choose(view, strong) }
+//   draw(view, ui)      the table as HTML. Cards carry data-card, and buttons data-tap
+//   tap(value, view)    a card or place was tapped
+//   status(view)        one line on what is happening
+//   actions(view)       [[label, function, primary]]
+//   told(event, view)   { say, sound, pace } for one thing that happened, or null
+//   from(card, event)   selector of the place a new card comes from
+//   hint(view, level)   { title, text, cards, more } when the coach is asked
+//   judge(view, action) { title, text, symbol } after a move, or null
+//   intro(view)         what the coach says before being asked
+//   result(view, them)  { title, text } at the end
+// The computer sits in seat 1, and its choices come from what seat 1 may see.
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (err) { return null; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* full or off */ } },
+};
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(done => setTimeout(done, document.hidden ? 0 : ms));
+
+// Redraw, and let every card travel from where it was to where it is now
+function redraw(el, html, from = () => null) {
+  const box = e => e.getBoundingClientRect(), old = new Map(), focused = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.tap : null;
+  for (const c of el.querySelectorAll('[data-card]')) old.set(c.dataset.card, box(c));
+  const places = new Map([...el.querySelectorAll('[data-place]')].map(p => [p.dataset.place, box(p)]));
+  el.innerHTML = html;
+  if (focused) { const next = el.querySelector(`[data-tap="${focused}"]`); if (next) next.focus({ preventScroll: true }); }
+  if (calm || document.hidden || !old.size) return;
+  for (const c of el.querySelectorAll('[data-card]')) {
+    const a = old.get(c.dataset.card) || places.get(from(c.dataset.card)), b = box(c);
+    if (!a || !b.width) continue;
+    const x = a.left + a.width / 2 - b.left - b.width / 2, y = a.top + a.height / 2 - b.top - b.height / 2;
+    if (Math.abs(x) + Math.abs(y) < 3) continue;
+    c.style.zIndex = 2;
+    c.animate([{ transform: `translate(${x}px, ${y}px) scale(${a.height / b.height > .4 ? a.height / b.height : 1})` }, {}], { duration: 260, easing: 'cubic-bezier(.2, .7, .3, 1)' }).onfinish = () => { c.style.zIndex = ''; };
+  }
+}
+
+const shell = {
+  game: null,
+  duel: null,
+  shown: null,     // the view on screen; it may trail the game while things play out
+  queue: [],
+  busy: false,
+  hold: false,     // only a backdrop for an invitation
+  advice: null,    // what the coach last said
+  asked: 0,        // how far the coach has been asked about this decision
+  said: '',        // the last thing that happened
+  told: [],        // cards the coach points at
+  run: 0,
+
+  start(game) {
+    this.game = game;
+    this.key = `ts-${game.id}`;
+    lake.picker($('light'));
+    $('scene').innerHTML = game.scene;
+    const prefs = store.get(`${this.key}-prefs`) || {}, boxes = [...document.querySelectorAll('[data-pref]')];
+    $('level').value = prefs.level === 'strong' ? 'strong' : 'easy';
+    for (const b of boxes) b.checked = prefs[b.dataset.pref] !== false;
+    const keep = () => { store.set(`${this.key}-prefs`, Object.fromEntries([['level', $('level').value], ...boxes.map(b => [b.dataset.pref, b.checked])])); this.render(); };
+    [$('level'), ...boxes].forEach(b => b.addEventListener('change', keep));
+    sfx.box($('sound'), 'place');
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-tap], [data-do], [data-act]');
+      if (!b || b.disabled) return;
+      if (b.dataset.do) this[b.dataset.do]();
+      else if (b.dataset.act) { const a = this.buttons[Number(b.dataset.act)]; if (a) a[1](); }
+      else if (this.ready()) game.tap(b.dataset.tap, this.shown);
+    });
+    const code = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+    if (/^[A-Z]{5}$/.test(code)) {
+      this.code = code;
+      let saved = null;
+      try { saved = JSON.parse(sessionStorage.getItem(`${this.key}-table`)); } catch (err) { /* nothing kept */ }
+      this.backdrop();
+      if (saved && saved.code === code) this.sit(saved.name, saved.table); else this.invitation('join');
+    } else this.solo();
+  },
+  pref(name) { const b = document.querySelector(`[data-pref="${name}"]`); return b ? b.checked : false; },
+
+  // ---- alone ----
+  solo(fresh = false) {
+    document.body.classList.remove('with-friend');
+    this.hold = false;
+    this.open(new Duel({ id: this.game.id, rules: this.game.rules, saved: fresh ? null : store.get(`${this.key}-game`), keep: t => store.set(`${this.key}-game`, t), show: f => this.take(f), change: () => this.render() }));
+    if (fresh) this.duel.keep(this.duel.t);
+  },
+  newGame() { this.solo(true); },
+  open(duel) {
+    this.run++;
+    if (this.duel) this.duel.stop();
+    Object.assign(this, { duel, queue: [], busy: false, advice: null, asked: 0, said: '', told: [], shown: null });
+    if (this.game.reset) this.game.reset();
+    if (duel.playing) this.take([{ e: null, v: duel.view }]);
+  },
+  backdrop() {
+    document.body.classList.add('with-friend');
+    this.hold = true;
+    this.open(new Duel({ id: this.game.id, rules: this.game.rules, other: 'Your friend', show: f => this.take(f) }));
+  },
+
+  // ---- what happens, one thing at a time ----
+  ready() { return !this.busy && !this.hold && this.shown && this.duel.playing && this.shown.waiting.includes(this.shown.me); },
+  take(frames) { this.queue.push(...frames); if (!this.busy) this.next(); },
+  async next() {
+    const run = this.run;
+    this.busy = true;
+    while (this.queue.length) {
+      const { e, v } = this.queue.shift(), t = e && this.game.told(e, v);
+      if (e || !this.shown) this.told = [];
+      this.shown = v;
+      if (t && t.say !== undefined) this.said = t.say;
+      if (!e) this.said = '';
+      this.render(e);
+      if (t && t.sound) sfx.play(t.sound);
+      if (t && t.pace && !this.hold) await wait(calm ? t.pace * .7 : t.pace);
+      if (run !== this.run) return;
+    }
+    this.busy = false;
+    this.render();
+    if (this.ready()) this.game.study && this.game.study(this.shown);
+    if (this.duel.net || this.hold || !this.shown.waiting.includes(1)) return;
+    await wait(this.shown.phase === 'show' ? 0 : 650);
+    if (run !== this.run || this.busy) return;
+    const { rules, coach } = this.game;
+    this.duel.answer(coach.choose(rules.view(this.duel.t.s, 1), $('level').value === 'strong'));
+  },
+
+  // The person's move
+  act(action) {
+    if (!this.ready()) return;
+    const verdict = !this.duel.net && this.pref('comments') && action.type !== 'ready' ? this.game.judge(this.shown, action) : null, was = this.advice;
+    this.advice = verdict;
+    this.asked = 0;
+    this.told = [];
+    if (!this.duel.act(action)) this.advice = was;
+  },
+  playAgain() { if (this.game.reset) this.game.reset(); this.advice = null; this.duel.act({ type: 'again' }); this.render(); },
+
+  // ---- drawing ----
+  render(event = null) {
+    const { game, duel, shown: v } = this;
+    if (!v) return;
+    redraw($('table'), game.draw(v, this), card => event ? game.from(card, event, v) : null);
+    const mine = this.ready();
+    $('status').textContent = this.hold ? '' : mine || !this.said ? [this.said, game.status(v, this)].filter(Boolean).join(' ') : this.said;
+    this.buttons = mine ? game.actions(v, this) : [];
+    $('actions').innerHTML = this.buttons.map(([label, , primary, off], i) => `<button type="button" class="lk-btn ${primary ? 'primary' : ''}" data-act="${i}" ${off ? 'disabled' : ''}>${label}</button>`).join('');
+    this.renderOver();
+    $('coach').innerHTML = this.hold || duel.net ? this.friendPanel() : this.coachPanel(v, mine);
+  },
+  renderOver() {
+    const { game, duel, shown: v } = this, done = v.phase === 'over' && !this.busy && !this.hold && !(game.covering && game.covering(v));
+    let html = '';
+    if (done) {
+      const r = game.result(v, this.them()), [mine, theirs] = duel.again;
+      html = `<div class="lk-paper" role="dialog" aria-label="The game is over"><h2>${r.title}</h2><p>${r.text}</p>${!duel.net ? '' : mine ? `<p>Waiting for ${duel.them} to say yes…</p>` : theirs ? `<p><strong>${duel.them} wants to play again.</strong></p>` : ''}
+        ${duel.net && mine ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>'}</div>`;
+      if (!$('over').innerHTML) sfx.play(v.winner === null ? 'turn' : v.winner === v.me ? 'win' : 'lose');
+    }
+    if ($('over').innerHTML !== html && this.overHtml !== html) $('over').innerHTML = html;
+    this.overHtml = html;
+  },
+  them() { return this.duel.net ? this.duel.them || 'Your friend' : 'The computer'; },
+
+  // The coach waits to be asked: first a nudge, then the answer
+  coachPanel(v, mine) {
+    const a = this.advice || this.game.intro(v, this), can = mine && this.game.hint(v, 1);
+    return `<h2>${a.symbol ? `<span class="verdict">${a.symbol}</span>` : ''}${a.title}</h2>${[].concat(a.text).map(t => `<p>${t}</p>`).join('')}
+      ${can && this.asked < 2 ? `<div class="dl-buttons"><button type="button" class="lk-btn" data-do="ask">${this.asked ? 'Show me' : 'Ask the coach'}</button></div>` : ''}`;
+  },
+  ask() {
+    const h = this.ready() && this.game.hint(this.shown, this.asked + 1);
+    if (!h) return;
+    this.asked++;
+    this.advice = h;
+    this.told = h.cards || [];
+    this.render();
+  },
+
+  // ---- a friend ----
+  link() { return `${location.origin}${location.pathname}?room=${this.code}`; },
+  friendPanel() {
+    const d = this.duel, name = d.them || 'your friend';
+    if (this.hold || !d.playing) return '<h2>Play a friend</h2><p>You each see your own cards, and the table between you.</p>';
+    const knock = d.knock ? `<p><strong>${d.knock.name} would like to take ${name}’s place.</strong> If ${name} opened the link again on another device, this may be them.</p>
+      <div class="dl-buttons"><button type="button" class="lk-btn primary" data-do="letIn">Let them in</button><button type="button" class="lk-btn" data-do="turnAway">No</button></div>` : '';
+    const place = d.down ? '<p><strong>Your connection dropped.</strong> Trying to get back to the table…</p>'
+      : !d.here ? `<p><strong>${name} has dropped out.</strong> Their place is kept. They can come back with the same link:</p><p><input readonly value="${this.link()}" aria-label="Link to this table" onfocus="this.select()"></p>` : '';
+    return `<h2>Playing ${name}</h2>${knock || place}<p>${d.wins[0] + d.wins[1] ? `Games won: you ${d.wins[0]}, ${name} ${d.wins[1]}.` : 'First game.'} The coach sits this one out.</p>`;
+  },
+  letIn() { this.duel.letIn(true); },
+  turnAway() { this.duel.letIn(false); },
+  invite() { this.backdrop(); this.invitation('invite'); },
+  sit(name, saved = null) {
+    const keep = table => { try { sessionStorage.setItem(`${this.key}-table`, JSON.stringify({ code: this.code, name, table })); } catch (err) { /* off */ } };
+    keep(saved);
+    const duel = new Duel({ id: this.game.id, rules: this.game.rules, net, name, saved, keep, change: () => { if (duel === this.duel) this.render(); if (duel === this.friend && !this.shownFriend) this.invitation('wait'); },
+      show: frames => {
+        if (!this.shownFriend) { // the game begins: clear the invitation away
+          this.shownFriend = true;
+          this.invitation(null);
+          this.hold = false;
+          this.open(duel);
+        } else this.take(frames);
+      } });
+    this.friend = duel;
+    this.shownFriend = false;
+    this.invitation('wait');
+    net.join(this.code, duel.handlers());
+  },
+  leaveTable() {
+    if (this.friend) this.friend.stop();
+    net.leave();
+    this.friend = this.code = null;
+    try { sessionStorage.removeItem(`${this.key}-table`); } catch (err) { /* off */ }
+    history.replaceState(null, '', location.pathname);
+    this.invitation(null);
+    this.solo();
+  },
+
+  // The card over the table
+  invitation(card) {
+    const el = $('invite'), d = this.friend, cancel = label => `<button type="button" class="lk-btn" data-do="leaveTable">${label}</button>`;
+    const name = '<label>Your name <input id="friend-name" maxlength="16" autocomplete="nickname" placeholder="Player"></label>';
+    let html = '';
+    if (card === 'invite') html = `<h2>Play a friend</h2><p>Open a table and send your friend the link. Your game against the computer is kept for later.</p><form>${name}<div class="dl-buttons"><button class="lk-btn primary">Open a table</button>${cancel('Cancel')}</div></form>`;
+    if (card === 'join') html = `<h2>A friend has invited you</h2><p>Pick a name and take your place at the table.</p><form>${name}<div class="dl-buttons"><button class="lk-btn primary">Join the game</button>${cancel('Play the computer')}</div></form>`;
+    if (card === 'wait') html = d.full ? `<h2>This table is full</h2><p>Two people are already playing here. Ask your friend for a new link, or open a table of your own.</p><div class="dl-buttons">${cancel('Play the computer')}</div>`
+      : d.waiting ? `<h2>Asking to join…</h2><p>A game is under way and one player has dropped out. The other player can let you take their place.</p><div class="dl-buttons">${cancel('Cancel')}</div>`
+      : d.t && !d.down ? `<h2>Waiting for your friend</h2><p>Send them this link. The game starts as soon as they join, and it runs in this tab, so keep it open.</p><label>Link to this table <input readonly value="${this.link()}"></label>
+        <div class="dl-buttons"><button type="button" class="lk-btn primary" data-copy>Copy link</button>${cancel('Cancel')}</div>`
+        : `<h2>Finding the table…</h2><p>This takes a moment.</p><div class="dl-buttons">${cancel('Cancel')}</div>`;
+    if (html === this.cardHtml) return; // leave it alone while someone is using it
+    this.cardHtml = html;
+    el.innerHTML = html && `<div class="lk-paper" role="dialog" aria-label="Play a friend">${html}</div>`;
+    const input = $('friend-name'), form = el.querySelector('form'), copy = el.querySelector('[data-copy]');
+    if (input) { input.value = store.get('ts-name') || ''; input.focus({ preventScroll: true }); }
+    if (form) form.addEventListener('submit', e => {
+      e.preventDefault();
+      const mine = cleanName(input.value) || 'Player';
+      store.set('ts-name', mine);
+      if (card === 'invite') {
+        const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        this.code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => letters[b % letters.length]).join('');
+        history.replaceState(null, '', `?room=${this.code}`);
+      }
+      this.sit(mine);
+    });
+    if (copy) copy.addEventListener('click', async () => {
+      const box = el.querySelector('input');
+      try { await navigator.clipboard.writeText(this.link()); copy.textContent = 'Link copied'; setTimeout(() => { copy.textContent = 'Copy link'; }, 1500); }
+      catch (err) { box.focus(); box.select(); } // copying is blocked: select it instead
+    });
+  },
+};

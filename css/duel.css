@@ -1,0 +1,62 @@
+/* duel.css — a table for two in the card games: the page, the hands, the coach.
+   Colours come from lake.css; each game adds its own cards. */
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--body); min-height: 100vh; transition: background .6s; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.dl-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; max-width: 1260px; margin: 0 auto; padding: 8px 24px 40px; align-items: start; }
+.dl-table { position: relative; min-width: 0; background: var(--water); color: var(--on-water); transition: background .6s; }
+.dl-scene { height: 96px; }
+#table { --card: 92px; --gap: 8px; padding: 16px 22px 0; -webkit-user-select: none; user-select: none; }
+.dl-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 92px; padding: 12px 22px 18px; }
+.dl-foot p { flex: 1 1 260px; font-weight: 700; font-size: 1.1rem; line-height: 1.4; }
+.dl-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* cards: paper and ink. The back is ink with a paper rim. */
+.card { position: relative; flex: none; display: block; width: var(--card); aspect-ratio: var(--shape, 5 / 7); padding: 0; background: var(--paper); border: 2px solid var(--ink); border-radius: 5px; color: #22304a; font: inherit; }
+.card svg { display: block; width: 100%; height: 100%; }
+.card.back { background: var(--ink); border-color: var(--paper); }
+button.card { cursor: pointer; touch-action: manipulation; }
+.card.up { transform: translateY(-16px); outline: 3px solid var(--on-water); outline-offset: 2px; }
+.card.dim svg { opacity: .5; }
+.card.told::after { content: ''; position: absolute; left: 50%; top: -11px; width: 14px; height: 14px; margin-left: -7px; border: 2px solid var(--coach-halo); border-radius: 50%; background: var(--coach); }
+@media (hover: hover) { button.card:not(.up):not(:disabled):hover { transform: translateY(-6px); } }
+.row { display: flex; gap: var(--gap); }
+.row.mid { justify-content: center; }
+
+.dl-side { display: grid; gap: 20px; }
+#coach .dl-buttons { margin-top: 14px; }
+#coach .verdict { display: inline-block; min-width: 1.6em; margin-right: 8px; padding: 0 6px; text-align: center; font: 700 1rem/1.6 var(--body); color: var(--paper); background: #22304a; border-radius: var(--round); }
+#coach p + p { margin-top: 8px; }
+.dl-settings { display: grid; gap: 12px; justify-items: start; }
+.dl-settings label { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.dl-settings select { font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
+.dl-settings input { width: 20px; height: 20px; accent-color: var(--ink); }
+body:not(.with-friend) .friends, .with-friend .solo { display: none; }
+
+#over:empty, #invite:empty { display: none; }
+#over, #invite { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 16px; }
+#invite { z-index: 4; }
+#over { place-items: end center; padding-bottom: 20px; } /* leaves the last cards in sight */
+#over .lk-paper, #invite .lk-paper { max-width: 400px; border: 3px solid #22304a; padding: 26px 28px; }
+#over h2, #invite h2 { font-size: 1.9rem; }
+#over .lk-btn { margin-top: 16px; }
+#invite p { margin: 6px 0 14px; }
+#invite label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; }
+#invite input, #coach input:not([type]) { width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; font-weight: 400; color: #22304a; background: #fff; border: 2px solid #4f5b70; border-radius: var(--round); }
+
+@media (max-height: 920px) and (min-width: 601px) { .dl-scene { height: 72px; } }
+@media (max-width: 980px) {
+  .dl-main { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .dl-side { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+}
+@media (max-width: 600px) {
+  .dl-main { padding: 0 0 32px; }
+  .dl-side { padding: 0 14px; }
+  .dl-scene { height: 60px; }
+  #table { --card: calc((100vw - 28px - 5 * 5px) / 6); --gap: 5px; padding: 12px 14px 0; }
+  .card { border-width: 1.5px; }
+  .dl-foot { padding: 10px 14px 16px; min-height: 124px; align-content: start; }
+  .dl-foot p { flex-basis: 100%; }
+  .dl-foot .lk-btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { body, .dl-table { transition: none; } }

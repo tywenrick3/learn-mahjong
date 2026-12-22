@@ -1,0 +1,163 @@
+// duel.js — a table for two in any card game with hidden cards. One browser, the
+// host, runs the game and tells the other only what that player may see.
+// Playing alone is the same table with nobody on the line.
+//
+// The rules object gives: start(random, first), act(state, seat, action, emit, random),
+// view(state, seat), check(view), over(state) and winner(state) (0, 1 or null for a draw).
+//
+// show(frames) is handed what happened: [{ e: event or null, v: view after it }].
+// change() says that something about the people changed.
+
+class Duel {
+  constructor({ id, rules, net = null, name = 'You', other = null, saved = null, keep = () => {}, show, change = () => {}, random = Math.random }) {
+    Object.assign(this, { id, rules, net, name, keep, show, change, random });
+    this.t = null;          // host only: { s, cid, other, wins, again, n }
+    this.seen = null;       // guest only: the last table we were told about
+    this.knock = null;      // someone asking for the place of a player who dropped out
+    this.full = this.down = this.asked = this.stopped = false;
+    if (!net) this.t = this.usable(saved) || this.fresh(null, other || 'Computer');
+    else this.saved = saved;
+  }
+
+  fresh(cid, other) { return { s: this.rules.start(this.random), cid, other, wins: [0, 0], again: [false, false], n: 0 }; }
+  usable(t) {
+    try { return t && t.s && this.rules.check(this.rules.view(t.s, 0)) && Array.isArray(t.wins) && Array.isArray(t.again) ? t : null; } catch (err) { return null; }
+  }
+
+  get hosting() { return !this.net || this.net.isHost(); }
+  get me() { return this.hosting ? 0 : 1; }
+  get playing() { return Boolean(this.hosting ? this.t && this.t.s : this.seen); }
+  get view() { return this.hosting ? this.rules.view(this.t.s, 0) : this.seen.view; }
+  get them() { return this.hosting ? this.t.other : this.seen.other; }
+  get wins() { return this.hosting ? this.t.wins : this.seen.wins; }
+  get again() { return this.hosting ? this.t.again : this.seen.again; }
+  get here() { return !this.net || this.net.peers.includes(this.hosting ? this.t && this.t.cid : this.net.host); }
+
+  // ---- playing ----
+  act(action) {
+    if (this.stopped || !this.playing) return false;
+    if (this.hosting) return this.apply(0, action);
+    this.tell(this.net.host, { do: 'act', action, n: this.seen.n });
+    return true;
+  }
+  // The computer's move, when playing alone
+  answer(action) { return !this.net && this.apply(1, action); }
+
+  apply(seat, action) {
+    const { t, rules } = this, frames = [[], []];
+    if (!t || !t.s || !action) return false;
+    const emit = e => [0, 1].forEach(i => frames[i].push({ e, v: rules.view(t.s, i) }));
+    if (action.type === 'again') {
+      if (!rules.over(t.s) || t.again[seat]) return false;
+      t.again[seat] = true;
+      if (this.net && !t.again[1 - seat]) { this.spread(frames); return true; }
+      t.s = rules.start(this.random, rules.winner(t.s) === null ? undefined : 1 - rules.winner(t.s)); // the loser gets the better seat
+      t.again = [false, false];
+      emit({ type: 'deal', seat: t.s.dealer });
+    } else {
+      const before = rules.over(t.s);
+      if (!rules.act(t.s, seat, action, emit, this.random)) return false;
+      if (!before && rules.over(t.s) && rules.winner(t.s) !== null) t.wins[rules.winner(t.s)]++;
+    }
+    this.spread(frames);
+    return true;
+  }
+
+  spread(frames) {
+    frames.forEach((f, i) => { if (f.length) f[f.length - 1].v = this.rules.view(this.t.s, i); }); // end on how things stand now
+    this.t.n++;
+    this.keep(this.t);
+    if (this.t.cid) this.inform(frames[1]);
+    if (frames[0].length) this.show(frames[0]); else this.change();
+  }
+  inform(frames) {
+    const { t } = this;
+    this.tell(t.cid, { do: 'table', n: t.n, other: this.name, wins: [t.wins[1], t.wins[0]], again: [t.again[1], t.again[0]],
+      frames: frames && frames.length ? frames : [{ e: null, v: this.rules.view(t.s, 1) }], first: !frames });
+  }
+
+  // ---- people ----
+  tell(to, data) { this.net.send(to, { type: 'duel', game: this.id, ...data }); }
+  handlers() {
+    return {
+      onOpen: () => { this.down = this.asked = false; this.change(); },
+      onDown: () => { this.down = true; this.change(); },
+      onRoster: () => this.roster(),
+      onMessage: (from, data) => { if (data && data.type === 'duel' && data.game === this.id && !this.stopped) this.hear(from, data); },
+    };
+  }
+  stop() { this.stopped = true; }
+
+  roster() {
+    if (this.stopped) return;
+    this.down = false;
+    if (this.net.isHost()) {
+      if (!this.t) {
+        this.seen = null;
+        const old = this.saved && this.usable(this.saved);
+        this.t = old || { s: null, cid: null, other: '', wins: [0, 0], again: [false, false], n: 0 };
+        this.tell(null, { do: 'who' }); // anyone already here: say hello again
+        if (old) this.show([{ e: null, v: this.view }]);
+      }
+      if (this.knock && !this.net.peers.includes(this.knock.cid)) this.knock = null;
+    } else {
+      const there = this.net.peers.includes(this.net.host);
+      if (!there) this.asked = false;
+      else if (!this.asked) this.hello();
+    }
+    this.change();
+  }
+  hello() { this.asked = true; this.tell(this.net.host, { do: 'hello', name: this.name }); }
+
+  hear(from, data) {
+    if (this.hosting) {
+      const { t } = this;
+      if (!t) return;
+      if (data.do === 'hello') {
+        const name = cleanName(data.name) || 'Guest';
+        if (t.cid === from) { t.other = name; this.keep(t); this.inform(); }
+        else if (!t.cid) this.seat(from, name);
+        else if (!this.net.peers.includes(t.cid)) { this.knock = { cid: from, name }; this.tell(from, { do: 'wait' }); }
+        else this.tell(from, { do: 'full' });
+        this.change();
+      } else if (data.do === 'act' && from === t.cid && data.n === t.n) this.apply(1, data.action); // n: they saw the same table
+      else if (data.do === 'act' && from === t.cid) this.inform();
+      return;
+    }
+    if (from !== this.net.host) return;
+    if (data.do === 'who') this.hello();
+    if (data.do === 'full' || data.do === 'wait') { this.full = data.do === 'full'; this.waiting = data.do === 'wait'; this.change(); }
+    if (data.do !== 'table' || !Array.isArray(data.frames) || !data.frames.length || data.frames.length > 40) return;
+    const two = (l, ok) => Array.isArray(l) && l.length === 2 && l.every(ok);
+    if (!Number.isInteger(data.n) || !two(data.wins, Number.isInteger) || !two(data.again, x => typeof x === 'boolean')) return;
+    if (!data.frames.every(f => f && this.rules.check(f.v) && f.v.me === 1 && (f.e === null || (typeof f.e === 'object' && typeof f.e.type === 'string')))) return;
+    if (this.seen && !data.first && data.n <= this.seen.n) return;
+    const quiet = this.seen && this.seen.n !== data.n - 1 && !data.first;
+    this.full = this.waiting = false;
+    this.seen = { n: data.n, other: cleanName(data.other) || 'Your friend', wins: data.wins, again: data.again, view: data.frames[data.frames.length - 1].v };
+    // wins and again are numbered from our side; seats in the view are the host's
+    this.show(quiet ? data.frames.slice(-1) : data.frames);
+  }
+
+  seat(cid, name) {
+    const { t } = this;
+    Object.assign(t, { cid, other: name, again: [false, false] });
+    if (!t.s) t.s = this.rules.start(this.random);
+    t.n++;
+    this.keep(t);
+    this.inform();
+    this.show([{ e: null, v: this.view }]);
+  }
+  // Someone new asks for the place of the player who dropped out
+  letIn(yes) {
+    const k = this.knock;
+    this.knock = null;
+    if (k && yes) this.seat(k.cid, k.name);
+    else if (k) this.tell(k.cid, { do: 'full' });
+    this.change();
+  }
+}
+
+const cleanName = name => typeof name === 'string' ? name.replace(/[<>&"'`\u0000-\u001f\u007f]/g, '').trim().slice(0, 16) : '';
+
+if (typeof module !== 'undefined') module.exports = { Duel, cleanName };

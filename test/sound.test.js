@@ -19,13 +19,15 @@ function wav(file) {
   for (let i = 0; i < d.length; i++) d[i] = b.readInt16LE(44 + i * 2) / 32768;
   return [d, b.readUInt32LE(24)];
 }
+let seed = 5; // the same felt sounds every time
+const random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
 const used = new Set(['SOURCES.md']);
 for (const [action, { options }] of Object.entries(sfx.ACTIONS)) {
   const row = [];
   for (const [id, o] of Object.entries(options)) for (let i = 0; i < (o.felt ? 3 : o.clips); i++) {
     const name = o.felt ? `${action} felt` : sfx.fileFor(action, id, i);
     if (!o.felt) { used.add(name); if (!fs.existsSync(path.join(DIR, name))) { assert(false, `${name} exists`); continue; } }
-    const m = o.felt ? measure(sfx.felt(action, 44100), 44100) : measure(...wav(path.join(DIR, name)));
+    const m = o.felt ? measure(sfx.felt(action, 44100, random), 44100) : measure(...wav(path.join(DIR, name)));
     assert(m.peak > .01 && m.peak <= .901 && m.end < .003, `${name} is clean (peak ${m.peak.toFixed(2)}, end ${m.end.toFixed(4)})`);
     assert(m.first < (action === 'shuffle' ? .12 : .03), // a shuffle swells in
       `${name} starts at once (${m.first.toFixed(3)} s)`);

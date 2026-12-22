@@ -81,6 +81,27 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
     b.net.down(); c.net.down(); c.sit(); await settle(); a.table.answer(true); await settle();
     assert(c.table.playing && c.table.me === 1 && equal(a, c), 'if you say yes, the game goes on with the newcomer'); }
 
+  // --- a rematch needs both of us, and starts from an untouched board ---
+  { const r = seeded(12), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r);
+    a.sit(); b.sit(); await settle();
+    for (let i = 0; i < 6000 && a.table.t.game.phase !== 'over'; i++) { for (const p of [a, b]) step(p, r); await settle(); }
+    const over = a.table.t.id, send = async change => {
+      const t = JSON.parse(JSON.stringify(b.table.pack()));
+      Object.assign(t, { id: 77, n: 0, opening: true, again: [false, false], game: new BackgammonGame({ random: seeded(3) }).pack() }); change(t);
+      b.net.send(null, { type: 'bg', do: 'hello', name: 'Ben', table: t }); b.net.send(null, { type: 'bg', do: 'table', table: t }); await settle();
+    };
+    // Ben's browser passes for the keeper, as it would after Ann had been away
+    a.table.keeper = () => 'B';
+    await send(() => {});
+    const unasked = a.table.t.id === over;
+    a.table.t.again[0] = true;
+    await send(t => { const g = BackgammonGame.unpack(t.game); while (g.options().length) { const o = g.options()[0]; g.play(o.from, o.to); } t.game = g.pack(); });
+    const started = a.table.t.id === over;
+    await send(t => { t.seats.reverse(); });
+    const swapped = a.table.t.id === over;
+    await send(() => {});
+    assert(unasked && started && swapped && a.table.t.id === 77, 'a rematch is refused unless we asked, on an untouched board, from the same side'); }
+
   // --- told "full" because the dropout had not been noticed yet: asks again when it is ---
   { const r = seeded(4), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r), c = person(relay, 'C', 'Cy', r);
     a.sit(); b.sit(); await settle(); c.sit(); await settle();
@@ -97,6 +118,7 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
       'another game under the same number': t => { t.game = other.pack(); },
       'fewer turns than were played': t => { t.game.turns.pop(); t.game.now = null; },
       'a new game in the middle of this one': t => { t.id = 5; t.n = 0; t.game = other.pack(); t.opening = true; },
+      'the two of us on each other’s side': t => { t.seats.reverse(); },
       'a huge count': t => { t.n = Number.MAX_SAFE_INTEGER; },
     };
     for (const [name, change] of Object.entries(forged)) for (const how of ['table', 'hello']) {

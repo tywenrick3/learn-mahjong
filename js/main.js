@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   tutorial = new Tutorial(document.getElementById('lesson-container'), openPlay);
 
-  // A link to a friend's table goes straight to the join screen.
-  if (mp.invitedTo()) openPlay();
+  // A link to a friend's table, or Play on the front door, goes straight there.
+  if (mp.invitedTo() || location.search === '?play') openPlay();
   else showView('tutorial');
 });

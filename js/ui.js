@@ -33,8 +33,7 @@ const ui = {
     });
     motion.mount(board, tile => this.send({ type: 'discard', tile }));
     const sound = document.getElementById('sound-toggle'), help = document.getElementById('help');
-    sound.checked = sfx.prefs.on;
-    sound.addEventListener('change', () => { sfx.prefs.on = sound.checked; sfx.save(); });
+    sfx.box(sound, 'discard');
     help.value = coach.prefs.help;
     help.addEventListener('change', () => {
       coach.setHelp(help.value);

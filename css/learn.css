@@ -1,0 +1,33 @@
+/* learn.css — the lessons page every game shares: a stage and the words beside it */
+.ln-main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; max-width: 1260px; margin: 0 auto; padding: 8px 24px 40px; align-items: start; }
+.ln-stage { min-width: 0; }
+.ln-side { display: grid; gap: 22px; }
+#panel h2 { font-size: 1.55rem; }
+#panel h2:focus { outline: none; }
+#panel p { margin: 0 0 10px; }
+.ln-count { color: var(--muted); font-size: .95rem; }
+.ln-say { min-height: 3em; }
+#panel .ln-say { margin: 12px 0; }
+.ln-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.ln-options { display: grid; gap: 8px; margin-top: 14px; }
+.ln-options button { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; padding: 9px 14px; font: inherit; text-align: left; color: inherit; background: none; border: 2px solid #4f5b70; border-radius: var(--round); cursor: pointer; }
+.ln-options button:disabled { cursor: default; border-color: var(--line); }
+.ln-options button.right { border-color: #22304a; font-weight: 700; }
+.ln-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.ln-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 4px 0; font: inherit; color: var(--text); text-align: left; background: none; border: 0; cursor: pointer; }
+.ln-list button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ln-list .n { flex: none; width: 30px; line-height: 27px; text-align: center; font-weight: 700; border: 2px solid var(--line); border-radius: var(--round); }
+.ln-list [aria-current] { font-weight: 700; }
+.ln-list [aria-current] .n { background: var(--text); color: var(--page); border-color: var(--text); }
+@media (max-width: 980px) { .ln-main { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
+@media (max-width: 600px) { .ln-main { padding: 0 0 32px; } .ln-side { padding: 0 14px; } .ln-say { min-height: 1.5em; } }
+
+/* cards on the stage */
+.lc-stage { background: var(--water); color: var(--on-water); min-height: 420px; }
+.lc-stage .dl-scene { height: 96px; }
+.lc-stage #table { --card: 92px; padding: 16px 22px 28px; }
+.lc-rows { display: flex; flex-wrap: wrap; gap: 22px 40px; }
+.lc-rows figure { margin: 0; max-width: 100%; }
+.lc-rows figcaption { font-weight: 700; margin-bottom: 6px; }
+.lc-rows .row { flex-wrap: wrap; padding-top: 18px; }
+@media (max-width: 600px) { .lc-stage { min-height: 0; } .lc-stage .dl-scene { height: 56px; } .lc-stage #table { --card: calc((100vw - 28px - 5 * 5px) / 6); --gap: 5px; padding: 10px 14px 18px; } .lc-rows { gap: 12px 24px; } .lc-rows .row { padding-top: 10px; } }

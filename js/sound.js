@@ -37,6 +37,7 @@ const sfx = (() => {
       marimba: { name: 'Marimba', clips: 1 }, thumb: { name: 'Thumb piano', clips: 1 }, kalimba: { name: 'Kalimba', clips: 1 }, felt: FELT } },
   };
   const SUGGESTED = { shuffle: 'go', deal: 'domino', draw: 'domino', discard: 'domino', call: 'go', dice: 'wood', lift: 'disc', place: 'disc', hit: 'crisp', off: 'crisp', turn: 'felt', win: 'felt', lose: 'felt' };
+  const CARDS = ['lift', 'place', 'hit', 'turn']; // what the card games borrow
   const fileFor = (action, option, i) => `${action}-${option}-${i + 1}.wav`;
 
   // ---- Felt: worked out as plain numbers (also runs in Node, for the test) ----
@@ -107,9 +108,9 @@ const sfx = (() => {
 
   // ---- playing ----
   const GAME = typeof document === 'undefined' ? null : document.currentScript.dataset.game; // none: a page about every game
-  const needed = Object.keys(ACTIONS).filter(a => !GAME || !ACTIONS[a].game || ACTIONS[a].game === GAME);
+  const needed = Object.keys(ACTIONS).filter(a => !GAME || !ACTIONS[a].game || ACTIONS[a].game === GAME || (GAME === 'cards' && CARDS.includes(a)));
   const HERE = typeof document === 'undefined' ? '' : new URL('../sounds/', document.currentScript.src).href;
-  let ctx = null, thrown = null;
+  let ctx = null, thrown = null, clock = null; // clock: { at, time }, to notice an engine that has stopped
   const loaded = {}; // 'place-go' -> promise of its buffers; ready ones are also in `ready`
   const ready = {};
   function load(action, option) {
@@ -122,9 +123,22 @@ const sfx = (() => {
     const count = o.felt ? (LEVEL[action][1] < 1 ? 4 : 1) : o.clips;
     return loaded[key] = Promise.all(Array.from({ length: count }, (_, i) => one(i))).then(b => { ready[key] = b; }, err => { delete loaded[key]; throw err; });
   }
+  // "Running" while its clock stands still means that nothing reaches the speakers
+  function stuck() {
+    if (ctx.state === 'closed') return true;
+    if (ctx.state !== 'running') { clock = null; return false; }
+    const now = performance.now(), still = clock && now - clock.at > 400 && ctx.currentTime === clock.time;
+    if (!clock || now - clock.at > 400) clock = { at: now, time: ctx.currentTime };
+    return Boolean(still);
+  }
   async function wake() { // browsers allow sound only after a tap or key press
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
+    if (ctx && stuck()) { // the output changed (headphones, a call): start again, the recordings still work
+      ctx.close().catch(() => {});
+      ctx = new Audio();
+      clock = null;
+    }
     if (!ctx) {
       ctx = new Audio();
       if (prefs.on) { // fetch what the game will need
@@ -135,6 +149,7 @@ const sfx = (() => {
     if (ctx.state !== 'running') await ctx.resume();
   }
   if (typeof document !== 'undefined') for (const e of ['pointerdown', 'pointerup', 'keydown']) document.addEventListener(e, () => { wake().catch(() => {}); }, true);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) wake().catch(() => {}); });
 
   // Fetch the chosen recordings early, so that even the first throw is heard
   if (typeof window !== 'undefined' && prefs.on) window.addEventListener('load', () => {
@@ -172,7 +187,17 @@ const sfx = (() => {
     thrown = null;
   }
 
-  return { ACTIONS, SUGGESTED, prefs, save, wake, load, play, hush, felt, fileFor };
+  // The Sound box: turning it on plays a sample, so you know that it works
+  function box(el, sample) {
+    el.checked = prefs.on;
+    el.addEventListener('change', () => {
+      prefs.on = el.checked;
+      save();
+      if (prefs.on) wake().then(() => load(sample, prefs.picks[sample])).then(() => play(sample)).catch(() => {});
+    });
+  }
+
+  return { box, ACTIONS, SUGGESTED, prefs, save, wake, load, play, hush, felt, fileFor };
 })();
 
 if (typeof module !== 'undefined') module.exports = sfx;

@@ -1,0 +1,84 @@
+// A table for two over a line that drops out: both sides must always agree, and
+// the guest must never be told anything hidden. Plays every card game we have.
+// Run from the project folder:  node test/duel.test.js
+const fs = require('fs'), path = require('path');
+const { Duel, cleanName } = require('../js/duel.js');
+let failures = 0;
+const assert = (ok, msg) => { if (!ok) { if (failures++ < 12) console.log('FAIL:', msg); } };
+
+// A relay that delivers in order and can lose people
+function relay() {
+  const room = { host: null, on: new Map(), queue: [] };
+  const roster = () => { for (const p of room.on.values()) { p.net.peers = [...room.on.keys()]; p.net.host = room.host; p.h.onRoster(); } };
+  room.join = (id, make) => {
+    const net = { id, peers: [], host: null, isHost: () => net.host === id, send: (to, data) => { if (room.on.has(id)) room.queue.push({ from: id, to, data: JSON.parse(JSON.stringify(data)) }); } };
+    const duel = make(net), h = duel.handlers();
+    if (!room.on.size) room.host = id;
+    room.on.set(id, { net, h });
+    h.onOpen(); roster();
+    return duel;
+  };
+  room.drop = id => { const p = room.on.get(id); room.on.delete(id); room.queue = room.queue.filter(m => m.to !== id); if (p) p.h.onDown(); if (room.on.size) roster(); };
+  room.run = () => { let n = 0; while (room.queue.length && n++ < 500) { const m = room.queue.shift(); for (const [id, p] of [...room.on]) if (id !== m.from && (!m.to || m.to === id)) p.h.onMessage(m.from, m.data); } };
+  return room;
+}
+
+for (const game of ['cribbage', 'hanafuda']) {
+  const dir = path.join(__dirname, '..', game, 'js');
+  if (!fs.existsSync(path.join(dir, 'rules.js'))) continue;
+  const rules = require(path.join(dir, 'rules.js')), coach = require(path.join(dir, 'coach.js'));
+  let drops = 0, games = 0, moves = 0;
+  const until = Date.now() + 12000;
+  while (Date.now() < until && games < 60) {
+    const room = relay(), kept = {}, last = {}, opts = name => net => new Duel({ id: game, rules, net, name, saved: kept[name] ? JSON.parse(kept[name]) : null, keep: t => { kept[name] = JSON.stringify(t); }, show: f => { last[name] = f[f.length - 1].v; } });
+    let host = room.join('h', opts('Ana')), guest = room.join('g', opts('Bo'));
+    room.run();
+    assert(host.playing && guest.playing && host.them === 'Bo' && guest.them === 'Ana', 'both sit down');
+    let turns = 0;
+    while (!rules.over(host.t.s) && turns++ < 3000) {
+      const seat = rules.waiting(host.t.s)[0], p = seat ? guest : host;
+      p.act(coach.choose(p.view, false));
+      if (Math.random() < .02) { // a dropout, sometimes with a message still on its way
+        if (Math.random() < .5) room.run();
+        drops++;
+        const who = Math.random() < .5 ? 'g' : 'h';
+        room.drop(who);
+        room.run();
+        if (who === 'g') guest = room.join('g', opts('Bo')); else host = room.join('h', opts('Ana'));
+      }
+      room.run();
+      moves++;
+      const truth = rules.view(host.t.s, 1);
+      assert(JSON.stringify(guest.view) === JSON.stringify(truth), 'the guest sees exactly their view');
+      assert(JSON.stringify(last.Bo) === JSON.stringify(truth) && JSON.stringify(last.Ana) === JSON.stringify(rules.view(host.t.s, 0)), 'both screens are up to date');
+    }
+    assert(rules.over(host.t.s), 'the game ends');
+    host.act({ type: 'again' }); room.run();
+    assert(rules.over(host.t.s) && guest.again[1], 'one yes is not enough');
+    guest.act({ type: 'again' }); room.run();
+    assert(!rules.over(host.t.s) && !rules.over(guest.view) && host.t.wins[0] === guest.wins[1], 'a new game starts and the wins agree');
+
+    // strangers
+    const third = room.join('x', opts('Cy'));
+    room.run();
+    assert(third.full && !third.playing, 'a third person is told the table is full');
+    const before = JSON.stringify(host.t.s);
+    room.on.get('h').h.onMessage('x', { type: 'duel', game, do: 'act', n: host.t.n, action: coach.choose(rules.view(host.t.s, 1), false) });
+    assert(JSON.stringify(host.t.s) === before, 'a stranger cannot play');
+    const seen = JSON.stringify(guest.view);
+    room.on.get('g').h.onMessage('x', { type: 'duel', game, do: 'table', n: 1e6, other: 'x', wins: [0, 0], again: [false, false], first: true, frames: [{ e: null, v: rules.view(rules.start(Math.random), 1) }] });
+    assert(JSON.stringify(guest.view) === seen, 'only the host describes the table');
+    room.on.get('g').h.onMessage('h', { type: 'duel', game, do: 'table', n: 1e6, other: 'x', wins: [0, 0], again: [false, false], first: true, frames: [{ e: null, v: { me: 1, phase: '<img>' } }] });
+    assert(JSON.stringify(guest.view) === seen, 'a badly shaped table is ignored');
+    room.drop('g'); room.run(); room.drop('x');
+    const fourth = room.join('y', opts('Di')); room.run();
+    assert(host.knock && host.knock.name === 'Di' && !fourth.playing, 'the host is asked before a place is given away');
+    host.letIn(true); room.run();
+    assert(fourth.playing && host.them === 'Di', 'and can say yes');
+    games++;
+  }
+  console.log(`${game}: ${games} games, ${moves} moves, ${drops} dropouts`);
+}
+assert(cleanName('<b onx="1">Eve</b>') === 'b onx=1Eve/b' && cleanName(7) === '', 'names are made harmless');
+console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
+process.exit(failures ? 1 : 0);

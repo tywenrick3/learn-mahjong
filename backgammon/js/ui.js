@@ -36,8 +36,7 @@ const ui = {
     const keep = () => store.set('ts-bg-prefs', { level: $('level').value, comments: $('comments').checked });
     $('level').addEventListener('change', keep);
     $('comments').addEventListener('change', keep);
-    $('sound').checked = sfx.prefs.on;
-    $('sound').addEventListener('change', () => { sfx.prefs.on = $('sound').checked; sfx.save(); });
+    sfx.box($('sound'), 'place');
     const toBoard = e => { const r = $('over').getBoundingClientRect(), k = 1020 / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }; };
     dice.mount($('over'), toBoard);
     drag.mount($('board'), $('drag-layer'), toBoard, {

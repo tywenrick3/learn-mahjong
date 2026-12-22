@@ -11,6 +11,7 @@ const net = {
   host: null,     // id of the browser running the game
   peers: [],      // ids of everyone connected, including us
   es: null,
+  stream: null,   // names our current connection, for saying goodbye to that one only
   handlers: null,
   outbox: [],
   sending: false,
@@ -55,6 +56,7 @@ const net = {
       try { m = JSON.parse(e.data); } catch (err) { return; }
       if (m.you) {
         this.id = m.you;
+        this.stream = m.stream;
       } else if (Array.isArray(m.peers)) {
         this.peers = m.peers;
         this.host = m.host;
@@ -65,7 +67,15 @@ const net = {
     };
   },
 
+  // Tell the relay we are going, so the others need not wait for it to notice.
+  // It allows a moment for a reload before it tells them.
+  bye() {
+    if (this.es && this.stream) navigator.sendBeacon(`${this.url('leave')}&stream=${this.stream}`);
+    this.stream = null;
+  },
+
   leave() {
+    this.bye();
     if (this.es) this.es.close();
     this.es = null;
     this.outbox = [];
@@ -100,3 +110,5 @@ const net = {
     if (this.outbox.length) setTimeout(() => this.flush(), ok ? 0 : 1000);
   },
 };
+
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => net.bye());

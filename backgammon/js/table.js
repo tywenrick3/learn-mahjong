@@ -97,9 +97,12 @@
     // turn can have moved on. A new game needs the last one to be over.
     follows(t, from) {
       const mine = this.t, me = this.me;
-      if (!mine || !mine.game) return true;
-      if (!t.game || !t.seats.some(s => s && s.cid === from)) return false;
-      if (t.id !== mine.id) return mine.game.phase === 'over' && t.opening && t.n === 0;
+      if (!mine || !mine.game || me < 0) return true; // nothing of ours to guard
+      const seat = (table, cid) => table.seats.findIndex(s => s && s.cid === cid), was = seat(mine, from), is = seat(t, from), my = seat(t, this.net.id);
+      if (!t.game || is < 0 || (was >= 0 && is !== was) || (my >= 0 && my !== me)) return false; // nobody changes sides (my < 0: our place was given away)
+      if (t.id !== mine.id) { // a rematch: we asked for it, against the same person, and nothing has been played
+        return mine.game.phase === 'over' && mine.again[me] && my === me && was >= 0 && t.opening && t.n === 0 && !t.game.record.length && !t.game.steps.length;
+      }
       if (t.n > mine.n + 1000 || (t.opening && !mine.opening)) return false;
       const a = mine.game.pack(), b = t.game.pack(), eq = (x, y) => String(x) === String(y), dice = x => x.slice(0, 2);
       if (!eq(a.opening, b.opening) || a.turns.some((turn, i) => !b.turns[i] || !eq(turn, b.turns[i]))) return false;
@@ -236,7 +239,7 @@
       await this.view.show(act, by === this.me, null);
     }
 
-    again() { if (this.keeping) this.rematch(this.me); else { this.say(this.keeper(), 'again'); this.t.again[this.me] = true; this.view.refresh(); } }
+    again() { if (this.keeping) this.rematch(this.me); else { this.say(this.keeper(), 'again'); this.t.again[this.me] = true; this.save(); this.view.refresh(); } }
     rematch(seat) {
       if (!this.t.game || this.t.game.phase !== 'over') return;
       this.t.again[seat] = true;

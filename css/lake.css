@@ -53,10 +53,11 @@
   padding: 12px 24px; font-family: var(--body); color: var(--text);
 }
 .lk-brand { font: 700 1.5rem/1 var(--head); color: var(--text); text-decoration: none; }
-.lk-games { display: flex; gap: 4px 20px; }
-.lk-games a { color: var(--muted); text-decoration: none; font-weight: 700; padding: 8px 0; border-bottom: 3px solid transparent; }
-.lk-games a:hover { color: var(--text); }
-.lk-games a[aria-current] { color: var(--text); border-color: var(--text); }
+.lk-game { font-weight: 700; }
+.lk-tabs { display: flex; border: 2px solid var(--text); border-radius: var(--round); }
+.lk-tabs a, .lk-tabs button { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 18px; font: 700 1rem/1.2 var(--body); color: var(--text); text-decoration: none; background: none; border: 0; cursor: pointer; }
+.lk-tabs a:hover, .lk-tabs button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.lk-tabs [aria-current], .lk-tabs .active { background: var(--text); color: var(--page); }
 .lk-light { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .lk-light select { font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; min-height: 44px; }
 
@@ -73,5 +74,12 @@ a.lk-btn { display: inline-block; text-decoration: none; }
 .lk-paper { color-scheme: light; --text: #22304a; --muted: #4f5b70; --line: rgba(34, 48, 74, .25); background: var(--paper); color: #22304a; border-radius: var(--round); padding: 18px 20px; font: 400 1rem/1.5 var(--body); }
 .lk-paper h2 { font: 700 1.35rem/1.25 var(--head); margin: 0 0 6px; }
 
-@media (max-width: 600px) { .lk-bar { padding: 10px 14px; gap: 4px 16px; } }
+@media (max-width: 600px) {
+  .lk-bar { padding: 10px 14px; gap: 4px 16px; }
+  .lk-game { flex: 1; }
+  .lk-tabs { order: 1; }
+  .lk-tabs a, .lk-tabs button { padding: 6px 14px; }
+  .lk-light { order: 2; }
+  .lk-light label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
 @media (prefers-reduced-motion: reduce) { .lk-scene * { transition: none; } }

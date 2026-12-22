@@ -62,8 +62,17 @@ mover travels from 24 down to 1. After a turn the position is flipped.
    heart of the site, not an extra: every game needs it.
    *Done when* a complete beginner can go from the first lesson to finishing a
    game without outside help.
+   **Front door, alongside Learn.** The home page is a game selector, not
+   mahjong itself: one Still Lake landscape where each game is a place you step
+   into (harbour for mahjong, mountain lake for backgammon), with Learn and Play
+   on each and room for the games to come.
 7. **Doubling cube**, with review of double and take decisions.
-8. **Later:** habits across games, AI follow-up questions, and a similar review
+8. **Later: playing strangers.** Matchmaking needs the server to roll the dice
+   and check every move, so nobody can cheat, plus accounts, ratings and an
+   answer to people who quit. The relay is capped at 50 tables (`MAX_ROOMS`).
+   Nothing has been load-tested; thousands of players would mean moving the
+   relay off the Pi.
+9. **Later:** habits across games, AI follow-up questions, and a similar review
    for mahjong.
 
 ## Move grades (to tune once there are real games)
@@ -73,3 +82,13 @@ under 0.10 mistake, 0.10 or more blunder. Forced moves are not graded.
 ## Risks
 - wildbg is labelled alpha. The rules check in step 2 also tests its move list.
 - Its scores and grades are estimates; close calls should be worded that way.
+
+## The front door, cribbage and hanafuda (December 2026)
+
+- `/` is the game selector (`js/home.js`). Mahjong moved to `/mahjong/`; old friend links with `?room=` at `/` are sent on.
+- Every game has Learn beside Play. `js/learn.js` runs the steps; backgammon draws them on its board, the card games use `js/learn-cards.js`.
+- The two card games share `js/duel.js` (the table: alone, or with a friend) and `js/shell.js` (the screen). A new two-player card game needs `rules.js`, `coach.js`, `draw.js`, `play.js` and `lessons.js`.
+- With a friend, the first person's browser runs the card game and sends the other only what they may see. The host's own browser does hold both hands, so a tampered one could look, as in mahjong. Fixing that means the server running the game.
+- Cribbage: to 121, a skunk is mentioned but not scored double across games, no muggins. Throws are valued exactly, with `crib-table.js` made by `test/make-crib-table.js`.
+- Hanafuda: Koi-Koi, six rounds, 7 or more doubles, points double if the other player had said koi-koi. No instant wins from the deal; such deals are dealt again only for four of a month.
+- Card sounds borrow the wooden disc recordings until there are real card sounds to choose from.

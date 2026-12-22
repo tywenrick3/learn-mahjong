@@ -1,0 +1,22 @@
+// The lessons say true things about the cards they show.
+// Run from the project folder:  node hanafuda/test/lessons.test.js
+const H = require('../js/rules.js'), { LESSONS } = require('../js/lessons.js');
+let failures = 0;
+const assert = (ok, msg) => { if (!ok) { failures++; console.log('FAIL:', msg); } };
+const pickings = (l, n) => n ? l.flatMap((c, i) => pickings(l.slice(i + 1), n - 1).map(r => [c, ...r])) : [[]];
+const steps = LESSONS.flatMap(l => l.steps);
+for (const s of steps) {
+  assert(s.title && s.text, 'words');
+  if (s.options) assert(s.options[s.answer] && s.why && !s.task, `${s.title}: has an answer`);
+  const all = (s.rows || []).flatMap(r => r.cards);
+  assert(new Set(all).size === all.length && all.every(c => c >= 0 && c < 48), `${s.title}: real cards`);
+  if (!s.task) continue;
+  const row = s.rows.find(r => r.tap), all2 = pickings(row.cards, s.pick), good = all2.filter(s.goal);
+  assert(good.length === 1, `${s.title}: exactly one answer, found ${good.length}`);
+  for (const p of all2) if (!s.goal(p)) assert(typeof s.no === 'function' ? s.no(p) : s.no, `${s.title}: a miss gets an answer`);
+}
+assert(H.BRIGHTS.map(H.month).join() === '0,2,7,10,11', 'the brights are months 1, 3, 8, 11 and 12');
+assert(H.BLUES.map(H.month).join() === '5,8,9' && H.TRIO.map(H.month).join() === '5,6,9', 'blue ribbons and the trio');
+assert(H.total(H.sets(H.RIBBONS.filter(c => !H.POEMS.includes(c) || c !== 1).filter(c => c !== 21).slice(0, 7))) === 3, 'seven ribbons are 3');
+console.log(failures ? `${failures} FAILED` : `ok: ${steps.length} steps in ${LESSONS.length} lessons\nALL TESTS PASSED`);
+process.exit(failures ? 1 : 0);
