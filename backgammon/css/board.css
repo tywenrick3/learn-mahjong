@@ -48,10 +48,15 @@ body:not(.with-friend) .friends, .with-friend .solo { display: none; }
 .bg-settings select { font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
 
 #result:empty, #invite:empty { display: none; }
-#result, #invite { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; }
-#result .lk-paper, #invite .lk-paper { max-width: 400px; border: 3px solid #22304a; padding: 26px 28px; }
-#result h2, #invite h2 { font-size: 1.9rem; }
-#result .lk-btn { margin-top: 16px; }
+#invite { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; }
+#invite .lk-paper { max-width: 400px; border: 3px solid #22304a; padding: 26px 28px; }
+#invite h2 { font-size: 1.9rem; }
+/* the result is a strip below the board, as in the other games */
+#result { padding: 0 22px 14px; }
+#result .lk-paper { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: center; border: 3px solid #22304a; padding: 8px 18px; }
+#result h2 { font-size: 1.35rem; margin: 0; } #result h2, #result p { grid-column: 1; }
+#result .bg-buttons { grid-area: 1 / 2 / span 3; justify-content: end; }
+.bg-water:has(#result > *) :is(.bg-now, .bg-actions) { display: none; }
 #invite { z-index: 2; }
 #invite p { margin: 6px 0 14px; }
 #invite label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; }
@@ -71,11 +76,15 @@ body:not(.with-friend) .friends, .with-friend .solo { display: none; }
   .bg-foot { grid-template-columns: minmax(0, 1fr); padding: 4px 14px 16px; min-height: 176px; align-content: start; }
   .bg-actions { grid-column: 1; grid-row: auto; margin-top: 6px; }
   .bg-actions .lk-btn { flex: 1; }
+  .bg-water:has(#result > *) .bg-foot { min-height: 0; }
+  #result { padding: 0 14px 14px; }
+  #result .lk-paper { grid-template-columns: minmax(0, 1fr); padding: 14px 18px; }
+  #result .bg-buttons { grid-area: auto; justify-content: start; margin-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { body, .bg-water, .track i { transition: none; } }
 @media (max-height: 620px) and (max-width: 600px) {
   .bg-scene { aspect-ratio: auto; height: 30px; }
-  .bg-foot { min-height: 150px; padding-bottom: 10px; }
+  .bg-water:not(:has(#result > *)) .bg-foot { min-height: 150px; padding-bottom: 10px; }
 }
 
 /* a phone held sideways: the board fills the height, everything else sits beside it */
@@ -90,8 +99,14 @@ body:not(.with-friend) .friends, .with-friend .solo { display: none; }
   .bg-actions { grid-column: 1; } .bg-actions .lk-btn { flex: 1; padding: 8px 12px; }
   .bg-side { grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
   .bg-side .lk-paper { padding: 12px 14px; }
-  #result, #invite { inset: 0 auto auto 0; width: var(--wide); height: var(--tall); padding: 8px; overflow: auto; }
-  #result .lk-paper, #invite .lk-paper { padding: 14px 20px; }
-  #result h2, #invite h2 { font-size: 1.4rem; }
+  #invite { inset: 0 auto auto 0; width: var(--wide); height: var(--tall); padding: 8px; overflow: auto; }
+  #invite .lk-paper { padding: 14px 20px; }
+  #invite h2 { font-size: 1.4rem; }
+  #result { grid-column: 2; padding: 0 0 14px; }
+  #result .lk-paper { display: block; padding: 12px 14px; }
+  #result .bg-buttons { margin-top: 10px; justify-content: start; }
+  .bg-main:has(#result > *) { grid-template-rows: auto auto 1fr; }
+  .bg-main:has(#result > *) .bg-stage { grid-row: 1 / 4; }
+  .bg-side { grid-column: 2; }
 }
 @media (max-height: 840px) and (min-width: 601px) { .bg-main { padding-top: 0; } }

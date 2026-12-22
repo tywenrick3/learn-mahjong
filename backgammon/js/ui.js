@@ -471,10 +471,10 @@ const ui = {
 
   renderCoach() {
     if (this.table || this.hold) { $('coach').innerHTML = friends.panel(); return; }
-    const g = this.game, a = this.advice;
+    const g = this.game, done = g.phase === 'over', a = this.advice;
     const canAsk = this.ready() && !g.steps.length && g.options().length && !this.hint;
-    $('coach').innerHTML = `<h2>${a && a.symbol ? `<span class="verdict" aria-hidden="true">${a.symbol}</span>` : ''}${a ? a.title : 'Your coach'}</h2>
-      <p>${a ? a.text : canAsk ? 'Try to find a good move yourself first. If you get stuck, I can show you one and explain it.' : 'I will look at each roll with you.'}</p>
+    $('coach').innerHTML = `<h2>${a && a.symbol ? `<span class="verdict" aria-hidden="true">${a.symbol}</span>` : ''}${a ? a.title : done ? 'Good game' : 'Your coach'}</h2>
+      <p>${a ? a.text : canAsk ? 'Try to find a good move yourself first. If you get stuck, I can show you one and explain it.' : done ? 'The review shows which moves mattered most.' : 'I will look at each roll with you.'}</p>
       ${canAsk ? '<button type="button" class="lk-btn primary" data-do="ask">Show me a good move</button>' : ''}`;
   },
 
@@ -501,9 +501,9 @@ const ui = {
     const why = r.value === 1 ? (won ? 'You took all your checkers off first.' : `${Them} took all their checkers off first.`)
       : r.value === 2 ? `${won ? Them : 'You'} had not taken any checkers off yet, so the win counts double.`
       : `${won ? Them : 'You'} had taken none off and still had one on the bar or in ${won ? 'your' : `${them}’s`} home, so the win counts triple.`;
-    $('result').innerHTML = `<div class="lk-paper" role="dialog" aria-label="Game over"><h2>${won ? `You win${how}` : `${Them} wins${how}`}</h2><p>${why}</p>
-      ${this.table ? friends.again() : '<button type="button" class="lk-btn primary" data-do="newGame">Play again</button>'}
-      <a class="lk-btn" href="review.html" ${this.table ? 'target="_blank"' : ''}>Review this game</a></div>`;
+    const again = this.table ? friends.again() : { note: '', button: '<button type="button" class="lk-btn primary" data-do="newGame">Play again</button>' };
+    $('result').innerHTML = `<div class="lk-paper" role="dialog" aria-label="Game over"><h2>${won ? `You win${how}` : `${Them} wins${how}`}</h2><p>${why}</p>${again.note}
+      <div class="bg-buttons">${again.button}<a class="lk-btn" href="review.html" ${this.table ? 'target="_blank"' : ''}>Review this game</a></div></div>`;
   },
 };
 
