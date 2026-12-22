@@ -187,7 +187,7 @@ const review = {
       if (!this.known.has(i)) this.known.set(i, await engine.analyze(t.before, t.dice));
       const moves = this.known.get(i), mine = moves.find(m => same(m.position, a.game.position));
       const cost = Math.max(0, moves[0].equity - mine.equity);
-      a.result = { cost, ...coach.compare(t.before, moves[0].position, a.game.position, cost) };
+      a.result = { cost, ...coach.compare(t.before, moves[0].position, a.game.position, cost, [moves[0].probabilities, mine.probabilities]) };
       if (a.result.grade === 'best' || a.result.grade === 'fine') { this.seen.add(i); sfx.play('win'); }
     } catch (err) {
       a.result = { failed: true };
@@ -349,15 +349,16 @@ const review = {
       return `${title(res.grade, res.cost < t.cost - .02 ? 'Better, but not there yet' : 'Not that one')}<p>This would cost ${points(res.cost)}. The move you played cost ${points(t.cost)}.</p>${buttons(btn('retry', 'Try again', true), btn('showBetter', 'Show me'), home)}`;
     }
 
+    const odds = [t.best, t.played].map(c => ({ win: c.win, win_gammon: c.gammon, lose_gammon: c.risk }));
     const who = mine ? 'your' : 'their', flipTo = w => mine ? w : 1 - w;
     const path = `<dl class="rv-path"><dt>Your chances before the roll</dt><dd>${percent(flipTo(t.before.win))}</dd><dt>With the best play of this roll</dt><dd>${percent(flipTo(t.best.win))}</dd><dt>After ${who} move</dt><dd>${percent(flipTo(t.played.win))}</dd></dl>`;
     if (t.grade === 'forced') return `<h2>${r.steps.length ? 'Only one way to play it' : 'No legal move'}</h2><p>${mine ? 'There was nothing to choose here.' : `${this.them(true)} had nothing to choose here.`}</p>${path}${buttons(home)}`;
     const cost = `${mine ? 'This move cost you' : 'It cost them'} ${points(t.cost)}.${bad && t.best.win - t.played.win < .01 ? ' The chance of winning hardly changed. The cost is in gammons, the wins that count double.' : ''}`;
     if (!mine) return `${title(t.grade, coach.LABELS[t.grade])}<p>${bad ? cost : `${this.them(true)} played this well.`}</p>${path}${buttons(home)}`;
-    if (!bad) return `${title(t.grade, coach.LABELS[t.grade])}<p>${coach.compare(r.before, t.position, r.after, t.cost).text}</p>${path}${buttons(home)}`;
+    if (!bad) return `${title(t.grade, coach.LABELS[t.grade])}<p>${coach.compare(r.before, t.position, r.after, t.cost, odds).text}</p>${path}${buttons(home)}`;
     if (!this.seen.has(i)) return `${title(t.grade, coach.LABELS[t.grade])}<p>${cost} Can you find a better one?</p>${path}${buttons(btn('retry', 'Try it again', true), btn('showBetter', 'Show me'), home)}`;
     return `${title(this.better ? '' : t.grade, this.better ? coach.explain(r.before, t.position).title : coach.LABELS[t.grade])}
-      <p>${this.better ? coach.explain(r.before, t.position).text : `${coach.compare(r.before, t.position, r.after, t.cost).text} ${cost}`}</p>${path}
+      <p>${this.better ? coach.explain(r.before, t.position).text : `${coach.compare(r.before, t.position, r.after, t.cost, odds).text} ${cost}`}</p>${path}
       ${buttons(this.better ? btn('showPlayed', 'See what you played') : btn('showBetter', 'See the better move'), btn('retry', 'Try it yourself'), home)}`;
   },
 };

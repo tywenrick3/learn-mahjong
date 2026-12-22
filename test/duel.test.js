@@ -53,6 +53,8 @@ for (const game of ['cribbage', 'hanafuda']) {
       assert(JSON.stringify(last.Bo) === JSON.stringify(truth) && JSON.stringify(last.Ana) === JSON.stringify(rules.view(host.t.s, 0)), 'both screens are up to date');
     }
     assert(rules.over(host.t.s), 'the game ends');
+    const won = rules.winner(host.t.s);
+    assert(host.t.wins[0] + host.t.wins[1] === (won === null ? 0 : rules.worth ? rules.worth(host.t.s) : 1), 'the tally counts what the win was worth');
     host.act({ type: 'again' }); room.run();
     assert(rules.over(host.t.s) && guest.again[1], 'one yes is not enough');
     guest.act({ type: 'again' }); room.run();

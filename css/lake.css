@@ -52,7 +52,7 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px;
   padding: 12px 24px; font-family: var(--body); color: var(--text);
 }
-.lk-brand { font: 700 1.5rem/1 var(--head); color: var(--text); text-decoration: none; }
+.lk-brand { display: inline-flex; align-items: center; min-height: 36px; white-space: nowrap; font: 700 1.5rem/1 var(--head); color: var(--text); text-decoration: none; }
 .lk-game { font-weight: 700; }
 .lk-tabs { display: flex; border: 2px solid var(--text); border-radius: var(--round); }
 .lk-tabs a, .lk-tabs button { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 18px; font: 700 1rem/1.2 var(--body); color: var(--text); text-decoration: none; background: none; border: 0; cursor: pointer; }
@@ -75,11 +75,31 @@ a.lk-btn { display: inline-block; text-decoration: none; }
 .lk-paper h2 { font: 700 1.35rem/1.25 var(--head); margin: 0 0 6px; }
 
 @media (max-width: 600px) {
-  .lk-bar { padding: 10px 14px; gap: 4px 16px; }
+  .lk-bar { padding: 6px 14px 8px; gap: 2px 16px; }
   .lk-game { flex: 1; }
-  .lk-tabs { order: 1; }
+  .lk-tabs { order: 3; width: 100%; } /* the tabs have the second row to themselves */
+  .lk-tabs a, .lk-tabs button { flex: 1; justify-content: center; }
   .lk-tabs a, .lk-tabs button { padding: 6px 14px; }
   .lk-light { order: 2; }
+}
+/* on a phone, either way up, the light picker is a small half-lit sun */
+@media (max-width: 600px), (max-height: 480px) {
+  .lk-light { position: relative; }
   .lk-light label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .lk-light select { width: 44px; min-height: 36px; padding: 0; border: 0; appearance: none; background: none; color: transparent; cursor: pointer; }
+  .lk-light option { color: #22304a; background: #fff; }
+  .lk-light::after { content: ''; position: absolute; left: 12px; top: calc(50% - 10px); width: 20px; height: 20px; border: 2px solid var(--text); border-radius: 50%; background: linear-gradient(90deg, var(--text) 50%, transparent 50%); pointer-events: none; }
+}
+/* a phone held sideways: every bit of height goes to the table */
+@media (max-height: 480px) and (min-width: 561px) {
+  .lk-bar { flex-wrap: nowrap; padding: 3px 14px; }
+  .lk-brand { font-size: 1.2rem; }
+  .lk-tabs a, .lk-tabs button { min-height: 32px; padding: 4px 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .lk-scene * { transition: none; } }
+
+/* a question before something is lost */
+.lk-ask { margin: auto; width: min(400px, calc(100vw - 32px)); border: 3px solid #22304a; padding: 26px 28px; }
+.lk-ask h2 { font-size: 1.7rem; }
+.lk-ask form { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.lk-ask::backdrop { background: rgba(16, 26, 46, .6); }

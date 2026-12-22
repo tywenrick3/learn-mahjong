@@ -10,6 +10,8 @@
 
 const START_SCORE = 25000;
 const WIND_ORDER = ['E', 'S', 'W', 'N'];
+// everything that has to be kept to carry on later
+const KEPT = ['rounds', 'roundNum', 'dealer', 'wall', 'deadWall', 'seats', 'players', 'scores', 'current', 'phase', 'claim', 'lastDiscard', 'drawnTile', 'roundOver', 'roundResult', 'winner'];
 const DEFAULT_SEATS = [
   { name: 'Player', human: true },
   { name: 'Mei', human: false },
@@ -18,18 +20,58 @@ const DEFAULT_SEATS = [
 ];
 
 class MahjongEngine {
-  // opts: { seats: [{ name, human }] x4, onRender(engine), onLog(entry), claimTimeoutMs, dealMs }
+  // opts: { seats: [{ name, human }] x4, onRender(engine), onLog(entry), claimTimeoutMs, dealMs,
+  //   rounds (0 = play on for ever), saved (from toJSON; call resume() once you are ready to draw) }
   constructor(opts = {}) {
     this.onRender = opts.onRender || null;
     this.onLog = opts.onLog || null;
     this.seats = (opts.seats || DEFAULT_SEATS).map(s => ({ name: s.name, human: !!s.human }));
     this.claimTimeoutMs = opts.claimTimeoutMs || 0; // 0 = wait for humans forever
     this.dealMs = opts.dealMs || 0; // how long the table spends on the deal before a computer player starts
+    this.rounds = opts.rounds || 0;
     this.roundNum = 1;
     this.scores = [START_SCORE, START_SCORE, START_SCORE, START_SCORE];
     this.gen = 0;  // bumps every round so timers from an old round are ignored
     this.turn = 0; // bumps whenever someone gets a hand to play, so stale timers are ignored
-    this.newRound();
+    if (opts.saved) this.bringBack(opts.saved); else this.newRound();
+  }
+
+  get gameOver() { return this.roundOver && this.rounds > 0 && this.roundNum >= this.rounds; }
+
+  // ---- putting the table away and bringing it back ----
+  toJSON() {
+    const s = {};
+    for (const k of KEPT) s[k] = this[k];
+    return s;
+  }
+
+  // Is this a table we could carry on with? Every tile has to be there, four of each.
+  static usable(s) {
+    try {
+      const seat = i => [0, 1, 2, 3].includes(i), count = {};
+      const add = l => l.every(t => isTileId(t) && (count[t] = (count[t] || 0) + 1));
+      return s.players.length === 4 && s.seats.length === 4 && s.scores.length === 4 && s.scores.every(Number.isFinite) && s.roundNum > 0
+        && add(s.wall) && s.players.every(p => add(p.hand) && add(p.discards) && p.melds.every(m => add(m.tiles) && ['pon', 'kan'].includes(m.type)) && WIND_ORDER.includes(p.seatWind))
+        && allTileIds().every(t => count[t] === 4) && ['draw', 'discard', 'claim', 'over'].includes(s.phase) && seat(s.current) && seat(s.dealer)
+        && (s.phase !== 'claim' || (isTileId(s.claim.tile) && seat(s.claim.from) && Boolean(s.claim.offers && s.claim.answers))) && (s.phase === 'over') === s.roundOver && (!s.winner || seat(s.winner.idx));
+    } catch (err) { return false; }
+  }
+
+  bringBack(saved) {
+    const s = JSON.parse(JSON.stringify(saved)), human = this.seats;
+    for (const k of KEPT) this[k] = s[k];
+    this.seats.forEach((x, i) => { x.human = this.players[i].human = human[i].human; }); // who is here now
+  }
+
+  // Go on from wherever a table that was brought back had got to
+  resume() {
+    this.render();
+    if (this.phase === 'draw') this.later(() => { if (this.phase === 'draw') this.startTurn(this.current); }, 650);
+    else if (this.phase === 'discard') this.nudge(this.current);
+    else if (this.phase === 'claim') {
+      this.askInTime(this.claim);
+      [0, 1, 2, 3].forEach(q => this.nudge(q));
+    }
   }
 
   newRound() {
@@ -59,9 +101,10 @@ class MahjongEngine {
     this.roundResult = null;
     this.winner = null;
 
+    const round = `Round ${this.roundNum}${this.rounds ? ` of ${this.rounds}` : ''}.`;
     this.say(this.dealer,
-      `Round ${this.roundNum}. You are East, so you go first: discard a tile.`,
-      `Round ${this.roundNum}. ${this.players[this.dealer].name} is East and goes first.`);
+      `${round} You are East, so you go first: discard a tile.`,
+      `${round} ${this.players[this.dealer].name} is East and goes first.`);
     // The dealer starts with a 14th tile and discards first.
     this.startTurn(this.dealer, true);
   }
@@ -78,6 +121,8 @@ class MahjongEngine {
   view() {
     return {
       roundNum: this.roundNum,
+      rounds: this.rounds,
+      gameOver: this.gameOver,
       dealer: this.dealer,
       scores: [...this.scores],
       current: this.current,
@@ -158,7 +203,8 @@ class MahjongEngine {
 
     if (type === 'next') {
       if (!this.roundOver) return false;
-      this.roundNum++;
+      if (this.gameOver) { this.roundNum = 1; this.scores = this.scores.map(() => START_SCORE); }
+      else this.roundNum++;
       this.newRound();
       return true;
     }
@@ -274,14 +320,18 @@ class MahjongEngine {
     for (const q of waiting) {
       this.say(q, `You can ${offers[q].ron ? 'win' : 'call pon'} on ${tileName(tileId)}.`, null);
     }
-    if (waiting.length && this.claimTimeoutMs) {
-      this.later(() => {
-        if (this.claim !== claim) return;
-        for (const q of Object.keys(claim.offers)) if (!(q in claim.answers)) claim.answers[q] = 'pass';
-        this.settleClaim();
-      }, this.claimTimeoutMs);
-    }
+    if (waiting.length) this.askInTime(claim);
     this.settleClaim();
+  }
+
+  // Nobody can hold up a shared table for ever
+  askInTime(claim) {
+    if (!this.claimTimeoutMs) return;
+    this.later(() => {
+      if (this.claim !== claim) return;
+      for (const q of Object.keys(claim.offers)) if (!(q in claim.answers)) claim.answers[q] = 'pass';
+      this.settleClaim();
+    }, this.claimTimeoutMs);
   }
 
   botClaimAnswer(seat, offer, tileId) {

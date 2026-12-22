@@ -36,6 +36,19 @@ const lake = {
     select.addEventListener('change', () => this.set(select.value));
   },
 
+  // A question before something is lost. Resolves to true for yes.
+  ask({ title, text, yes, no }) {
+    return new Promise(done => {
+      const d = document.createElement('dialog');
+      d.className = 'lk-ask lk-paper';
+      d.setAttribute('aria-label', title);
+      d.innerHTML = `<h2>${title}</h2><p>${text}</p><form method="dialog"><button class="lk-btn primary" value="no">${no}</button><button class="lk-btn" value="yes">${yes}</button></form>`;
+      d.addEventListener('close', () => { d.remove(); done(d.returnValue === 'yes'); });
+      document.body.append(d);
+      d.showModal();
+    });
+  },
+
   // Scenery as an SVG that fills its box, cropped from the bottom up.
   // place: 'lake' (backgammon), 'harbour' (mahjong), 'pier' (cribbage) or 'hill' (hanafuda)
   scene(place) {
@@ -55,11 +68,11 @@ const lake = {
       harbour: `<circle cx="236" r="34" style="fill:var(--sun);cy:var(--sun-y)"/>
         ${p('M0 128Q130 88 280 116T560 98T800 118T1020 92V150H0Z', 'far')}
         ${p('M0 140H1020V170H0Z', 'water')}
-        ${sail(742, 150, 1.05)}${sail(876, 144, .5)}${sail(560, 142, .36)}
+        <g class="lk-tall">${sail(742, 150, .8)}</g>${sail(876, 144, .5)}${sail(560, 142, .36)}
         ${p('M0 170V126Q60 112 118 134T230 170Z', 'near')}`,
       pier: `<circle cx="640" r="22" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 94px)"/>
         ${p('M0 122Q160 140 330 126T700 132T1020 112V170H0Z', 'far')}${p('M0 146H1020V170H0Z', 'water')}
-        ${p('M110 170Q190 112 290 112T470 170Z', 'near')}<g transform="translate(278 116) scale(.48) translate(-278 -116)">${p('M258 116L265 48H291L298 116Z', 'snow')}${p('M262 78H294L296 98H260Z', 'near')}${p('M260 48V40H296V48ZM267 40V24H289V40ZM263 24L278 11L293 24Z', 'near')}
+        ${p('M110 170Q190 134 290 134T470 170Z', 'near')}<g transform="translate(278 138) scale(.46) translate(-278 -116)">${p('M258 116L265 48H291L298 116Z', 'snow')}${p('M262 78H294L296 98H260Z', 'near')}${p('M260 48V40H296V48ZM267 40V24H289V40ZM263 24L278 11L293 24Z', 'near')}
         <rect x="271" y="27" width="14" height="12" style="fill:var(--sun)"/></g>${sail(860, 150, .5)}`,
       hill: `<circle cx="510" r="24" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 90px)"/>
         ${p('M0 128Q180 96 380 118T760 104T1020 120V170H0Z', 'far')}${p('M-20 170Q200 84 420 122T820 118T1040 170Z', 'near')}

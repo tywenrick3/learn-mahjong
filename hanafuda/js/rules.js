@@ -76,9 +76,13 @@ const hana = (() => {
     if (!s.hands[0].length && !s.hands[1].length) finish(s, null, emit);
     else s.turn = 1 - seat;
   }
-  function finish(s, seat, emit) {
+  // What stopping now would pay
+  function payout(s, seat) {
     const items = seat === null ? [] : sets(s.taken[seat]), base = total(items), high = base >= 7, dared = seat !== null && s.koi[1 - seat] > 0;
-    const points = base * (high ? 2 : 1) * (dared ? 2 : 1);
+    return { items, base, high, dared, points: base * (high ? 2 : 1) * (dared ? 2 : 1) };
+  }
+  function finish(s, seat, emit) {
+    const { items, base, high, dared, points } = payout(s, seat);
     if (seat !== null) { s.scores[seat] += points; s.dealer = seat; }
     s.result = { seat, items, base, high, dared, points };
     s.phase = s.round >= s.rounds ? 'over' : 'round';
@@ -142,7 +146,7 @@ const hana = (() => {
     } catch (err) { return false; }
   }
 
-  return { ROUNDS, month, kind, sets, total, matches, start, act, view, waiting, check, ALL, BRIGHTS, DRY, ANIMALS, RIBBONS, PLAINS, TRIO, POEMS, BLUES, RAIN, CUP, MOON, CURTAIN,
+  return { ROUNDS, month, kind, sets, total, payout, matches, start, act, view, waiting, check, ALL, BRIGHTS, DRY, ANIMALS, RIBBONS, PLAINS, TRIO, POEMS, BLUES, RAIN, CUP, MOON, CURTAIN,
     over: s => s.phase === 'over', winner: s => s.winner };
 })();
 

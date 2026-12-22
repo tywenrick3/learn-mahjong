@@ -4,6 +4,7 @@
 //
 // The rules object gives: start(random, first), act(state, seat, action, emit, random),
 // view(state, seat), check(view), over(state) and winner(state) (0, 1 or null for a draw).
+// worth(state), if there, says how many games the win counts as.
 //
 // show(frames) is handed what happened: [{ e: event or null, v: view after it }].
 // change() says that something about the people changed.
@@ -57,7 +58,7 @@ class Duel {
     } else {
       const before = rules.over(t.s);
       if (!rules.act(t.s, seat, action, emit, this.random)) return false;
-      if (!before && rules.over(t.s) && rules.winner(t.s) !== null) t.wins[rules.winner(t.s)]++;
+      if (!before && rules.over(t.s) && rules.winner(t.s) !== null) t.wins[rules.winner(t.s)] += rules.worth ? rules.worth(t.s) : 1;
     }
     this.spread(frames);
     return true;

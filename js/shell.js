@@ -52,6 +52,7 @@ const shell = {
   asked: 0,        // how far the coach has been asked about this decision
   said: '',        // the last thing that happened
   told: [],        // cards the coach points at
+  keys: false,     // playing with the keyboard
   run: 0,
 
   start(game) {
@@ -65,6 +66,7 @@ const shell = {
     const keep = () => { store.set(`${this.key}-prefs`, Object.fromEntries([['level', $('level').value], ...boxes.map(b => [b.dataset.pref, b.checked])])); this.render(); };
     [$('level'), ...boxes].forEach(b => b.addEventListener('change', keep));
     sfx.box($('sound'), 'place');
+    window.addEventListener('pointerdown', () => { this.keys = false; });
     document.addEventListener('click', e => {
       const b = e.target.closest('[data-tap], [data-do], [data-act]');
       if (!b || b.disabled) return;
@@ -87,10 +89,15 @@ const shell = {
   solo(fresh = false) {
     document.body.classList.remove('with-friend');
     this.hold = false;
-    this.open(new Duel({ id: this.game.id, rules: this.game.rules, saved: fresh ? null : store.get(`${this.key}-game`), keep: t => store.set(`${this.key}-game`, t), show: f => this.take(f), change: () => this.render() }));
+    this.open(new Duel({ id: this.game.id, rules: this.game.rules, saved: fresh ? null : this.saved(), keep: t => store.set(`${this.key}-game`, t), show: f => this.take(f), change: () => this.render() }));
     if (fresh) this.duel.keep(this.duel.t);
   },
-  newGame() { this.solo(true); },
+  saved() { const t = store.get(`${this.key}-game`); return t && t.s && this.game.rules.over(t.s) ? null : t; }, // a finished game is not carried on
+  async newGame() {
+    const { t } = this.duel;
+    if (t.n && !this.game.rules.over(t.s) && !await lake.ask({ title: 'Start a new game?', text: `You have ${t.s.scores[0]} and the computer has ${t.s.scores[1]}. This game will be lost.`, yes: 'Start a new game', no: 'Keep playing' })) return;
+    this.solo(true);
+  },
   open(duel) {
     this.run++;
     if (this.duel) this.duel.stop();
@@ -146,6 +153,7 @@ const shell = {
   render(event = null) {
     const { game, duel, shown: v } = this;
     if (!v) return;
+    this.whereKeys();
     redraw($('table'), game.draw(v, this), card => event ? game.from(card, event, v) : null);
     const mine = this.ready();
     $('status').textContent = this.hold ? '' : mine || !this.said ? [this.said, game.status(v, this)].filter(Boolean).join(' ') : this.said;
@@ -153,6 +161,17 @@ const shell = {
     $('actions').innerHTML = this.buttons.map(([label, , primary, off], i) => `<button type="button" class="lk-btn ${primary ? 'primary' : ''}" data-act="${i}" ${off ? 'disabled' : ''}>${label}</button>`).join('');
     this.renderOver();
     $('coach').innerHTML = this.hold || duel.net ? this.friendPanel() : this.coachPanel(v, mine);
+    this.refocus(mine);
+  },
+  // Playing with the keyboard: when what you were on is gone, go to what comes next
+  whereKeys() {
+    const el = document.activeElement;
+    if (el && el !== document.body) this.keys = ['table', 'actions', 'over', 'coach'].some(id => $(id).contains(el)) && el.matches(':focus-visible');
+  },
+  refocus(mine) {
+    if (!this.keys || document.activeElement !== document.body) return;
+    const to = $('over').querySelector('button') || (mine && (document.querySelector('#actions .primary:not(:disabled)') || $('table').querySelector('[data-tap]:not(:disabled)')));
+    if (to) to.focus({ preventScroll: true });
   },
   renderOver() {
     const { game, duel, shown: v } = this, done = v.phase === 'over' && !this.busy && !this.hold && !(game.covering && game.covering(v));
@@ -167,6 +186,7 @@ const shell = {
     this.overHtml = html;
   },
   them() { return this.duel.net ? this.duel.them || 'Your friend' : 'The computer'; },
+  label() { return this.duel.net ? this.them() : 'Computer'; }, // beside a score
 
   // The coach waits to be asked: first a nudge, then the answer
   coachPanel(v, mine) {

@@ -6,6 +6,23 @@
 
 const BOT_NAMES = ['Mei', 'Kenji', 'Hana'];
 const CLAIM_SECONDS = 20; // how long players get to answer "do you want that discard?"
+const ROUNDS = 4;         // everyone deals once
+
+// What this browser remembers: your round against the computer, and, for this
+// tab only, the table you share with friends.
+const kept = {
+  read(where, key) { try { return JSON.parse(where().getItem(key)); } catch (err) { return null; } },
+  write(where, key, v) { try { if (v) where().setItem(key, JSON.stringify(v)); else where().removeItem(key); } catch (err) { /* full or off */ } },
+  solo() { const s = this.read(() => localStorage, 'ts-mahjong-game'); return s && MahjongEngine.usable(s) && !(s.roundOver && s.roundNum >= s.rounds) ? s : null; },
+  keepSolo(engine) { this.write(() => localStorage, 'ts-mahjong-game', engine); },
+  table() { const t = this.read(() => sessionStorage, 'ts-mahjong-table'); return t && /^[A-Z]{5}$/.test(t.code) ? t : null; },
+  keepTable(t) { this.write(() => sessionStorage, 'ts-mahjong-table', t); },
+  name() {
+    const shared = this.read(() => localStorage, 'ts-name');
+    try { return cleanName(shared || localStorage.getItem('mj-name')); } catch (err) { return ''; }
+  },
+  keepName(name) { this.write(() => localStorage, 'ts-name', name); try { localStorage.setItem('mj-name', name); } catch (err) { /* off */ } },
+};
 
 const mp = {
   mode: 'menu',     // 'menu' | 'join' | 'lobby' | 'playing' | 'solo'
@@ -28,7 +45,7 @@ const mp = {
       this.el = document.getElementById('lobby');
       this.view = document.getElementById('game-view');
       ui.init(document.getElementById('log'));
-      this.el.addEventListener('click', e => {
+      this.view.addEventListener('click', e => {
         const b = e.target.closest('[data-mp]');
         if (b) this[b.dataset.mp](b);
       });
@@ -36,22 +53,27 @@ const mp = {
         e.preventDefault();
         if (this.mode === 'join') this.join(); else this.solo();
       });
-      const code = this.invitedTo();
+      const code = this.invitedTo(), table = kept.table();
+      if (code && table && table.code === code) { this.code = code; this.join(cleanName(table.name) || 'Player'); return; } // back after a reload
       if (code) { this.code = code; this.mode = 'join'; }
+      else if (!table && kept.solo()) { this.solo(); return; }
       this.render();
     }
   },
 
   myName() {
     const input = document.getElementById('mp-name');
-    const name = cleanName(input ? input.value : localStorage.getItem('mj-name')) || 'Player';
-    localStorage.setItem('mj-name', name);
+    const name = cleanName(input ? input.value : kept.name()) || 'Player';
+    if (input) kept.keepName(name);
     return name;
   },
 
   link() { return `${location.origin}${location.pathname}?room=${this.code}`; },
 
-  showTable(on) { this.view.classList.toggle('in-lobby', !on); },
+  showTable(on) {
+    this.view.classList.toggle('in-lobby', !on);
+    document.body.classList.toggle('with-friend', this.mode !== 'solo');
+  },
 
   setNote(text) {
     this.note = text || '';
@@ -61,13 +83,33 @@ const mp = {
   },
 
   // ---- buttons ----
-  solo() {
+  // Alone: carry on where you left off, or start afresh
+  solo(fresh = false) {
     this.myName();
     net.leave();
     this.mode = 'solo';
     this.setNote('');
     this.showTable(true);
-    ui.startGame();
+    ui.startGame({ rounds: ROUNDS, saved: fresh === true ? null : kept.solo(), keep: engine => kept.keepSolo(engine) });
+  },
+  async newGame() {
+    const v = ui.state, begun = v && !v.gameOver && (v.roundNum > 1 || v.players[0].discards.length);
+    if (begun && !await lake.ask({ title: 'Start a new game?', text: `You are in round ${v.roundNum} of ${v.rounds}. This game will be lost.`, yes: 'Start a new game', no: 'Keep playing' })) return;
+    this.solo(true);
+  },
+  // From your own game to the start screen, with the game kept for later
+  friends() {
+    ui.putAway();
+    this.mode = 'menu';
+    this.showTable(false);
+    this.render();
+  },
+  rejoin() {
+    const t = kept.table();
+    if (!t) { this.render(); return; }
+    this.code = t.code;
+    history.replaceState(null, '', `?room=${t.code}`);
+    this.join(cleanName(t.name) || 'Player');
   },
 
   create() {
@@ -77,8 +119,10 @@ const mp = {
     this.join();
   },
 
-  join() {
-    this.name = this.myName();
+  join(name = this.myName()) {
+    this.name = name;
+    const table = kept.table();
+    if (!table || table.code !== this.code) kept.keepTable({ code: this.code, name });
     this.mode = 'lobby';
     this.seats = [];
     this.started = false;
@@ -92,7 +136,7 @@ const mp = {
     });
   },
 
-  leave() { location.href = location.pathname; },
+  leave() { kept.keepTable(null); location.href = location.pathname; },
 
   copy(btn) {
     navigator.clipboard.writeText(this.link()).then(() => {
@@ -122,6 +166,14 @@ const mp = {
   // ---- host side ----
   becomeHost() {
     this.hosting = true;
+    const table = kept.table();
+    if (table && table.code === this.code && table.game && MahjongEngine.usable(table.game) && Array.isArray(table.seats) && table.seats.length === 4) {
+      // back at our own table: everyone keeps their seat, and the computer minds the empty ones
+      this.seats = table.seats.map((s, i) => ({ name: cleanName(s.name) || 'Player', cid: i ? s.cid : net.id, away: Boolean(i && s.cid && !net.peers.includes(s.cid)) }));
+      net.send(null, { type: 'who' });
+      this.run(table.game);
+      return;
+    }
     this.started = false;
     this.seats = [{ name: this.name, cid: net.id, away: false }]
       .concat(BOT_NAMES.map(name => ({ name, cid: null, away: false })));
@@ -156,11 +208,18 @@ const mp = {
 
   start() {
     if (!this.hosting || this.started) return;
+    this.run(null);
+  },
+
+  run(saved) {
     this.started = true;
     this.mode = 'playing';
     this.tellLobby();
     this.showTable(true);
     ui.startGame({
+      rounds: ROUNDS,
+      saved,
+      keep: engine => kept.keepTable({ code: this.code, name: this.name, seats: this.seats, game: engine }),
       seats: this.seats.map(s => ({ name: s.name, human: !!s.cid && !s.away })),
       claimTimeoutMs: CLAIM_SECONDS * 1000,
       onState: view => this.eachGuest((cid, i) => net.send(cid, { type: 'state', view: this.viewFor(view, i) })),
@@ -267,7 +326,7 @@ const mp = {
 
   // ---- drawing the start screen and the lobby ----
   nameField() {
-    const saved = esc(cleanName(localStorage.getItem('mj-name')));
+    const saved = esc(kept.name());
     return `<label class="field">Your name
       <input id="mp-name" maxlength="16" autocomplete="nickname" value="${saved}" placeholder="Player"></label>`;
   },
@@ -276,12 +335,14 @@ const mp = {
     if (!this.el) return;
     let html;
     if (this.mode === 'menu') {
+      const table = kept.table(), solo = kept.solo();
       html = `<form class="lobby-card lk-paper">
-        <h1>Play a round</h1>
-        <p>Play on your own against three computer players, or open a table and send your friends the link. Empty seats are filled by the computer.</p>
+        <h1>${solo ? 'Play with friends' : 'Play a game'}</h1>
+        <p>${solo ? 'Open a table and send your friends the link. Empty seats are filled by the computer. Your own game is kept for later.' : 'Play on your own against three computer players, or open a table and send your friends the link. Empty seats are filled by the computer.'}</p>
+        ${table ? `<p>You left table ${table.code}. <button type="button" class="lk-btn" data-mp="rejoin">Go back to it</button></p>` : ''}
         ${this.nameField()}
         <div class="lobby-actions">
-          <button type="submit" class="lk-btn primary">Play alone</button>
+          <button type="submit" class="lk-btn primary">${solo ? 'Back to my game' : 'Play alone'}</button>
           <button type="button" class="lk-btn" data-mp="create">Open a table for friends</button>
         </div>
       </form>`;

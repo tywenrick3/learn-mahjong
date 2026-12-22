@@ -231,6 +231,7 @@ const motion = (() => {
       sfx.hush();
       document.querySelectorAll('#board .hand .tile, #board .backs .tile, #board .compass').forEach(el => { el.style.visibility = ''; });
       if (ui.engine && !ui.shared && ui.engine.roundNum === v.roundNum) ui.engine.nudge(ui.engine.current); // nobody else to wait for
+      ui.refocus();
     };
     dealing = { end, veil: veilHands };
     document.getElementById('game-view').classList.add('dealing');

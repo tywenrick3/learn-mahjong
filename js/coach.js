@@ -99,7 +99,7 @@ const coach = (() => {
   function nudge(choices, hand) {
     const { tile, away } = choices[0];
     if (away === 0) return 'One discard here leaves you one tile from winning. Which tile is your hand not using?';
-    if (alone(tile, hand)) return isHonor(tile) ? 'Look at your single winds and dragons. They can’t join a run.'
+    if (alone(tile, hand)) return isHonor(tile) ? 'Look at your single winds and dragons. They can’t join a sequence.'
       : '19'.includes(tile[1]) ? 'Look at the ends of your suits. Which 1 or 9 has nothing near it?'
         : 'Look for a number with nothing near it in its suit.';
     if (countTiles(hand)[tile] > 1) return 'Look at your matching tiles. You may have more of them than you need.';
@@ -108,7 +108,7 @@ const coach = (() => {
 
   function reason({ tile, away, count }, hand) {
     const why = !alone(tile, hand) ? 'The rest of your hand works better without it.'
-      : isHonor(tile) ? 'A single wind or dragon can’t join a run, so it only helps if you draw two more.'
+      : isHonor(tile) ? 'A single wind or dragon can’t join a sequence, so it only helps if you draw two more.'
         : 'Nothing else in your hand is close enough to join it.';
     return away === 0 ? `${why} It leaves you one tile from winning.` : `${why} After it, ${count} tiles you haven’t seen would bring you closer.`;
   }
@@ -145,7 +145,7 @@ const coach = (() => {
   // Someone discarded a tile you could take as a set
   function claimAdvice(hand, tile, left, wind, called) {
     const now = read(hand).away, then = judge(without(hand, tile, tile), left, wind)[0].away;
-    if (then < now) return `Taking it brings you a step closer.${scores(tile, wind) ? ` A set of ${tileName(tile)} also scores, so it’s a good one to take.` : called ? ' Your hand is already open, so it costs nothing more.' : ' The price is the han for a hidden hand.'}`;
+    if (then < now) return `Taking it brings you a step closer.${scores(tile, wind) ? ` A set of ${tileName(tile)} also scores, so it’s a good one to take.` : called ? '' : ' The price is the han for a concealed hand.'}`;
     return scores(tile, wind) ? `It doesn’t bring you closer to winning, but a set of ${tileName(tile)} scores, so it can still be worth taking.`
       : 'It doesn’t bring you any closer. Passing keeps your options open.';
   }
@@ -162,6 +162,7 @@ const coach = (() => {
   const prefs = { help: played ? 'quiet' : 'guided', shown: 0, found: 0 };
   if (saved && ['guided', 'quiet', 'off'].includes(saved.help)) Object.assign(prefs, { help: saved.help, shown: +saved.shown || 0, found: +saved.found || 0 });
   const save = () => { try { store.setItem('ts-mj-coach', JSON.stringify(prefs)); } catch (err) { /* it still works until you leave */ } };
+  if (!saved) save(); // a first visit stays a first visit, even if you reload before playing
   function setHelp(help) { Object.assign(prefs, { help, shown: 0, found: 0 }); save(); }
 
   // The hint shown before you ask: 3 is the answer, 2 is three to choose from

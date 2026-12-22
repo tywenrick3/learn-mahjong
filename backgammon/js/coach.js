@@ -287,15 +287,27 @@ const coach = (() => {
   const gradeOf = loss => (loss < 0.02 ? 'best' : loss < 0.05 ? 'fine' : loss < 0.10 ? 'mistake' : 'blunder');
 
   // Grade a played move against the engine's best. `loss` is equity lost.
-  function compare(before, best, played, loss) {
+  // odds: the engine's chances after each of the two, if there are any
+  function compare(before, best, played, loss, odds) {
     const same = best.join() === played.join();
     const grade = same ? 'best' : gradeOf(loss);
     if (same) return { grade, label: LABELS.best, text: 'This is the move the engine would choose too.' };
     if (grade === 'best') return { grade, label: 'As good as best', text: 'The engine rates this about the same as its own first choice.' };
-    const found = differences(features(before, best), features(before, played), best, played);
-    return { grade, label: LABELS[grade], text: found.length
-      ? found.slice(0, 2).join(' ')
-      : 'The engine rates another move higher, but no single reason stands out.' };
+    const b = features(before, best), p = features(before, played), found = differences(b, p, best, played);
+    return { grade, label: LABELS[grade], text: found.length ? found.slice(0, 2).join(' ') : otherwise(b, p, before, best, played, odds) };
+  }
+
+  // No plain difference stands out: say what the better move was for, and what it was worth
+  function otherwise(b, p, before, best, played, odds) {
+    const [idea] = reasons(b, before, best), [mine] = reasons(p, before, played), out = [];
+    if (idea.score && idea.title !== mine.title) out.push(`The better idea was to ${idea.title[0].toLowerCase()}${idea.title.slice(1)}. ${idea.text}`);
+    if (odds && odds[0] && odds[1]) {
+      const pc = x => Math.round(x * 100), gap = k => pc(odds[0][k]) - pc(odds[1][k]);
+      if (gap('win') > 0) out.push(`The better move wins about ${pc(odds[0].win)} games in 100, and this one about ${pc(odds[1].win)}.`);
+      else if (gap('lose_gammon') < 0) out.push(`The better move loses a gammon about ${pc(odds[0].lose_gammon)} times in 100, and this one about ${pc(odds[1].lose_gammon)}.`);
+      else if (gap('win_gammon') > 0) out.push(`The better move wins a gammon about ${pc(odds[0].win_gammon)} times in 100, and this one about ${pc(odds[1].win_gammon)}.`);
+    }
+    return out.join(' ') || 'The two are close in kind: the better move only places your checkers a little more usefully for the next roll.';
   }
 
   // What the better move had over the played one, most important first.

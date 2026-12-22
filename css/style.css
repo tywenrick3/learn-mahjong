@@ -32,8 +32,6 @@ button { font: inherit; color: inherit; }
 }
 
 /* ---- Top bar ---- */
-.lk-brand { display: inline-flex; align-items: center; min-height: 44px; }
-.lk-light select { min-height: 44px; }
 .view { padding: 8px 16px 40px; }
 
 /* ---- Buttons ---- */
@@ -273,6 +271,14 @@ button.tile { cursor: pointer; }
 .log-line:first-child { color: var(--text); font-weight: 700; }
 .log-line:last-child { border-bottom: 0; }
 
+.table-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 10px; }
+body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .solo { display: none; }
+.result-card h3 { font: 700 1.25rem/1.25 var(--head); margin-bottom: 6px; }
+.result:has(.final) { position: fixed; z-index: 10; } /* the end of the game has the page to itself */
+.final { list-style: none; padding: 0; margin-bottom: 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 12px; font-variant-numeric: tabular-nums; }
+.final li { display: grid; border-top: 2px solid var(--line); padding-top: 6px; }
+.final .me { font-weight: 700; border-color: currentColor; }
+
 /* ---- Start screen and shared-table lobby ---- */
 #game-view.in-lobby { display: block; }
 #game-view.in-lobby #board, #game-view.in-lobby > .side { display: none; }
@@ -306,14 +312,14 @@ button.tile { cursor: pointer; }
   .side { position: static; display: grid; grid-template-columns: 1fr 1fr; }
 }
 
-/* One column of water, with the coach between the discards and your hand. The
+/* One column of water, with the coach just under your hand. The
    wrappers step aside so table and coach share a single grid. */
 @media (max-width: 860px) {
   .view { padding: 4px 14px 32px; }
   #game-view { padding: 0; }
   #game-view:not(.in-lobby) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "note note" "shore shore" "top top" "left right" "center center" "coach coach" "you you" "log log";
+    grid-template-areas: "note note" "shore shore" "top top" "left right" "center center" "you you" "coach coach" "tools tools" "log log";
     gap: 12px 8px;
     background: var(--water); color: var(--on-water); --focus: var(--on-water);
   }
@@ -326,13 +332,16 @@ button.tile { cursor: pointer; }
   .seat-left { padding-left: 14px; }
   .seat-right { padding-right: 14px; }
   .seat-top { flex-wrap: wrap; padding: 0 14px; gap: 8px 14px; }
-  .center { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 0 14px; }
-  .pond .tile { --tw: clamp(16px, 5.6vw, 28px); }
+  /* discards across from you and your own run the full width, so they stay one or two rows deep */
+  .center { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "ptop ptop ptop" "pleft compass pright" "pbottom pbottom pbottom"; gap: 6px; padding: 0 14px; }
+  .pond .tile { --tw: clamp(16px, 4.7vw, 28px); }
+  .pond-top, .pond-bottom { justify-content: center; }
   .compass { width: 112px; height: 112px; }
   .c-mid strong { font-size: 1.5rem; }
   .c-mid span { font-size: .75rem; }
-  #coach { grid-area: coach; margin: 0 14px; min-height: 9.5em; } /* steady height, so your hand stays put */
+  #coach { grid-area: coach; margin: 0 14px; min-height: 0; }
   .you { padding: 0 14px; }
+  .table-buttons { grid-area: tools; padding: 0 14px; }
   .log-panel { grid-area: log; margin: 12px 0 0; padding: 0 14px 28px; --text: var(--on-water); --muted: var(--on-water); }
   .hand .tile { --tw: clamp(34px, 5.6vw, 48px); }
   .result { position: fixed; z-index: 10; padding: 14px; }
@@ -343,7 +352,7 @@ button.tile { cursor: pointer; }
   /* the whole round on one screen: seats in a row, then the discards, then your hand */
   #game-view:not(.in-lobby) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-areas: "note note note" "shore shore shore" "left top right" "center center center" "you you you" "coach coach coach" "log log log";
+    grid-template-areas: "note note note" "shore shore shore" "left top right" "center center center" "you you you" "coach coach coach" "tools tools tools" "log log log";
   }
   .shore { aspect-ratio: 5 / 1; min-height: 70px; }
   #game-view:not(.in-lobby) .shore { aspect-ratio: auto; height: 52px; min-height: 0; overflow: hidden; }
@@ -351,8 +360,9 @@ button.tile { cursor: pointer; }
   .seat-left, .seat-top, .seat-right { padding: 0 6px; align-self: start; flex-direction: column; align-items: center; flex-wrap: nowrap; }
   .seat .plate { gap: 6px; padding-right: 6px; }
   .seat .backs { display: none; } /* everyone holds the same number, so this says nothing new */
-  .seat .melds { justify-content: center; }
-  .pond { min-height: 34px; }
+  .seat .melds { justify-content: center; gap: 4px 6px; } .seat .meld { padding-bottom: 2px; gap: 1px; } .seat .meld .tile { --tw: 16px; }
+  .you .melds .tile { --tw: 22px; }
+  .pond { min-height: 27px; }
   .compass { width: 104px; height: 104px; }
   /* what the coach says comes first, just under your hand; its settings follow */
   #coach { display: flex; flex-direction: column; margin-top: 0; min-height: 0; padding: 10px 14px 12px; }
@@ -375,3 +385,72 @@ button.tile { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* Short windows: the scenery gives way first, so your hand stays on the screen */
+@media (max-height: 860px) and (min-width: 861px) {
+  .view { padding-top: 0; }
+  #game-view:not(.in-lobby) .shore { aspect-ratio: auto; min-height: 0; height: clamp(32px, calc(100vh - 660px), 160px); }
+  .table { gap: 6px; padding-top: 8px; padding-bottom: 14px; }
+  .you { gap: 12px; }
+}
+@media (min-width: 601px) and (max-width: 860px) {
+  #game-view:not(.in-lobby) .shore { aspect-ratio: auto; min-height: 0; height: clamp(32px, calc(100vh - 910px), 140px); overflow: hidden; }
+}
+@media (max-height: 620px) and (max-width: 600px) {
+  #game-view:not(.in-lobby) { gap: 6px 8px; }
+  #game-view:not(.in-lobby) .shore { height: 24px; }
+  #game-view:not(.in-lobby) > .net-note.hidden ~ .stage .shore { margin-top: -6px; }
+  .seat .plate { padding: 2px 4px 2px 2px; } .seat .wind { width: 24px; height: 30px; font-size: 1rem; }
+  .center { gap: 2px; } .pond { min-height: 22px; gap: 3px 2px; } .pond .tile { --tw: 16px; }
+  .prompt-text { line-height: 1.3; }
+  .compass { width: 92px; height: 92px; } .c-mid span { display: none; }
+  .you { gap: 6px; }
+}
+@media (max-height: 700px) and (max-width: 600px) {
+  .you-top:has(.lk-btn) .plate { display: none; } /* room for the question */
+}
+
+/* A phone held sideways: the four seats and the discards beside the coach, and your
+   hand along the whole bottom edge */
+@media (max-height: 480px) and (min-width: 561px) {
+  .view { padding: 0 0 20px; }
+  #game-view:not(.in-lobby) {
+    display: grid; background: var(--water); color: var(--on-water); --focus: var(--on-water);
+    grid-template-columns: 84px minmax(0, 1fr) 84px clamp(160px, 26vw, 250px);
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "note note note note" "left center right coach" "you you you you" "tools tools tools tools" "log log log log";
+    gap: 4px 8px;
+  }
+  #game-view:not(.in-lobby) :is(.stage, #board, .table, .side) { display: contents; }
+  #game-view:not(.in-lobby) .shore { display: none; }
+  .net-note { grid-area: note; }
+  .seat-left, .seat-right { align-self: center; flex-direction: column; padding: 0 0 0 10px; }
+  .seat-right { padding: 0 6px 0 0; }
+  .seat-top { grid-area: center; align-self: start; justify-self: start; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 124px; padding: 4px 0 0; }
+  .seat .backs, .seat .wind { display: none; } /* the middle shows the winds */
+  .plate { gap: 6px; padding: 2px 6px 2px 2px; } .seat .plate { padding: 3px 7px; } .wind { width: 24px; height: 30px; font-size: 1rem; }
+  .who { line-height: 1.1; } .who strong { font-size: .88rem; } .pts { font-size: .78rem; }
+  .seat .melds { gap: 3px 6px; } .seat .meld { gap: 1px; padding-bottom: 2px; } .seat .meld .tile { --tw: 15px; }
+  .center { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: ". ptop ." "pleft compass pright" "pbottom pbottom pbottom"; gap: 3px 6px; padding: 4px 0 0; min-height: calc(100svh - 162px); }
+  .pond { min-height: 20px; gap: 2px; } .pond .tile { --tw: 15px; }
+  .pond-top { width: 104px; } .pond-bottom { justify-content: center; }
+  .compass { width: 84px; height: 84px; } .compass > span { width: 21px; height: 21px; font-size: 1rem; }
+  .compass .c-top, .compass .c-bottom { left: calc(50% - 10px); } .compass .c-left, .compass .c-right { top: calc(50% - 10px); }
+  .c-mid strong { font-size: 1.3rem; } .c-mid span { display: none; }
+  #coach { grid-area: coach; min-height: 0; height: 0; min-height: 100%; overflow: auto; margin: 0; padding: 8px 12px; font-size: .95rem; line-height: 1.35; }
+  #coach .panel-head { margin: 0; } #coach .panel-head h2 { font-size: 1.05rem; }
+  .you { grid-area: you; flex-direction: column; gap: 6px; padding: 0 10px; }
+  .you-top { min-height: 38px; flex-wrap: nowrap; } .you-top .lk-btn { min-height: 38px; padding: 6px 14px; }
+  .prompt, .prompt-text { flex-wrap: nowrap; }
+  .hand-row { flex-wrap: nowrap; gap: 12px; }
+  .hand { flex-wrap: nowrap; gap: 3px; } .hand .tile { --tw: min(42px, 11.8vh, (100vw - 76px) / 14.4); }
+  .you .melds { flex-wrap: nowrap; } .you .melds .tile { --tw: min(26px, 3.2vw); }
+  .hand-row:has(.melds) .hand .tile { --tw: min(38px, 11vh, 4.6vw); }
+  .table-buttons { grid-area: tools; padding: 10px; }
+  .log-panel { grid-area: log; margin: 0; padding: 0 10px 20px; --text: var(--on-water); --muted: var(--on-water); }
+  .result { position: fixed; z-index: 10; padding: 8px; } .result-card { padding: 14px 18px; }
+  .result-card h2 { font-size: 1.4rem; } .result-card p { margin-bottom: 8px; }
+}
+
+/* a strip of scenery too thin for the big sail */
+@media (max-height: 760px) and (min-width: 601px) { #game-view:not(.in-lobby) .lk-tall { display: none; } }

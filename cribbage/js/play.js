@@ -23,7 +23,7 @@ const cribbage = {
 
   // ---- drawing ----
   draw(v, ui) {
-    const me = v.me, them = 1 - me, name = ui.them(), hiding = this.mineToCount(v, ui);
+    const me = v.me, them = 1 - me, name = ui.label(), hiding = this.mineToCount(v, ui);
     const score = [me, them].map(i => hiding && i === me ? v.back[i] : v.scores[i]), back = [me, them].map((i, k) => hiding && i === me ? v.back[i] : v.back[i]);
     const top = `${draw.board(score, back, ['You', name])}<div class="cb-who"><span><i></i>You<b>${score[0]}</b>${v.dealer === me ? ' <small>dealer</small>' : ''}</span><span>${v.dealer === them ? '<small>dealer</small> ' : ''}<i></i>${name}<b>${score[1]}</b></span></div>`;
     if (v.show) return top + this.drawShow(v, ui, hiding);

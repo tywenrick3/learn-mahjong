@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>History of cribbage | Table Sense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Old+Mincho:wght@500;700&display=swap">
+  <link rel="stylesheet" href="../css/lake.css">
+  <link rel="stylesheet" href="../css/duel.css">
+  <link rel="stylesheet" href="../css/history.css">
+  <script src="../js/lake.js"></script>
+</head>
+<body>
+  <header class="lk-bar">
+    <a class="lk-brand" href="../">Table Sense</a>
+    <span class="lk-game">Cribbage</span>
+    <nav class="lk-tabs" aria-label="Cribbage"><a href="learn.html">Learn</a><a href="./">Play</a><a href="history.html" aria-current="page">History</a></nav>
+    <div class="lk-light" id="light"></div>
+  </header>
+  <main class="hs-main">
+    <header class="hs-top">
+      <div class="hs-scene" id="scene"></div>
+      <div class="hs-words">
+        <h1>A poet, a pack of marked cards and a lucky submarine</h1>
+        <p>Cribbage has been played in England since the 1600s, and grew out of an older game called noddy.</p>
+      </div>
+    </header>
+    <article class="hs-story">
+      <p class="hs-when">1500s</p>
+      <div>
+        <h2>Noddy</h2>
+        <p>Before cribbage there was noddy, an English game known since at least 1589. A noddy was a fool, and in the game it was the jack of the suit turned up at the start.</p>
+        <p>Cribbage kept the rule. When you hold the jack that matches the starter you score one “for his nob”.</p>
+        <figure><div class="row" data-show="23 17"></div><figcaption>The jack of diamonds, with a diamond turned up: one for his nob.</figcaption></figure>
+      </div>
+    </article>
+    <article class="hs-story">
+      <p class="hs-when">1630s</p>
+      <div>
+        <h2>Sir John Suckling</h2>
+        <p>The writer John Aubrey says cribbage was made by Sir John Suckling, a poet, courtier and tireless gambler. He is said to have spent whole mornings in bed practising with a pack of cards.</p>
+        <p>He is also said to have sent packs as presents to the great houses of England, then visited them to play. The cards were marked. The story says he won about £20,000.</p>
+        <p>Some historians doubt he invented the game, as the word appears in 1630, a little early for him. He may only have settled the rules.</p>
+      </div>
+    </article>
+    <article class="hs-story">
+      <p class="hs-when">The board</p>
+      <div>
+        <h2>Why there are two pegs</h2>
+        <p>You score in ones and twos, dozens of times a game, so it is easy to lose track. The back peg stays where you were before, so either player can check the last score.</p>
+      </div>
+    </article>
+    <article class="hs-story">
+      <p class="hs-when">In the pub</p>
+      <div>
+        <h2>An exception in the law</h2>
+        <p>British pubs have to limit the stakes on most games. The rules name two exceptions, dominoes and cribbage.</p>
+      </div>
+    </article>
+    <article class="hs-story">
+      <p class="hs-when">1943</p>
+      <div>
+        <h2>The submarine cribbage board</h2>
+        <p>The American submarine Wahoo was heading for the Yellow Sea, and the crew was tense. The captain, Dudley Morton, sat down to cribbage with his second in command, Dick O’Kane, and dealt him a 29, the best hand there is. That night they sank two freighters.</p>
+        <p>The crew took it as good luck. Since his death in 1994 O’Kane’s board has been kept on the oldest attack submarine of the US Pacific Fleet, and moves to the next oldest when that one retires.</p>
+        <figure><div class="row" data-show="17 43 4 36 30"></div><figcaption>A perfect 29: three fives and a jack, and the last five turned up in the jack’s own suit. The chance is 1 in 216,580.</figcaption></figure>
+      </div>
+    </article>
+    <article class="hs-story">
+      <p class="hs-when">Table talk</p>
+      <div>
+        <h2>“I have nineteen”</h2>
+        <p>No hand can score exactly 19. So when a player looks at worthless cards and announces nineteen, they mean they have no points. 25, 26 and 27 are impossible too.</p>
+        <figure><div class="row" data-show="0 15 32 50"></div><figcaption>A “nineteen”: no points at all.</figcaption></figure>
+      </div>
+    </article>
+    <footer class="hs-end">
+      <div class="dl-buttons"><a class="lk-btn primary" href="./">Play cribbage</a><a class="lk-btn" href="learn.html">Learn the rules</a></div>
+      <details><summary>Where this comes from</summary>
+      <ul>
+        <li><a href="https://en.wikipedia.org/wiki/Cribbage">Cribbage, Wikipedia</a></li>
+        <li><a href="https://en.wikipedia.org/wiki/Noddy_(card_game)">Noddy, Wikipedia</a></li>
+        <li><a href="https://en.wikipedia.org/wiki/John_Suckling_(poet)">John Suckling, Wikipedia</a></li>
+        <li><a href="https://www.tradgames.org.uk/games/Cribbage.htm">Cribbage, The Online Guide to Traditional Games</a></li>
+        <li><a href="https://en.wikipedia.org/wiki/Richard_O%27Kane">Richard O’Kane, Wikipedia</a></li>
+        <li><a href="https://www.gamblingcommission.gov.uk/authorities/codes-of-practice/guide/page/section-b-equal-chance-gaming-in-clubs-and-premises-with-an-alcohol-licence">Equal chance gaming in clubs and pubs, Gambling Commission</a></li>
+      </ul></details>
+    </footer>
+  </main>
+  <script src="js/draw.js"></script>
+  <script src="../js/history.js"></script>
+  <script>
+    story('pier', c => draw.card(Number(c)));
+  </script>
+</body>
+</html>

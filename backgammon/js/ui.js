@@ -25,6 +25,7 @@ const ui = {
   me: 0,            // which player is at this screen
   table: null,      // set while playing a friend (table.js)
   hold: false,      // the board is only a backdrop for an invitation
+  keys: false,      // playing with the keyboard
   run: 0,           // goes up with every new game, so an old computer turn stops
 
   start() {
@@ -45,7 +46,8 @@ const ui = {
       drop: (i, to, at) => this.move(i, to, at),
     });
     $('board').addEventListener('pointerdown', () => dice.skip());
-    $('new-game').addEventListener('click', () => this.newGame());
+    $('new-game').addEventListener('click', () => this.startOver());
+    window.addEventListener('pointerdown', () => { this.keys = false; });
     $('board').addEventListener('click', e => this.tap(e.target.closest('.hit[role], .grab')));
     $('board').addEventListener('keydown', e => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -69,7 +71,15 @@ const ui = {
     document.body.classList.remove('with-friend');
     const saved = store.get('ts-bg-game');
     const game = saved && BackgammonGame.fromJSON(saved);
-    if (game && game.phase !== 'over') this.open(game); else this.newGame();
+    if (game && game.phase !== 'over') this.open(game, store.get('ts-bg-opening') === true && !game.record.length && !game.steps.length);
+    else this.newGame();
+  },
+
+  async startOver() {
+    const g = this.game, left = [pipCount(g.board(0)), opponentPipCount(g.board(0))];
+    if (g.phase !== 'over' && (g.record.length || g.steps.length)
+      && !await lake.ask({ title: 'Start a new game?', text: `You have ${left[0]} still to travel and the computer has ${left[1]}. This game will be lost.`, yes: 'Start a new game', no: 'Keep playing' })) return;
+    this.newGame();
   },
 
   newGame() { this.open(new BackgammonGame(), true); },
@@ -85,7 +95,11 @@ const ui = {
     this.next();
   },
 
-  save() { if (!this.table && !this.hold) store.set('ts-bg-game', this.game.toJSON()); }, // a table keeps itself
+  save() { // a table keeps itself
+    if (this.table || this.hold) return;
+    store.set('ts-bg-game', this.game.toJSON());
+    store.set('ts-bg-opening', this.opening);
+  },
 
   // An empty board behind an invitation
   backdrop() {
@@ -123,6 +137,7 @@ const ui = {
       const [a, b] = g.opening;
       if (!await this.throwDice([{ n: a, mine: true }, { n: b, mine: false }], flick)) return;
       this.opening = false;
+      this.save();
       this.advice = { title: a > b ? 'You go first' : 'The computer goes first',
         text: `You rolled ${a} and the computer rolled ${b}. The higher roll starts and plays both dice. Your checkers are the dark ones, and they travel from the 24-point down to your home, bottom right.` };
       this.render();
@@ -231,7 +246,7 @@ const ui = {
     if (run !== this.run || !moves || moves.length < 2 || this.game.record.length > turns + 1) return;
     const played = moves.find(m => same(m.position, after));
     if (!played) return;
-    const c = coach.compare(before, moves[0].position, after, Math.max(0, moves[0].equity - played.equity));
+    const c = coach.compare(before, moves[0].position, after, Math.max(0, moves[0].equity - played.equity), [moves[0].probabilities, played.probabilities]);
     this.advice = { title: c.label, text: c.text, symbol: SYMBOL[c.grade] };
     this.renderCoach();
   },
@@ -378,7 +393,8 @@ const ui = {
     const g = this.game, pos = g.board(this.me), mine = this.mine(), moving = this.ready();
     const options = moving ? g.options() : [];
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.i : undefined;
-    const left = g.diceLeft();
+    const left = g.diceLeft(), el = document.activeElement;
+    if (el && el !== document.body) this.keys = ['board', 'actions', 'result', 'coach'].some(id => $(id).contains(el)) && el.matches(':focus-visible');
     const shown = g.dice ? (g.dice[0] === g.dice[1] ? Array(4).fill(g.dice[0]) : g.dice).map(n => {
       const i = left.indexOf(n);
       if (i >= 0) left.splice(i, 1);
@@ -410,6 +426,10 @@ const ui = {
       : btn('undo', 'Undo', false, !g.steps.length) + btn('finish', 'Finish turn', true, !g.canFinish());
     this.renderCoach();
     this.renderResult();
+    if (this.keys && document.activeElement === document.body) { // what you were on is gone: go to what comes next
+      const to = $('result').querySelector('button') || document.querySelector('#actions .primary:not(:disabled)') || (moving && $('board').querySelector('.hit[role]'));
+      if (to) to.focus({ preventScroll: true });
+    }
   },
 
   // Both sides start 167 points from home; a hit can send you further back than that

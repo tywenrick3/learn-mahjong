@@ -89,7 +89,14 @@ under 0.10 mistake, 0.10 or more blunder. Forced moves are not graded.
 - Every game has Learn beside Play. `js/learn.js` runs the steps; backgammon draws them on its board, the card games use `js/learn-cards.js`.
 - The two card games share `js/duel.js` (the table: alone, or with a friend) and `js/shell.js` (the screen). A new two-player card game needs `rules.js`, `coach.js`, `draw.js`, `play.js` and `lessons.js`.
 - With a friend, the first person's browser runs the card game and sends the other only what they may see. The host's own browser does hold both hands, so a tampered one could look, as in mahjong. Fixing that means the server running the game.
-- Cribbage: to 121, a skunk is mentioned but not scored double across games, no muggins. Throws are valued exactly, with `crib-table.js` made by `test/make-crib-table.js`.
+- Cribbage: to 121, a skunk counts as two games in the tally with a friend, no muggins. Throws are valued exactly, with `crib-table.js` made by `test/make-crib-table.js`.
 - Hanafuda: Koi-Koi, six rounds, 7 or more doubles, points double if the other player had said koi-koi. No instant wins from the deal; such deals are dealt again only for four of a month.
 - Card sounds borrow the wooden disc recordings until there are real card sounds to choose from.
 - Mahjong's lessons now use the same page (`mahjong/learn.html`, `mahjong/js/lessons.js`); the old read-then-quiz lessons are gone.
+
+## Playtest fixes and History (December 2026)
+
+- Mahjong is a game of four rounds. A round alone is kept in `localStorage` (`ts-mahjong-game`), a shared table in the host's tab (`ts-mahjong-table`), so a reload carries on. `MahjongEngine.usable` checks a kept table before it is used.
+- `lake.ask` asks before a game under way is thrown away, in all four games.
+- Screens: laptops down to 1024x700 and 1280x650, phones from 320 wide upright, and phones held sideways (`max-height: 480px`), where the table is on the left and the coach on the right. The scenery shrinks first, then the cards.
+- Every game has a History tab (`history.html`, `css/history.css`, `js/history.js`), plain HTML with its sources at the foot. `data-show` rows are filled with the game's own pieces.

@@ -58,7 +58,7 @@ const LESSONS = (() => {
     { title: 'Seats and the deal', steps: [
       { title: 'Your wind', text: 'Each player has a wind, in playing order: East, South, West, North. The dealer is East. A set of your own wind scores extra, and the other winds do not. You are sitting South. Tap the wind you want three of.',
         task: true, pick: 1, rows: [{ cards: T('wE wS wW wN'), tap: true }], goal: only('wS'), ok: 'On the table, the tile beside each name shows that player’s wind.', no: p => `A set of the ${tileName(p[0])} still counts as a set, but only your own wind scores extra.` },
-      { title: 'The deal moves on', text: 'After every round the deal passes to the next player, so everyone gets a turn as East. What does East get?',
+      { title: 'The deal moves on', text: 'After every round the deal passes to the next player, so everyone gets a turn as East. A game here is four rounds. What does East get?',
         rows: [{ label: 'East', cards: T('wE') }], options: ['14 tiles and the first discard', 'Double points', 'First choice of tiles'], answer: 0, why: 'East starts one tile ahead of everyone else.' },
       { title: 'Running out', text: 'The number in the middle of the table counts the tiles left to draw, and the tiles around it are everyone’s discards. If it reaches zero and nobody has won, what happens?',
         options: ['The round is a draw', 'The dealer wins', 'The discards are shuffled'], answer: 0, why: 'Nobody scores, and the next round begins. Discards are worth watching: they show which tiles are already gone.' },

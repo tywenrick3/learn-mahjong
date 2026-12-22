@@ -177,7 +177,8 @@ const crib = (() => {
     } catch (err) { return false; }
   }
 
-  return { GOAL, rank, suit, value, sum, count, total, peg, start, act, view, waiting, check, byRank, over: s => s.phase === 'over', winner: s => s.winner };
+  return { GOAL, rank, suit, value, sum, count, total, peg, start, act, view, waiting, check, byRank, over: s => s.phase === 'over', winner: s => s.winner,
+    worth: s => s.scores[1 - s.winner] < 91 ? 2 : 1 }; // a skunk counts as two games
 })();
 
 if (typeof module !== 'undefined') module.exports = crib;

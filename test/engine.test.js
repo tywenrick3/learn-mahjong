@@ -240,6 +240,50 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
   assert(e.winner === null || e.roundOver, 'next round starts fresh');
 }
 
+// --- A game of four rounds, then everyone starts level again ---
+{
+  const e = new MahjongEngine({ seats: [B('A'), B('B'), B('C'), B('D')], rounds: 4 });
+  for (let r = 1; r <= 4; r++) {
+    assert(e.roundOver && e.roundNum === r && e.gameOver === (r === 4), `round ${r} of 4 ${r === 4 ? 'ends' : 'does not end'} the game`);
+    if (r < 4) e.act(0, 'next');
+  }
+  assert(e.view().gameOver && e.view().rounds === 4, 'everyone is told that the game is over');
+  e.scores = [100, 200, 300, 400];
+  const fresh = new MahjongEngine({ seats: ALL_HUMAN, rounds: 4 });
+  Object.assign(fresh, { roundNum: 4, roundOver: true, phase: 'over', scores: [100, 200, 300, 400] });
+  fresh.act(0, 'next');
+  assert(fresh.roundNum === 1 && fresh.scores.every(s => s === 25000) && !fresh.gameOver, 'playing again resets the round and the scores');
+}
+
+// --- Put the table away at any moment, bring it back, and carry on ---
+{
+  const phases = {};
+  let bad = 0, unfinished = 0, tries = 0;
+  for (let g = 0; g < 25; g++) {
+    const kept = [];
+    const e = new MahjongEngine({ seats: SOLO, rounds: 4, onRender: x => kept.push(JSON.stringify(x)) });
+    playRound(e);
+    kept.push(JSON.stringify(e));
+    for (const text of [...new Set(kept)].filter((_, i) => i % 9 === g % 9)) {
+      const saved = JSON.parse(text);
+      tries++;
+      phases[saved.phase] = (phases[saved.phase] || 0) + 1;
+      if (!MahjongEngine.usable(saved)) { bad++; continue; }
+      const back = new MahjongEngine({ seats: SOLO, rounds: 4, saved });
+      if (JSON.stringify(back) !== text) bad++;
+      back.resume();
+      playRound(back);
+      if (!back.roundOver) unfinished++;
+    }
+  }
+  assert(!bad, `a table comes back exactly as it was (${bad} of ${tries} did not)`);
+  assert(!unfinished, `and the round can be finished from there (${unfinished} of ${tries} could not)`);
+  assert(phases.discard && phases.over && phases.claim, `tables were kept in every kind of moment: ${JSON.stringify(phases)}`);
+  const s = JSON.parse(JSON.stringify(new MahjongEngine({ seats: SOLO })));
+  const spoil = f => { const c = JSON.parse(JSON.stringify(s)); f(c); return MahjongEngine.usable(c); };
+  assert(MahjongEngine.usable(s) && !spoil(c => c.wall.pop()) && !spoil(c => { c.players[0].hand[0] = '<b>'; }) && !spoil(c => { c.current = 9; }) && !spoil(c => { c.scores[1] = 'x'; }) && !MahjongEngine.usable({}) && !MahjongEngine.usable(null), 'a damaged table is not used');
+}
+
 // --- Log lines are worded for each seat ---
 {
   const lines = [];

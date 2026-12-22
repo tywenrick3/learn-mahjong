@@ -25,7 +25,7 @@ const hanafuda = {
     const taken = seat => ['b', 'a', 'r', 'p'].map(k => [k, v.taken[seat].filter(c => hana.kind(c) === k)]).filter(([, l]) => l.length).map(([k, l]) => `<div class="${k}">${l.map(c => draw.card(c)).join('')}</div>`).join('');
     const side = (seat, name) => `<div class="hf-side"><div class="hf-who">${name}<b>${v.scores[seat]}</b>${v.koi[seat] ? '<small>said koi-koi</small>' : v.best[seat] ? `<small>${points(v.best[seat])} so far</small>` : seat === v.dealer ? '<small>went first</small>' : ''}${seat === them ? `<div class="hf-back" data-place="them">${v.hands[them].map(() => draw.card(null)).join('')}</div>` : ''}</div><div class="hf-taken" data-place="taken${seat}">${taken(seat)}</div></div>`;
     const canPlay = v.phase === 'play' && mine;
-    return `${side(them, ui.them())}
+    return `${side(them, ui.label())}
       <div class="hf-mid"><div class="hf-deck" data-place="deck">${v.left ? draw.card(null) : ''}<div>${v.left} left</div></div>
         <div class="hf-field">${v.field.map(c => draw.card(c, { tap: fits.includes(c), more: `${fits.includes(c) ? 'match' : ''} ${ui.told.includes(c) ? 'told' : ''}` })).join('')}</div></div>
       ${side(me, 'You')}
@@ -65,14 +65,17 @@ const hanafuda = {
 
   status(v) {
     if (v.phase === 'pick') return `You turned over ${draw.name(v.pending.card)}. Choose which card it takes.`;
-    if (v.phase === 'call') return `You have ${points(v.best[v.me])}. Stop and score, or play on for more?`;
+    if (v.phase === 'call') {
+      const p = hana.payout(v, v.me), why = [p.high && 'for reaching 7', p.dared && 'because they said koi-koi'].filter(Boolean);
+      return `${why.length ? `Stopping pays double ${why.join(', and double again ')}. ` : ''}Stop and score, or play on for more?`;
+    }
     if (v.phase !== 'play') return '';
     if (this.held === null) return 'Your turn: choose a card.';
     const fits = hana.matches(v.field, this.held).length;
     return !fits ? `Nothing here matches ${draw.name(this.held)}, so it would stay on the table.` : fits === 2 ? 'It matches two cards. Tap the one you want.' : `It takes ${fits === 3 ? 'all three' : 'the marked card'}.`;
   },
   actions(v) {
-    if (v.phase === 'call') return [[`Stop: score ${points(v.best[v.me])}`, () => shell.act({ type: 'stop' }), true], ['Koi-koi: play on', () => shell.act({ type: 'koi' })]];
+    if (v.phase === 'call') return [[`Stop: score ${points(hana.payout(v, v.me).points)}`, () => shell.act({ type: 'stop' }), true], ['Koi-koi: play on', () => shell.act({ type: 'koi' })]];
     if (v.phase === 'round') return [['Next round', () => { this.held = null; shell.act({ type: 'ready' }); }, true]];
     if (v.phase !== 'play' || this.held === null) return [];
     const fits = hana.matches(v.field, this.held).length;

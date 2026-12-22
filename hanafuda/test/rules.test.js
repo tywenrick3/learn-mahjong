@@ -34,6 +34,22 @@ while (Date.now() < until && r.games < 1500) {
 }
 const share = r.strong / (r.games - r.ties);
 assert(share > .55, 'the strong computer beats the relaxed one');
+
+// what stopping pays: doubled from 7 points, and again if the other side said koi-koi
+{
+  const s = H.start(Math.random);
+  let told = 0;
+  for (let i = 0; i < 400 && told < 40; i++) {
+    const t = H.start(Math.random), all = [...Array(48).keys()].sort(() => Math.random() - .5).slice(0, 18);
+    t.taken = [all, []]; t.koi = [0, i % 2];
+    const p = H.payout(t, 0), base = H.total(H.sets(all));
+    if (!base) continue;
+    told++;
+    assert(p.points === base * (base >= 7 ? 2 : 1) * (i % 2 ? 2 : 1), 'the promised points include every doubling');
+    assert(H.payout(H.view(t, 0), 0).points === p.points, 'and the player can be told the same number');
+  }
+  assert(told > 5 && H.payout(s, null).points === 0, 'nobody scoring pays nothing');
+}
 console.log(`${r.games} games; strong beats relaxed ${(share * 100).toFixed(0)}%; ${(r.none / r.rounds * 100).toFixed(0)}% of rounds end with nobody scoring; ${(r.points / (r.rounds - r.none)).toFixed(1)} points for a win; ${(r.koi / r.rounds).toFixed(2)} koi-koi a round`);
 console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

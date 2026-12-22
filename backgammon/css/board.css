@@ -73,3 +73,25 @@ body:not(.with-friend) .friends, .with-friend .solo { display: none; }
   .bg-actions .lk-btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { body, .bg-water, .track i { transition: none; } }
+@media (max-height: 620px) and (max-width: 600px) {
+  .bg-scene { aspect-ratio: auto; height: 30px; }
+  .bg-foot { min-height: 150px; padding-bottom: 10px; }
+}
+
+/* a phone held sideways: the board fills the height, everything else sits beside it */
+@media (max-height: 480px) and (min-width: 561px) {
+  .bg-main { --tall: calc(100vh - 42px); --tall: calc(100svh - 42px); --wide: min(calc(var(--tall) * 1.5), 66vw); position: relative; grid-template-columns: var(--wide) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 14px; padding: 0 14px 20px 0; }
+  .bg-table, .bg-water { display: contents; }
+  .bg-scene { display: none; }
+  .bg-stage { grid-row: 1 / 3; position: sticky; top: 0; background: var(--water); color: var(--on-water); }
+  .bg-foot { grid-template-columns: minmax(0, 1fr); padding: 4px 0 10px; min-height: 0; }
+  .bg-now { min-height: 2.6em; } .bg-status { font-size: 1rem; line-height: 1.3; }
+  .lane { line-height: 1.3; grid-template-columns: 4.8em minmax(0, 1fr) 1.8em; gap: 6px; }
+  .bg-actions { grid-column: 1; } .bg-actions .lk-btn { flex: 1; padding: 8px 12px; }
+  .bg-side { grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+  .bg-side .lk-paper { padding: 12px 14px; }
+  #result, #invite { inset: 0 auto auto 0; width: var(--wide); height: var(--tall); padding: 8px; overflow: auto; }
+  #result .lk-paper, #invite .lk-paper { padding: 14px 20px; }
+  #result h2, #invite h2 { font-size: 1.4rem; }
+}
+@media (max-height: 840px) and (min-width: 601px) { .bg-main { padding-top: 0; } }

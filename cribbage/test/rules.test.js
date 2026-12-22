@@ -46,6 +46,9 @@ const share = results.strong / results.games;
 assert(share > .55, 'the strong computer beats the relaxed one');
 console.log(`${results.games} games, ${(results.hands / results.games).toFixed(1)} deals each; strong beats relaxed ${(share * 100).toFixed(0)}% of the time`);
 
+const lost = n => C.worth({ winner: 0, scores: [121, n] });
+assert(lost(90) === 2 && lost(91) === 1 && C.worth({ winner: 1, scores: [40, 121] }) === 2, 'a skunk counts as two games');
+
 // the coach's famous throws
 const thrown = (h, dealer) => coach.throws(cards(h), dealer)[0].throw.map(c => 'A23456789TJQK'[C.rank(c)]).sort().join('');
 assert(thrown('5C 5D TH JS QC 2D', true).includes('2'), 'keeps the fives and tens');

@@ -17,6 +17,7 @@ const ui = {
   logEl: null,
   shared: false,  // other people are at this table
   asked: { key: '', step: 0 }, // how far you have gone with hints this turn
+  keys: null,     // your place in the hand, when you play with the keyboard
   said: null,     // the coach's comment on your last discard: { kind, text, back, turn }
 
   init(logEl) {
@@ -31,6 +32,7 @@ const ui = {
       if (act === 'discard') motion.release(el);
       this.send(act === 'discard' ? { type: 'discard', tile: el.dataset.tile } : act);
     });
+    window.addEventListener('pointerdown', () => { this.keys = null; });
     motion.mount(board, tile => this.send({ type: 'discard', tile }));
     const sound = document.getElementById('sound-toggle'), help = document.getElementById('help');
     sfx.box(sound, 'discard');
@@ -51,7 +53,8 @@ const ui = {
     });
   },
 
-  // Run a game in this browser. opts: { seats, claimTimeoutMs, onState(view), onLogEntry(entry) }
+  // Run a game in this browser. opts: { seats, claimTimeoutMs, rounds, saved, keep(engine), onState(view), onLogEntry(entry) }
+  // saved carries on with a table from before; keep is told after every change.
   // The last two let a host pass everything on to the other players.
   startGame(opts = {}) {
     this.logEl.innerHTML = '';
@@ -60,12 +63,17 @@ const ui = {
     this.shared = Boolean(opts.onState);
     this.said = null;
     motion.reset();
+    let back = Boolean(opts.saved);
     this.engine = new MahjongEngine({
+      rounds: opts.rounds,
+      saved: opts.saved,
       seats: opts.seats,
       claimTimeoutMs: opts.claimTimeoutMs,
       dealMs: motion.DEAL_MS,
       onRender: engine => {
         const v = engine.view();
+        if (back) { back = false; motion.jump(v); }
+        if (opts.keep) opts.keep(engine);
         if (opts.onState) opts.onState(v);
         this.renderBoard(v);
       },
@@ -74,6 +82,17 @@ const ui = {
         this.addLog(entry);
       },
     });
+    if (opts.saved) {
+      this.addLog({ seat: null, other: `You are back in round ${this.engine.roundNum}.` });
+      this.engine.resume();
+    }
+  },
+
+  // Stop playing without losing the game: it has been kept all along
+  putAway() {
+    if (this.engine) this.engine.gen++; // its timers no longer count
+    this.engine = null;
+    motion.reset();
   },
 
   // Everything the player does goes through here, as (seat, action).
@@ -193,6 +212,7 @@ const ui = {
     const board = document.getElementById('board');
     if (!board || !engine) return;
     motion.before();
+    this.whereKeys(board);
     this.state = engine;
     engine.players.forEach(p => { p.name = cleanName(p.name) || 'Player'; });
     const me = this.seat;
@@ -285,7 +305,21 @@ const ui = {
 
     this.renderCoach(engine, { canTsumo, list, step, claim });
     const wait = motion.after(engine);
+    this.refocus();
     if (engine.roundOver) this.showResult(wait);
+  },
+
+  // Playing with the keyboard: the table is redrawn after every move, so
+  // remember your place in the hand and go back to it when it is your turn.
+  whereKeys(board) {
+    const el = document.activeElement;
+    if (el === document.body || !el) return;
+    this.keys = board.contains(el) && el.matches(':focus-visible') ? Math.max(0, [...board.querySelectorAll('.hand button')].indexOf(el)) : null;
+  },
+  refocus() {
+    if (this.keys === null || document.activeElement !== document.body) return;
+    const hand = document.querySelectorAll('#board .hand button'), to = document.querySelector('#board .prompt button') || hand[Math.min(this.keys, hand.length - 1)];
+    if (to) to.focus({ preventScroll: true });
   },
 
   // The winning call is heard first; then the card comes up
@@ -326,8 +360,17 @@ const ui = {
     }
     return `<div class="result" role="dialog" aria-label="Round result">
       <div class="result-card lk-paper">${body}
-        <button class="lk-btn primary" data-act="next">Deal the next round</button>
+${engine.gameOver ? this.renderFinal(engine) : ''}
+        <button class="lk-btn primary" data-act="next">${engine.gameOver ? 'Play again' : 'Deal the next round'}</button>
       </div></div>`;
+  },
+
+  // After the last round: who came where
+  renderFinal(engine) {
+    const order = [0, 1, 2, 3].sort((a, b) => engine.scores[b] - engine.scores[a]), top = order.filter(i => engine.scores[i] === engine.scores[order[0]]);
+    const line = top.length > 1 ? 'It ends in a tie for first.' : top[0] === this.seat ? 'You win the game.' : `${engine.players[top[0]].name} wins the game.`;
+    return `<h3>That was the last round. ${line}</h3>
+      <ol class="final">${order.map(i => `<li class="${i === this.seat ? 'me' : ''}"><span>${this.nameOf(engine, i)}</span><span>${Number(engine.scores[i]).toLocaleString()}</span></li>`).join('')}</ol>`;
   },
 
   renderCoach(engine, { canTsumo, list, step, claim }) {
@@ -347,7 +390,7 @@ const ui = {
     if (engine.roundOver) {
       text = engine.winner
         ? `<p>Look at the winning hand: four sets and a pair. The table shows why it scored what it did.</p>`
-        : `<p>A drawn round is common. Deal again and keep building sets.</p>`;
+        : `<p>A drawn round is common. ${engine.gameOver ? 'Play again' : 'Deal again'} and keep building sets.</p>`;
     } else if (off) {
       text = `<p>The coach is off.</p>`;
     } else if (canTsumo || (claim && claim.options.ron)) {
@@ -355,7 +398,7 @@ const ui = {
     } else if (claim) {
       const key = `claim ${engine.roundNum} ${engine.wallLeft} ${claim.from} ${claim.tile}`;
       if (this.asked.key !== key) this.asked = { key, step: coach.prefs.help === 'guided' ? 1 : 0 };
-      text = `<p>Taking it gives you a finished set, but everyone sees it, and a hidden hand scores one han more.</p>` + (this.asked.step
+      text = `<p>${you.melds.length ? 'Taking it gives you another finished set. Your hand is already open, so calling again costs no han.' : 'Taking it gives you a finished set, but everyone sees it, and a concealed hand scores one han more.'}</p>` + (this.asked.step
         ? `<p><strong>${coach.claimAdvice(you.hand, claim.tile, t => this.unseen(engine, t), you.seatWind, you.melds.length)}</strong></p>`
         : button('Should I take it?'));
     } else if (list) {

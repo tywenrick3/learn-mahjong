@@ -161,6 +161,8 @@ for (const until = Date.now() + 9000; Date.now() < until && moves < 6000;) {
     const problems = wrongClaims(pos, next, coach.explain(pos, next));
     const c = coach.compare(pos, next, other, random() * .15);
     problems.push(...wrongReview(pos, next, other, c.text));
+    const odds = coach.compare(pos, next, other, .15, [{ win: .6, win_gammon: .2, lose_gammon: .1 }, { win: .5, win_gammon: .2, lose_gammon: .1 }]).text;
+    if (/no single reason/.test(c.text + odds) || odds.length < 30 && next.join() !== other.join()) problems.push('no reason given');
     if (moves % 20 === 0 && ++gameShots && coach.shots(next) !== slowShots(next)) problems.push('shot count');
     if (!c.text || !c.label || /undefined|NaN|!/.test(c.text + c.label)) problems.push('compare');
     if (problems.length && bad++ < 5) console.log('  ', problems.join(), pos.join(), '->', next.join(), coach.explain(pos, next), c);
