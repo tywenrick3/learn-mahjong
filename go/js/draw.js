@@ -11,8 +11,8 @@ const draw = (() => {
     const l = DOTS[size] || [], all = l.flatMap(y => l.map(x => y * size + x));
     return size === 19 ? all : all.filter(p => { const x = p % size, y = Math.floor(p / size); return (x === l[1]) === (y === l[1]); });
   }
-  const stone = (p, colour, size, cls = '') => { const [x, y] = xy(p, size); return `<circle class="${cls}" cx="${x}" cy="${y}" r="4.55" style="fill:var(--${fill(colour)});stroke:var(--${rim(colour)})" stroke-width=".55"/>`; };
-  const square = (p, colour, size) => { const [x, y] = xy(p, size); return `<rect x="${x - 1.5}" y="${y - 1.5}" width="3" height="3" style="fill:var(--${fill(colour)});stroke:var(--${rim(colour)})" stroke-width=".4"/>`; };
+  const stone = (p, colour, size, cls = '') => { const [x, y] = xy(p, size); return `<circle data-p="${p}" class="${cls}" cx="${x}" cy="${y}" r="4.55" style="fill:var(--${fill(colour)});stroke:var(--${rim(colour)})" stroke-width=".55"/>`; };
+  const square = (p, colour, size) => { const [x, y] = xy(p, size); return `<rect data-p="${p}" x="${x - 1.5}" y="${y - 1.5}" width="3" height="3" style="fill:var(--${fill(colour)});stroke:var(--${rim(colour)})" stroke-width=".4"/>`; };
 
   // marks: { last, fresh, gone: [[point, colour]], held, dead: [], owner: [], told: [] }
   function board(b, size, { last = -1, fresh = false, gone = [], held = null, heldColour = 1, dead = [], owner = null, told = [] } = {}) {

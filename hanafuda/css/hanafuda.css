@@ -71,3 +71,5 @@
   .hf-hand .card.up { transform: translateY(-8px); }
   .hf-end { min-height: 100%; gap: 6px; } .hf-end h2 { font-size: 1.4rem; } .hf-end ul { gap: 6px; } .hf-end .row { --card: 9vh; }
 }
+/* blossom, when you win */
+.hf-petal { position: absolute; top: 0; background: var(--snow); border: 1px solid var(--near); border-radius: 80% 12% 80% 24%; }

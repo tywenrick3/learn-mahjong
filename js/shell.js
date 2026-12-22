@@ -19,6 +19,8 @@
 // question, dealing(view): when a hand is new, the cards on the table in the order they
 // are dealt, [{ el, turn }] (turn: 'now' face up as it lands, 'last' once all are out),
 // moved(event, view): called once the table shows an event, for motion of the game's own,
+// finale(view): stages the end of a game before the result card comes, and returns what
+// ending.begin() gave it, or null for no such moment,
 // along(view): how much of the game is behind us, 0 to 1, for the light,
 // friendly: what the Play a friend panel says, finished(view) once when
 // a game ends. result may add more: links to put beside Play again.
@@ -96,7 +98,9 @@ const shell = {
   told: [],        // cards the coach points at
   keys: false,     // playing with the keyboard
   run: 0,
-  deal: null,      // cards on their way out: { over, skip }
+  deal: null,      // cards on their way out, or the end of a game playing out: { over, skip }
+  due: false,      // a game has just ended, and its last moment is still to play
+  sung: false,     // the sound of winning or losing has been heard
   skipped: false,  // the press that ended a deal should do nothing else
   acts: 0,         // the person's moves, so that a late comment knows it is too late
 
@@ -148,7 +152,7 @@ const shell = {
     this.run++;
     if (this.deal) this.deal.skip();
     if (this.duel) this.duel.stop();
-    Object.assign(this, { deal: null, duel, queue: [], busy: false, advice: null, asked: 0, said: '', told: [], shown: null });
+    Object.assign(this, { deal: null, due: false, sung: false, duel, queue: [], busy: false, advice: null, asked: 0, said: '', told: [], shown: null });
     if (this.game.reset) this.game.reset();
     if (duel.playing) this.take([{ e: null, v: duel.view }]);
   },
@@ -165,11 +169,14 @@ const shell = {
     const run = this.run;
     this.busy = true;
     while (this.queue.length) {
+      if (this.deal) { this.deal.skip(); this.deal = null; } // your friend wants another game already
       const { e, v } = this.queue.shift(), t = e && this.game.told(e, v);
       if (e || !this.shown) this.told = [];
       this.shown = v;
       if (t && t.say !== undefined) this.said = t.say;
       if (!e) this.said = '';
+      if (v.phase !== 'over') this.due = this.sung = false;
+      else if (e && !this.sung) this.due = true;
       if (e && v.phase === 'over' && this.game.finished) this.game.finished(v);
       this.render(e);
       if (e && this.game.moved) this.game.moved(e, v);
@@ -253,14 +260,35 @@ const shell = {
   renderOver() {
     const { game, duel, shown: v } = this, done = v.phase === 'over' && !this.busy && !this.hold && !(game.covering && game.covering(v));
     let html = '';
+    if (done && this.due) {
+      this.due = false;
+      if (this.finale(v)) return;
+    }
     if (done) {
       const r = game.result(v, this.them()), [mine, theirs] = duel.again;
       html = `<div class="lk-paper" role="dialog" aria-label="The game is over"><h2>${r.title}</h2><p>${r.text}</p>${!duel.net ? '' : mine ? `<p>Waiting for ${duel.them} to say yes…</p>` : theirs ? `<p><strong>${duel.them} wants to play again.</strong></p>` : ''}
         ${duel.net && mine && !r.more ? '' : `<div class="dl-buttons">${duel.net && mine ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>'}${r.more || ''}</div>`}</div>`;
-      if (!$('over').innerHTML) sfx.play(v.winner === null ? 'turn' : v.winner === v.me ? 'win' : 'lose');
+      this.sing(v);
     }
     if ($('over').innerHTML !== html && this.overHtml !== html) $('over').innerHTML = html;
     this.overHtml = html;
+  },
+  // The last moment of a game. The table stays as it is until it is over.
+  finale(v) {
+    const show = this.game.finale && this.game.finale(v);
+    if (!show) return false;
+    this.deal = show;
+    show.over.then(() => {
+      if (this.deal !== show) return;
+      this.deal = null;
+      this.render();
+    });
+    return true;
+  },
+  sing(v) {
+    if (this.sung) return;
+    this.sung = true;
+    sfx.play(v.winner === null ? 'turn' : v.winner === v.me ? 'win' : 'lose');
   },
   them() { return this.duel.net ? this.duel.them || 'Your friend' : 'The computer'; },
   label() { return this.duel.net ? this.them() : 'Computer'; }, // beside a score

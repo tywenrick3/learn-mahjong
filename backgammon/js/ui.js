@@ -26,6 +26,8 @@ const ui = {
   table: null,      // set while playing a friend (table.js)
   hold: false,      // the board is only a backdrop for an invitation
   keys: false,      // playing with the keyboard
+  due: false,       // a game has just ended, and its last moment is still to play
+  closing: null,    // that moment, while it plays (js/ending.js)
   run: 0,           // goes up with every new game, so an old computer turn stops
 
   start() {
@@ -86,6 +88,9 @@ const ui = {
 
   open(game, fresh) {
     this.run++;
+    this.due = false;
+    this.closing = null;
+    ending.stop();
     dice.clear();
     $('drag-layer').innerHTML = '';
     Object.assign(this, { game, selected: null, hint: null, last: [], advice: null, thinking: null, passed: false, opening: Boolean(fresh), rolling: false });
@@ -330,6 +335,9 @@ const ui = {
     this.me = table.me;
     this.hold = false;
     this.run++;
+    this.due = false;
+    this.closing = null;
+    ending.stop();
     dice.clear();
     $('drag-layer').innerHTML = '';
     document.body.classList.add('with-friend');
@@ -384,6 +392,7 @@ const ui = {
   // Keep finished games for review.html.
   ended() {
     if (this.game.phase !== 'over') return;
+    this.due = true;
     sfx.play(this.game.result.winner === this.me ? 'win' : 'lose', { after: .4 });
     const done = store.get('ts-bg-finished');
     store.set('ts-bg-finished', [...(Array.isArray(done) ? done : []), { when: Date.now(), game: this.game.toJSON(), ...(this.table && { me: this.me, friend: this.them() }) }].slice(-20));
@@ -469,9 +478,25 @@ const ui = {
       ${canAsk ? '<button type="button" class="lk-btn primary" data-do="ask">Show me a good move</button>' : ''}`;
   },
 
+  // The last moment of a game, before the result card
+  finale(won) {
+    const show = this.closing = ending.begin();
+    if (!show) return;
+    board.home($('board').firstElementChild, won, show);
+    show.end(won ? 2100 : 1300, won ? 3200 : 1300);
+    show.over.then(() => {
+      if (this.closing !== show) return;
+      this.closing = null;
+      this.renderResult(); // not the board: the water may still be moving
+      const b = $('result').querySelector('button');
+      if (this.keys && b) b.focus({ preventScroll: true });
+    });
+  },
+
   renderResult() {
     const r = this.game.result;
-    if (!r) { $('result').innerHTML = ''; return; }
+    if (r && this.due) { this.due = false; this.finale(r.winner === this.me); }
+    if (!r || this.closing) { $('result').innerHTML = ''; return; }
     const won = r.winner === this.me, them = this.them(), Them = this.them(true), how = ['', '', ' a gammon', ' a backgammon'][r.value];
     const why = r.value === 1 ? (won ? 'You took all your checkers off first.' : `${Them} took all their checkers off first.`)
       : r.value === 2 ? `${won ? Them : 'You'} had not taken any checkers off yet, so the win counts double.`

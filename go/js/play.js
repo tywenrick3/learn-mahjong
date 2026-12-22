@@ -55,6 +55,33 @@ const goGame = {
     });
     Object.assign(this.coming, { layer, timer: setTimeout(() => this.land(), 140 + (n - 1) * this.gap(n) + this.FLY) });
   },
+  // The board is counted from one side to the other. If you win, the water moves around your stones
+  finale(v) {
+    const won = v.winner === v.me, counted = v.result.why === 'count', show = counted || won ? ending.begin() : null;
+    if (!show) return null;
+    const { size } = v, at = p => $('table').querySelector(`.go-board svg [data-p="${p}"]:not(.go-dead)`), SWEEP = 1500;
+    let done = 0;
+    if (counted) {
+      const { owner } = go.count(v.board, v.dead, size), tally = [0, 0, 0], when = p => 200 + (p % size + Math.floor(p / size) / size) / size * SWEEP;
+      const say = c => { const el = $('table').querySelector(`.go-tally.c${c}`); if (el) el.textContent = plural(tally[c], 'point'); };
+      [1, 2].forEach(say);
+      owner.forEach((c, p) => {
+        if (!c) return;
+        const stands = v.board[p] === c;
+        show.move(at(p), stands ? [{ transform: 'none' }, { transform: 'scale(1.12)' }, { transform: 'none' }] : [{ transform: 'scale(0)' }, { transform: 'scale(1.5)', offset: .6 }, { transform: 'none' }], { duration: 260, delay: when(p), easing: 'ease-out' });
+        show.at(when(p) + 90, () => { tally[c]++; say(c); });
+      });
+      for (let x = 0; x < size; x++) show.at(200 + (x + .5) / size * SWEEP, () => sfx.play('lift', { option: 'go', strength: .45 }));
+      done = 200 + SWEEP + 350;
+    }
+    show.at(done, () => shell.sing(v));
+    if (won) {
+      const mine = go.colourOf(v, v.me);
+      show.at(done, () => v.board.forEach((c, p) => { if (c === mine && !v.dead.includes(p)) lake.ripple(() => this.box(p, size), '#table', (p % size + Math.floor(p / size)) * 45); }));
+    }
+    show.end(done + (won ? 1500 : 500));
+    return show;
+  },
   land() {
     if (!this.coming) return;
     clearTimeout(this.coming.timer);
@@ -85,7 +112,7 @@ const goGame = {
     const can = p => v.phase === 'play' ? !v.board[p] && !v.shut.includes(p) : v.phase === 'count' && v.board[p];
     const who = seat => {
       const c = go.colourOf(v, seat), n = v.took[seat], pile = Math.min(n, 14), here = this.coming && this.coming.seat === seat ? Math.min(n - this.coming.n, 13) : pile;
-      return `<div class="go-who ${seat === v.me ? 'me' : ''} ${v.waiting.includes(seat) && v.phase === 'play' ? 'on' : ''}"><strong><i class="go-disc c${c}"></i>${seat === v.me ? 'You' : ui.label()}</strong><span>${c === 1 ? 'Black, plays first' : `White, ${half(go.KOMI)} points for going second`}</span>
+      return `<div class="go-who ${seat === v.me ? 'me' : ''} ${v.waiting.includes(seat) && v.phase === 'play' ? 'on' : ''}"><strong><i class="go-disc c${c}"></i>${seat === v.me ? 'You' : ui.label()}</strong><span class="go-tally c${c}">${v.result && v.result.points ? `${plural(v.result.points[c - 1], 'point')}${c === 2 ? `, plus ${half(go.KOMI)}` : ''}` : c === 1 ? 'Black, plays first' : `White, ${half(go.KOMI)} points for going second`}</span>
         <span class="go-pile">${n ? `${Array.from({ length: pile }, (_, i) => `<i class="go-disc c${3 - c} ${i < here ? '' : 'coming'}"></i>`).join('')}<small>${n} taken</small>` : ''}</span></div>`;
     };
     return `<div class="go-room">${who(1 - v.me)}<div class="go-board ${mine && v.phase === 'play' ? 'open' : ''} c${me}" style="--n:${size}">${pic}${draw.points(v.board, size, { can, dead: v.dead, spot: this.spot })}</div>${who(v.me)}</div>`;

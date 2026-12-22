@@ -19,6 +19,7 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .bg-board .hit[role] { cursor: pointer; }
 .bg-board .hit:focus { outline: none; }
 .bg-board .hit:focus-visible { stroke: var(--on-water); stroke-width: 4; }
+.bg-board .off0, .bg-board .off1 { transform-box: fill-box; transform-origin: center; }
 .bg-board .num { fill: var(--on-water); font: 700 15px var(--body); text-anchor: middle; }
 
 .bg-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; padding: 6px 22px 14px; }

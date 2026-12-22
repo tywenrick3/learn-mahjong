@@ -49,5 +49,5 @@ const draw = (() => {
     return `<div class="cb-board"><svg viewBox="0 0 1020 195" role="img" aria-label="Peg board: you ${scores[0]}, ${names[1]} ${scores[1]}"><rect x="1.5" y="1.5" width="1017" height="192" rx="6" class="plank"/><g class="seam">${lines}</g>${dots}
       ${[0, 1].map(l => peg(back[l], l, false) + peg(scores[l], l, true)).join('')}</svg></div>`;
   }
-  return { card, board, name, RANKS, NAMES, SUIT_NAMES };
+  return { card, board, hole, name, RANKS, NAMES, SUIT_NAMES };
 })();

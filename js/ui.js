@@ -329,7 +329,14 @@ const ui = {
     if (wait) this.resultAt = now + wait;
     const left = Math.max(0, (this.resultAt || 0) - now), card = document.querySelector('#board .result');
     if (left) card.classList.add('waiting');
-    setTimeout(() => { if (card.isConnected) { card.classList.remove('waiting'); card.querySelector('[data-act="next"]').focus({ preventScroll: true }); } }, left);
+    setTimeout(() => { if (card.isConnected && (!left || card.classList.contains('waiting'))) { card.classList.remove('waiting'); card.querySelector('[data-act="next"]').focus({ preventScroll: true }); } }, left);
+  },
+
+  // A press ended the last moment early
+  reveal() {
+    const card = document.querySelector('#board .result.waiting');
+    this.resultAt = 0;
+    if (card) this.showResult(0);
   },
 
   renderResult(engine) {

@@ -10,6 +10,7 @@
 .go-held { opacity: .6; }
 .go-dead { opacity: .35; }
 .go-gone { opacity: 0; }
+.go-board svg [data-p] { transform-box: fill-box; transform-origin: center; }
 .go-points { position: absolute; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); }
 .go-points button { position: relative; padding: 0; border: 0; background: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .go-points button:focus-visible { outline-offset: -2px; }

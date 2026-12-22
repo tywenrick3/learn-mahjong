@@ -76,7 +76,7 @@ const board = (() => {
     t.off.forEach((n, who) => {
       for (let i = 0; i < n; i++) {
         const y = who === 0 ? H - TOP - 15 - i * 17 : TOP + i * 17;
-        s += `<rect x="${trayX - 22}" y="${y}" width="44" height="15" rx="3" style="fill:var(--${who ? 'paper' : 'ink'});stroke:var(--${who ? 'ink' : 'paper'})" stroke-width="2"/>`;
+        s += `<rect class="off${who}" x="${trayX - 22}" y="${y}" width="44" height="15" rx="3" style="fill:var(--${who ? 'paper' : 'ink'});stroke:var(--${who ? 'ink' : 'paper'})" stroke-width="2"/>`;
       }
     });
 
@@ -181,6 +181,19 @@ const board = (() => {
     go.onfinish = go.oncancel = () => g.remove();
   }
 
+  // The end: the finished stack stirs from the bottom up, and if it is yours the
+  // water rolls out from the tray over the whole board
+  function home(svg, mine, show) {
+    svg.querySelectorAll(mine ? '.off0' : '.off1').forEach((el, i) => show.move(el, [{ transform: 'none' }, { transform: `translate(${mine ? -9 : 0}px, 0) scale(1.06)` }, { transform: 'none' }], { duration: 300, delay: 420 + i * 38, easing: 'ease-in-out' }));
+    if (!mine) return;
+    for (let i = 0; i < 3; i++) {
+      const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      for (const [k, v] of Object.entries({ cx: trayX, cy: H - TOP - 130, fill: 'none', 'stroke-width': 4 - i, style: 'stroke:var(--on-water)' })) ring.setAttribute(k, v);
+      show.add(ring, svg.querySelector('.rings'));
+      show.move(ring, [{ r: '30px', opacity: 0 }, { opacity: .5, offset: .08 }, { r: '1080px', opacity: 0 }], { duration: 1900, delay: 620 + i * 300, fill: 'both', easing: 'cubic-bezier(.25, .5, .6, 1)' });
+    }
+  }
+
   // The place under a point on the board, as a tap would find it
   function placeAt({ x, y }) {
     if (x > TRAY) return 0;
@@ -189,5 +202,5 @@ const board = (() => {
     return y < H / 2 ? 13 + c : 12 - c;
   }
 
-  return { draw, marks, checker, topOf, slide, knock, ripple, keep, bearOff, placeAt, dieSpot, die };
+  return { draw, marks, checker, topOf, slide, knock, ripple, keep, bearOff, home, placeAt, dieSpot, die };
 })();

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try the endings | Table Sense</title>
+<!-- Plays the end of each game without playing the game. For trying things out: the test folder is not deployed. -->
+<link rel="stylesheet" href="../css/lake.css">
+<script src="../js/lake.js"></script>
+<style>
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--page); color: var(--text); font: 400 1rem/1.4 var(--body); }
+  nav { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 8px 14px; align-items: center; }
+  nav span { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; }
+  button { font: inherit; min-height: 36px; padding: 4px 10px; background: none; color: inherit; border: 2px solid; border-radius: 3px; cursor: pointer; }
+  iframe { flex: 1; border: 0; width: 100%; }
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<iframe id="page" title="The game"></iframe>
+<script>
+const wait = ms => new Promise(done => setTimeout(done, ms));
+const CARDS = `const v = JSON.parse(JSON.stringify(shell.shown)); if (shell.deal) shell.deal.skip();`;
+const TAKE = `v.phase = 'over'; v.waiting = []; v.winner = won ? 0 : 1; shell.take([{ e: { type: 'none' }, v }]);`;
+// Each is run inside the game's own page, with won set
+const GAMES = {
+  cribbage: ['Cribbage', `${CARDS} Object.assign(v, { scores: won ? [121, 104] : [104, 121], back: won ? [113, 98] : [98, 113] }); ${TAKE}`],
+  go: ['Go', `${CARDS} const rows = won ? ['..XO.....','.XXOOO...','XX.XXO...','...XXXO..','.X.XXO...','...XXXO..','.X.XXO...','...XXXO..','....XXO..'] : ['..XO.....','.XXOOO...','XX.XXO...','..XXOO.O.','.X.XO....','..XXO.O..','.X.XXO...','...X.XO..','....XXO..'];
+    Object.assign(v, { board: rows.join('').split('').map(c => c === 'X' ? 1 : c === 'O' ? 2 : 0), black: 0, dead: [], moves: [4] });
+    const o = go.count(v.board, [], 9).owner, points = [1, 2].map(c => o.filter(x => x === c).length); v.result = { why: 'count', winner: won ? 0 : 1, points, by: Math.abs(points[0] - points[1] - go.KOMI) }; ${TAKE}`],
+  hanafuda: ['Hanafuda', `${CARDS} Object.assign(v, { round: 6, scores: won ? [23, 14] : [14, 23], result: { seat: won ? 0 : 1, points: 5, base: 5, items: [{ kind: 'moon', points: 5, cards: [hana.MOON, hana.CUP] }] } }); ${TAKE}`],
+  backgammon: ['Backgammon', `const g = new BackgammonGame(), p = Array(26).fill(0); if (won) { p[1] = 1; p[20] = -3; p[22] = -4; } else { p[24] = -1; p[5] = 3; p[3] = 4; }
+    const own = won ? p : p.map((n, i) => -p[25 - i] || 0); Object.assign(g, { phase: 'move', turn: won ? 0 : 1, dice: [1, 2], start: [...own], position: own, steps: [], record: [{}] });
+    ui.next = () => {}; ui.open(g, false);
+    if (won) { ui.move(1, 0); setTimeout(() => ui.finish(), 700); } else { const before = g.board(); g.play(1, 0); ui.render(); ui.show({ from: 24, to: 'off' }, before, false); setTimeout(() => { g.finish(); ui.ended(); ui.render(); }, 700); }`],
+  mahjong: ['Mahjong', `ui.engine.gen++; const v = JSON.parse(JSON.stringify(ui.state)), w = won ? 0 : 1, hand = 'm2 m3 m4 p5 p6 p7 s3 s4 s5 s6 s7 s8 p9'.split(' ');
+    v.players.forEach((p, i) => { p.discards = []; p.melds = []; if (i === w) p.hand = [...hand]; else p.hand = p.hand.slice(0, 13); }); const tile = 'p9';
+    Object.assign(v, { phase: 'claim', claim: null, current: 2, drawnTile: null }); ui.renderBoard(JSON.parse(JSON.stringify(v))); v.players[2].discards.push(tile); v.lastDiscard = { tile, from: 2 }; ui.renderBoard(JSON.parse(JSON.stringify(v)));
+    setTimeout(() => { v.players[2].discards.pop(); v.players[w].hand.push(tile); Object.assign(v, { phase: 'over', roundOver: true, gameOver: true, lastDiscard: null, scores: won ? [31000, 22000, 23000, 24000] : [23000, 31000, 22000, 24000],
+      winner: { idx: w, type: 'ron', yaku: [{ name: 'A complete hand', han: 2 }], han: 2, points: 2000, tile, from: 2 } }); ui.renderBoard(v); }, 1100);`],
+};
+async function play(id, won) {
+  const f = document.getElementById('page');
+  await new Promise(done => { f.onload = done; f.src = `../${id}/?try=${Date.now()}`; });
+  const w = f.contentWindow;
+  w.Storage.prototype.setItem = () => {}; // your own games stay as they are
+  await wait(900);
+  if (id === 'mahjong') {
+    const alone = [...w.document.querySelectorAll('button')].find(b => /Play alone/.test(b.textContent));
+    if (alone) alone.click();
+    await wait(300);
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'x' })); // skip the deal
+    await wait(400);
+  }
+  w.eval(`{ const won = ${won}; ${GAMES[id][1]} }`);
+}
+document.getElementById('nav').innerHTML = Object.entries(GAMES).map(([id, [name]]) => `<span>${name} <button data-id="${id}" data-won="1">You win</button><button data-id="${id}">You lose</button></span>`).join('');
+document.getElementById('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) play(b.dataset.id, Boolean(b.dataset.won)); });
+</script>
+</body>
+</html>

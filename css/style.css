@@ -454,3 +454,4 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
 
 /* a strip of scenery too thin for the big sail */
 @media (max-height: 760px) and (min-width: 601px) { #game-view:not(.in-lobby) .lk-tall { display: none; } }
+.junk { position: absolute; left: 0; top: 0; transform-origin: 50% 90%; } .junk svg { display: block; overflow: visible; }

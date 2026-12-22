@@ -127,6 +127,10 @@ const lake = {
     });
   },
 
+  // A junk under sail. Its waterline is a little above y
+  sail: (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0-112Q48-82 42-22L0-16ZM-6-96Q-40-66-36-20L-6-16Z" style="fill:var(--snow)"/><path d="M-46-8H52L38 14H-32Z" style="fill:var(--near)"/>
+      <path d="M0-90L43-58M0-52L46-36M-6-74L-32-54M-6-42L-37-34" style="stroke:var(--near)" stroke-width="2.5"/></g>`,
+
   // What stands on the water in Go, here and on the home page: steep round peaks,
   // a pavilion to play in, and a pine that leans over the water
   river: {
@@ -143,9 +147,7 @@ const lake = {
     const p = (d, c) => `<path d="${d}" style="fill:var(--${c})"/>`;
     const id = `lk-sky-${++this.drawn}`; // each drawing needs its own sky
     const pine = (x, y, h) => p(`M${x} ${y - h}L${x + h * .24} ${y}H${x - h * .24}Z`, 'near');
-    const sail = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${
-      p('M0-112Q48-82 42-22L0-16Z', 'snow')}${p('M-6-96Q-40-66-36-20L-6-16Z', 'snow')}${p('M-46-8H52L38 14H-32Z', 'near')}
-      <path d="M0-90L43-58M0-52L46-36M-6-74L-32-54M-6-42L-37-34" style="stroke:var(--near)" stroke-width="2.5"/></g>`;
+    const { sail } = this;
     const river = this.river;
     const views = {
       lake: `<circle cx="744" r="34" style="fill:var(--sun);cy:var(--sun-y)"/>
@@ -162,7 +164,7 @@ const lake = {
       pier: `<circle cx="640" r="22" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 94px)"/>
         ${p('M0 122Q160 140 330 126T700 132T1020 112V150H0Z', 'far')}${p('M0 146H1020V170H0Z', 'water')}
         ${p('M110 170Q190 134 290 134T470 170Z', 'near')}<g transform="translate(278 138) scale(.46) translate(-278 -116)">${p('M258 116L265 48H291L298 116Z', 'snow')}${p('M262 78H294L296 98H260Z', 'near')}${p('M260 48V40H296V48ZM267 40V24H289V40ZM263 24L278 11L293 24Z', 'near')}
-        <rect x="271" y="27" width="14" height="12" style="fill:var(--sun)"/></g>${sail(860, 150, .5)}`,
+        <rect class="lk-lamp" x="271" y="27" width="14" height="12" style="fill:var(--sun)"/></g>${sail(860, 150, .5)}`,
       hill: `<circle cx="510" r="24" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 90px)"/>
         ${p('M0 128Q180 96 380 118T760 104T1020 120V170H0Z', 'far')}${p('M-20 170Q200 84 420 122T820 118T1040 170Z', 'near')}
         ${[[96, 60, -14], [116, 76, 4], [138, 62, 16], [852, 58, -12], [874, 74, 6], [896, 60, 16]].map(([x, h, l]) => `<path d="M${x} 170Q${x + l * .2} ${170 - h * .6} ${x + l} ${170 - h}" fill="none" style="stroke:var(--snow)" stroke-width="2.5"/><path d="M${x + l} ${170 - h}q${l > 0 ? 8 : -8} 3 ${l > 0 ? 12 : -12} 14" fill="none" style="stroke:var(--snow)" stroke-width="5" stroke-linecap="round"/>`).join('')}`,

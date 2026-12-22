@@ -24,6 +24,31 @@ const cribbage = {
   along: v => Math.max(...v.scores) / 121,
   moved(e) { if (e.type === 'play') lake.ripple(() => document.querySelector(`.cb-pile [data-card="${Number(e.card)}"]`), '#table', 270); },
 
+  // The winning peg walks its last holes home. If it is yours, the lighthouse sweeps the table
+  finale(v) {
+    const show = ending.begin(), won = v.winner === v.me, pegs = document.querySelectorAll('.cb-board .front'), peg = pegs[won ? 0 : 1];
+    if (!show) return null;
+    const from = Math.max(v.back[v.winner], 121 - 12), steps = 121 - from, walk = steps * 115, spot = n => { const [x, y] = draw.hole(n, won ? 0 : 1); return `translate(${x}px, ${y}px)`; };
+    const frames = [];
+    for (let n = from; n < 121; n++) frames.push({ transform: `${spot(n)} scale(1)` }, { transform: `${spot(n + .5 > 120 ? 121 : n)} scale(1.5)` });
+    show.move(peg, [...frames, { transform: `${spot(121)} scale(1)` }], { duration: walk, delay: 200 });
+    for (let i = 1; i <= steps; i++) show.at(200 + i * 115 - 25, () => sfx.play('lift', { strength: i === steps ? 1 : .5 }));
+    show.move(peg, [{ transform: spot(121) }, { transform: `${spot(121)} scale(1.9)` }, { transform: spot(121) }], { duration: 420, delay: 200 + walk, fill: 'none', easing: 'ease-in-out' });
+    show.at(200 + walk, () => shell.sing(v));
+    if (won) show.at(300 + walk, () => this.beam(show));
+    show.end(walk + (won ? 2150 : 900));
+    return show;
+  },
+  beam(show) {
+    const sheet = ending.sheet(show, document.querySelector('.dl-table')), box = sheet.getBoundingClientRect(), lamp = document.querySelector('.lk-lamp').getBoundingClientRect(), long = Math.hypot(box.width, box.height);
+    const el = document.createElement('i');
+    el.className = 'cb-beam';
+    el.style.cssText = `left:${lamp.width ? lamp.left + lamp.width / 2 - box.left : 0}px;top:${lamp.width ? lamp.top + lamp.height / 2 - box.top : 0}px;width:${long}px;height:${long * .3}px;margin-top:${long * -.15}px`;
+    sheet.append(el);
+    const at = deg => `rotate(${deg}deg)`;
+    show.move(el, [{ transform: at(-12), opacity: 0 }, { opacity: .45, offset: .18 }, { opacity: .45, offset: .8 }, { transform: at(150), opacity: 0 }], { duration: 1900, fill: 'both', easing: 'cubic-bezier(.4, 0, .6, 1)' });
+  },
+
   // One card at a time, and whoever is not dealing gets the first
   gap: 75,
   dealing(v) {

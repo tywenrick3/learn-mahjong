@@ -159,10 +159,34 @@ const motion = (() => {
       const start = Math.max(now, clear), w = v.winner;
       if (w) sfx.play(w.idx === ui.seat ? 'win' : 'lose', { after: (start - now) / 1000 + (quiet ? 0 : .5) });
       if (quiet) return 0;
-      if (w) shout(w.idx, w.type === 'ron' ? 'Ron!' : 'Tsumo!', start, true);
-      return start - now + (w ? 1150 : 500);
+      return start - now + (w ? finale(v, w, start, start - now) : 500);
     }
     return 0;
+  }
+
+  // A win: the call, the winning tile going home, and the hand stirring from end to end.
+  // If it wins you the whole game, a junk comes by. Returns how long the card waits.
+  function finale(v, w, start, wait) {
+    const mine = w.idx === ui.seat, best = Math.max(...v.scores), first = v.gameOver && v.scores[ui.seat] === best && v.scores.filter(n => n === best).length === 1;
+    const show = ending.begin(), long = first ? 3500 : 1450;
+    shout(w.idx, w.type === 'ron' ? 'Ron!' : 'Tsumo!', start, true);
+    const seat = seatEl(w.idx), tiles = seat ? [...seat.querySelectorAll(mine ? '.hand .tile' : '.backs .tile')] : [];
+    const last = mine ? tiles.find(el => el.dataset.tile === w.tile) : null;
+    if (w.type === 'ron' && w.tile && old.ponds && old.ponds[w.from]) fly({ tile: w.tile, from: old.ponds[w.from], find: last ? () => last : null, to: box(last) || handOf(w.idx), start: start + 250, ms: 420, landed: () => sfx.play('call') });
+    if (!show) return long;
+    tiles.forEach((el, i) => show.move(el, [{ transform: 'none' }, { transform: `translateY(${mine ? -10 : -4}px)` }, { transform: 'none' }], { duration: 300, delay: wait + 700 + i * 28, easing: 'ease-in-out' }));
+    if (first) show.at(wait + 1250, () => junk(show));
+    show.end(wait + long);
+    show.over.then(() => { if (seen && seen.over) { stop(); ui.reveal(); } });
+    return long;
+  }
+  function junk(show) {
+    const area = box($('.center')) || box(document.getElementById('board')), sheet = ending.sheet(show, layer()), k = Math.min(1.5, area.w / 330), y = area.y + area.h * .62, svg = document.createElement('div');
+    svg.className = 'junk';
+    svg.innerHTML = `<svg width="${110 * k}" height="${135 * k}" viewBox="-52 -116 110 135">${lake.sail(0, 0, 1)}</svg>`;
+    sheet.append(svg);
+    const from = Math.max(0, area.x - 60) - 110 * k, to = Math.min(innerWidth, area.x + area.w + 60), at = q => `translate(${from + (to - from) * q}px, ${y - 100 * k + Math.sin(q * 12) * 4}px) rotate(${Math.sin(q * 9) * 2.5}deg)`;
+    show.move(svg, Array.from({ length: 21 }, (_, i) => ({ transform: at(i / 20), opacity: i === 0 || i === 20 ? 0 : 1 })), { duration: 2200, fill: 'both' });
   }
 
   // ---- the shuffle, the walls and the deal ----
@@ -296,6 +320,7 @@ const motion = (() => {
 
   function stop() { // forget everything in the air
     if (dealing) dealing.end();
+    for (const { find } of veils) { const el = find(); if (el) el.style.visibility = ''; }
     veils = [];
     clear = 0;
     drop();

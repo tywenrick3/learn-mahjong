@@ -47,6 +47,7 @@
 .lk-scene { display: block; width: 100%; height: 100%; }
 .lk-scene * { transition: fill .6s, stop-color .6s, cy .6s; }
 
+.lk-show { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; } /* what drifts by at the end of a game, see js/ending.js */
 .lk-ripple { position: absolute; z-index: -1; box-sizing: border-box; border: 1.5px solid var(--on-water); pointer-events: none; }
 
 /* top bar shared by every game */
