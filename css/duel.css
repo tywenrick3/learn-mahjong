@@ -6,7 +6,7 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .dl-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; max-width: 1260px; margin: 0 auto; padding: 8px 24px 40px; align-items: start; }
 .dl-table { position: relative; min-width: 0; background: var(--water); color: var(--on-water); transition: background .6s; }
 .dl-scene { height: 96px; }
-#table { --card: 92px; --gap: 8px; padding: 16px 22px 0; -webkit-user-select: none; user-select: none; }
+#table { position: relative; isolation: isolate; --card: 92px; --gap: 8px; padding: 16px 22px 0; -webkit-user-select: none; user-select: none; }
 .dl-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 92px; padding: 12px 22px 18px; }
 .dl-foot p { flex: 1 1 260px; font-weight: 700; font-size: 1.1rem; line-height: 1.4; }
 .dl-buttons { display: flex; flex-wrap: wrap; gap: 10px; }

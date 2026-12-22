@@ -152,7 +152,7 @@ button.tile { cursor: pointer; }
   gap: 8px;
   align-content: center;
 }
-.pond { display: flex; flex-wrap: wrap; gap: 4px 3px; align-content: flex-start; min-height: 78px; }
+.pond { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; gap: 4px 3px; align-content: flex-start; min-height: 78px; }
 .pond .tile { --tw: 24px; }
 .pond .tile .idx { display: none; }
 .pond-top { grid-area: ptop; align-content: flex-end; }

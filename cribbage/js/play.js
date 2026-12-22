@@ -21,6 +21,9 @@ const cribbage = {
   mineToCount(v, ui) { return v.show && v.show.seat === v.me && ui.pref('count') && this.counted !== `${v.round}-${v.show.at}`; },
   covering(v) { return this.mineToCount(v, shell); },
 
+  along: v => Math.max(...v.scores) / 121,
+  moved(e) { if (e.type === 'play') lake.ripple(() => document.querySelector(`.cb-pile [data-card="${Number(e.card)}"]`), '#table', 270); },
+
   // One card at a time, and whoever is not dealing gets the first
   gap: 75,
   dealing(v) {

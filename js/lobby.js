@@ -67,6 +67,7 @@ const mp = {
 
   showTable(on) {
     this.view.classList.toggle('in-lobby', !on);
+    if (!on) lake.along(null);
     document.body.classList.toggle('with-friend', this.mode !== 'solo');
   },
 

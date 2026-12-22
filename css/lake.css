@@ -47,6 +47,8 @@
 .lk-scene { display: block; width: 100%; height: 100%; }
 .lk-scene * { transition: fill .6s, stop-color .6s, cy .6s; }
 
+.lk-ripple { position: absolute; z-index: -1; box-sizing: border-box; border: 1.5px solid var(--on-water); pointer-events: none; }
+
 /* top bar shared by every game */
 .lk-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px;

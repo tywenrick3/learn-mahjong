@@ -275,7 +275,8 @@ const ui = {
     }
 
     const w0 = this.windOf(you);
-    board.innerHTML = `
+    lake.along((engine.roundNum - (engine.roundOver ? 0 : Number(engine.wallLeft) / 70)) / engine.rounds);
+    lake.keep(board, () => { board.innerHTML = `
       <div class="table">
         ${this.renderSeat(engine, this.seatAt(2))}
         ${this.renderSeat(engine, this.seatAt(3))}
@@ -301,7 +302,7 @@ const ui = {
           </div>
         </div>
         ${engine.roundOver ? this.renderResult(engine) : ''}
-      </div>`;
+      </div>`; });
 
     this.renderCoach(engine, { canTsumo, list, step, claim });
     const wait = motion.after(engine);

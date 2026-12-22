@@ -70,6 +70,8 @@ const board = (() => {
     }
     s += `<path d="M${barX} ${TOP}V${H - TOP}M${TRAY + 8} ${TOP}V${H - TOP}" style="stroke:var(--p1)" stroke-width="3"/>`;
 
+    s += '<g class="rings"></g>'; // ripples, on the water and under the checkers
+
     // checkers already borne off, as a stack of edges
     t.off.forEach((n, who) => {
       for (let i = 0; i < n; i++) {
@@ -150,10 +152,23 @@ const board = (() => {
       { transform: `translate(${x}px, ${y}px)` },
       { transform: `translate(${x * .82}px, ${y + kick}px) scale(1.18)`, offset: .3, easing: 'ease-in-out' },
       { transform: 'none' }], { duration: 460, delay: wait, fill: 'backwards', easing: 'ease-out' });
-    const ring = document.createElementNS('http://www.w3.org/2000/svg', 'g'); // a ripple on the water
-    ring.innerHTML = at(a, `<circle r="${R}" fill="none" style="stroke:var(--on-water)" stroke-width="5"/>`);
-    svg.insertBefore(ring, svg.querySelector('[data-top]'));
-    ring.querySelector('circle').animate([{ r: `${R}px`, opacity: 1 }, { r: '96px', opacity: 0 }], { duration: 620, delay: wait, fill: 'both', easing: 'ease-out' });
+    ripple(svg, a, wait, true);
+  }
+
+  // A ring on the water: wide where a checker is hit, faint where one lands
+  function ripple(svg, a, wait, wide) {
+    const ring = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    ring.setAttribute('class', 'lk-ring');
+    ring.innerHTML = at(a, `<circle r="${R}" fill="none" style="stroke:var(--on-water)" stroke-width="${wide ? 5 : 2}"/>`);
+    svg.querySelector('.rings').append(ring);
+    const go = ring.querySelector('circle').animate([{ r: `${R}px`, opacity: wide ? 1 : .5 }, { r: `${wide ? 96 : 50}px`, opacity: 0 }], { duration: wide ? 620 : 1100, delay: wait, fill: 'both', easing: 'ease-out' });
+    go.onfinish = go.oncancel = () => ring.remove();
+  }
+  // Redraw the board without losing the rings on it
+  function keep(el, redraw) {
+    const rings = [...el.querySelectorAll('.lk-ring')];
+    redraw();
+    if (rings.length) el.querySelector('.rings').append(...rings);
   }
 
   // A checker on its way into the tray
@@ -174,5 +189,5 @@ const board = (() => {
     return y < H / 2 ? 13 + c : 12 - c;
   }
 
-  return { draw, marks, checker, topOf, slide, knock, bearOff, placeAt, dieSpot, die };
+  return { draw, marks, checker, topOf, slide, knock, ripple, keep, bearOff, placeAt, dieSpot, die };
 })();

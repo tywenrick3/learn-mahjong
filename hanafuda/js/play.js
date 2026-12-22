@@ -15,6 +15,9 @@ const hanafuda = {
   reset() { this.held = null; },
   covering() { return false; },
 
+  along: v => (v.round - 1 + (24 - v.left) / 16) / v.rounds,
+  moved(e) { if (e.type === 'lay' || e.type === 'flip') lake.ripple(() => document.querySelector(`.hf-field [data-card="${Number(e.card)}"]`), '#table', 270); },
+
   // Four to one player, four to the table, four to the other, twice over
   gap: 42,
   dealing(v) {

@@ -27,23 +27,32 @@ const goGame = {
   // layer of their own, so the table can be redrawn meanwhile.
   FLY: 400,
   gap: n => Math.min(50, 350 / n),
+  along: v => v.moves.length / 60,
+  // Where a stone lies on the screen
+  box(p, size) {
+    const b = $('table').querySelector('.go-board').getBoundingClientRect(), unit = b.width / draw.width(size), d = unit * 9.6;
+    return { left: b.left + (draw.EDGE + p % size * 10) * unit - d / 2, top: b.top + (draw.EDGE + Math.floor(p / size) * 10) * unit - d / 2, width: d, height: d, round: true };
+  },
   moved(e, v) {
-    if (!this.coming || e.type !== 'play') return;
-    const table = document.querySelector('.dl-table'), t = table.getBoundingClientRect(), b = $('table').querySelector('.go-board').getBoundingClientRect(), pile = $('table').querySelectorAll('.go-disc.coming');
+    if (e.type !== 'play' || !v.board[e.p]) return;
+    lake.ripple(() => this.box(e.p, v.size), '#table', 60);
+    if (!this.coming) return;
+    const pile = $('table').querySelectorAll('.go-disc.coming');
     if (!pile.length) { this.land(); return; }
-    const unit = b.width / draw.width(v.size), d = unit * 9.6, n = e.took.length, layer = document.createElement('div');
+    const n = e.took.length, layer = document.createElement('div');
     layer.className = 'go-air';
     layer.setAttribute('aria-hidden', 'true');
+    document.querySelector('.dl-table').append(layer);
+    const t = layer.getBoundingClientRect(); // what it lies on differs on a phone held sideways
     e.took.forEach((p, i) => {
       const el = document.createElement('i'), to = pile[Math.min(i, pile.length - 1)].getBoundingClientRect(), delay = 140 + i * this.gap(n);
-      const x = b.left - t.left + (draw.EDGE + p % v.size * 10) * unit - d / 2, y = b.top - t.top + (draw.EDGE + Math.floor(p / v.size) * 10) * unit - d / 2;
+      const s = this.box(p, v.size), d = s.width, x = s.left - t.left, y = s.top - t.top;
       el.className = `go-disc c${3 - go.colourOf(v, e.seat)}`;
-      el.style.cssText = `left:${x}px;top:${y}px;width:${d}px;height:${d}px;border-width:${unit * .55}px`;
+      el.style.cssText = `left:${x}px;top:${y}px;width:${d}px;height:${d}px;border-width:${d * .057}px`;
       el.animate([{ transform: 'none' }, { transform: `translate(${to.left + to.width / 2 - t.left - x - d / 2}px, ${to.top + to.height / 2 - t.top - y - d / 2}px) scale(${to.width / d})` }], { duration: this.FLY, delay, fill: 'both', easing: 'cubic-bezier(.45, .05, .25, 1)' });
       layer.append(el);
       if (i < 8) sfx.play('place', { option: 'go', strength: .3, after: (delay + this.FLY * .9) / 1000 });
     });
-    table.append(layer);
     Object.assign(this.coming, { layer, timer: setTimeout(() => this.land(), 140 + (n - 1) * this.gap(n) + this.FLY) });
   },
   land() {

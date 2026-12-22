@@ -123,9 +123,10 @@ const motion = (() => {
         if (gone && gone.tile === tile) { from = gone.rect; spin = gone.ghost ? 6 : 0; }
         drop();
       } else start = Math.max(now, clear - 60);
+      const water = `.pond-${ui.posOf(i)}`;
       if (quiet) { sfx.play('discard'); return; }
       const to = box(find()), far = from && to ? Math.hypot(from.x - to.x, from.y - to.y) : 0;
-      fly({ tile, from, find, start, spin, ms: Math.min(340, 190 + far * .25), landed: () => sfx.play('discard') });
+      fly({ tile, from, find, start, spin, ms: Math.min(340, 190 + far * .25), landed: () => { sfx.play('discard'); lake.ripple(find, water, 80); } });
     });
 
     // a set called from someone's discard

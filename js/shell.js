@@ -19,6 +19,7 @@
 // question, dealing(view): when a hand is new, the cards on the table in the order they
 // are dealt, [{ el, turn }] (turn: 'now' face up as it lands, 'last' once all are out),
 // moved(event, view): called once the table shows an event, for motion of the game's own,
+// along(view): how much of the game is behind us, 0 to 1, for the light,
 // friendly: what the Play a friend panel says, finished(view) once when
 // a game ends. result may add more: links to put beside Play again.
 // The computer sits in seat 1, and its choices come from what seat 1 may see.
@@ -36,7 +37,7 @@ function redraw(el, html, from = () => null) {
   const box = e => e.getBoundingClientRect(), old = new Map(), focused = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.tap : null;
   for (const c of el.querySelectorAll('[data-card]')) old.set(c.dataset.card, box(c));
   const places = new Map([...el.querySelectorAll('[data-place]')].map(p => [p.dataset.place, box(p)]));
-  el.innerHTML = html;
+  lake.keep(el, () => { el.innerHTML = html; });
   if (focused) { const next = el.querySelector(`[data-tap="${focused}"]`); if (next) next.focus({ preventScroll: true }); }
   if (calm || document.hidden || !old.size) return;
   for (const c of el.querySelectorAll('[data-card]')) {
@@ -230,6 +231,7 @@ const shell = {
     if (!v || this.deal) return; // a deal is drawn once, and again when it is over
     this.whereKeys();
     redraw($('table'), game.draw(v, this), card => event ? game.from(card, event, v) : null);
+    if (game.along) lake.along(this.hold ? null : v.phase === 'over' ? 1 : game.along(v));
     const mine = this.ready();
     $('status').textContent = this.hold ? '' : mine || !this.said ? [this.said, game.status(v, this)].filter(Boolean).join(' ') : this.said;
     this.buttons = mine ? game.actions(v, this) : [];

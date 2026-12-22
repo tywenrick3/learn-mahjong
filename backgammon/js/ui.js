@@ -211,6 +211,7 @@ const ui = {
     const hit = mine ? before[to] < 0 : before[to] > 0;
     if (hit && ms) board.knock(svg, mine ? 0 : 25, to, ms * .7);
     board.slide(svg, to, a, ms);
+    if (ms && !hit && !document.hidden) board.ripple(svg, board.topOf(this.game.board(this.me), to), ms * .75);
     sfx.play(hit ? 'hit' : 'place', { after: ms / 1000 * .7 });
     return hit;
   },
@@ -401,7 +402,8 @@ const ui = {
       return { n, used: i < 0 };
     }) : [];
     if (g.dice && g.dice[0] === g.dice[1]) shown.reverse();
-    $('board').innerHTML = board.draw({
+    lake.along(this.hold ? null : g.phase === 'over' ? 1 : g.record.length / 60);
+    board.keep($('board'), () => { $('board').innerHTML = board.draw({
       position: pos,
       off: [checkersOff(pos), opponentOff(pos)],
       dice: g.phase === 'move' && !this.rolling && !this.opening ? shown : [], diceMine: mine,
@@ -410,7 +412,7 @@ const ui = {
       targets: options.filter(o => o.from === this.selected).map(o => o.to),
       last: this.last,
       hint: this.hint,
-    });
+    }); });
     const toss = !this.hold && (this.opening || (mine && g.phase === 'roll'));
     if (toss && !this.rolling) dice.wait(this.opening ? [true, false].map(m => ({ ...board.dieSpot(m, 0, 1), mine: m }))
       : [0, 1].map(i => ({ ...board.dieSpot(true, i, 2), mine: true })), flick => this.roll(flick));

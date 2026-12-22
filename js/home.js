@@ -47,12 +47,12 @@
         <g class="hm-float">${card(100, -7, `<g transform="translate(0 -6)">${line('M0 34V-4', 'ink', 3)}${p('M0-24Q20-18 14 4Q0 10-14 4Q-20-18 0-24Z', 'near')}</g>`)}${card(162, 2, `<circle cy="-12" r="15" style="fill:var(--sun);stroke:var(--ink)" stroke-width="2.5"/>${p('M-24 39Q-24 8 0 8T24 39Z', 'near')}`)}${card(224, 8, [[-8, -18], [9, -2], [-6, 16]].map(([x, y]) => at(x, y, [0, 72, 144, 216, 288].map(a => `<ellipse cy="-6" rx="4.4" ry="6" transform="rotate(${a})" style="fill:var(--near)"/>`).join(''))).join(''))}</g>`;
     },
     go: () => {
-      // the still water between the islands is the board
-      const isle = (x, w, h) => p(`M${x - w} 382Q${x - w * .94} ${382 - h} ${x - w * .2} ${382 - h}T${x + w} 382Z`, 'near');
+      // the still water below the peaks is the board
       const grid = [28, 76, 124, 172, 220, 268].map(x => `M${x} 412V508`).join('') + [412, 460, 508].map(y => `M28 ${y}H268`).join('');
       const stone = (x, y, dark) => `<circle cx="${28 + x * 48}" cy="${412 + y * 48}" r="21" style="fill:var(--${dark ? 'ink' : 'paper'});stroke:var(--${dark ? 'paper' : 'ink'})" stroke-width="2.5"/>`;
-      return `<circle cx="222" cy="196" r="34" style="fill:var(--sun)"/>${p('M0 326Q70 288 150 316T320 300V380H0Z', 'far')}
-        ${isle(84, 74, 74)}${isle(236, 56, 44)}${isle(168, 20, 18)}${[[46, 322, 78], [72, 312, 112], [100, 312, 86], [122, 330, 52], [226, 342, 62], [246, 342, 44], [166, 366, 30]].map(a => pine(...a)).join('')}
+      const { peak, pavilion, pine: leaning } = lake.river;
+      return `<circle cx="226" cy="196" r="34" style="fill:var(--sun)"/>${[[20, 90, 96], [160, 84, 122], [300, 84, 92]].map(a => peak(382, ...a, 'far')).join('')}
+        ${peak(382, 18, 62, 124, 'near')}${peak(382, 78, 56, 194, 'near')}${p('M84 382Q112 360 146 360H222Q262 362 300 382Z', 'near')}${pavilion(160, 361, 1.36)}${leaning(214, 363, .92)}
         ${line(grid, 'p2', 2.5)}<g class="hm-float">${stone(1, 0, 1)}${stone(2, 0, 0)}${stone(2, 1, 1)}${stone(3, 1, 0)}${stone(4, 0, 1)}${stone(4, 1, 0)}</g>`;
     },
   };
