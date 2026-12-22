@@ -35,11 +35,6 @@ const mp = {
   el: null,
   view: null,
 
-  invitedTo() {
-    const code = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
-    return /^[A-Z]{5}$/.test(code) ? code : null;
-  },
-
   open() {
     if (!this.el) {
       this.el = document.getElementById('lobby');
@@ -53,10 +48,10 @@ const mp = {
         e.preventDefault();
         if (this.mode === 'join') this.join(); else this.solo();
       });
-      const code = this.invitedTo(), table = kept.table();
-      if (code && table && table.code === code) { this.code = code; this.join(cleanName(table.name) || 'Player'); return; } // back after a reload
+      const { code, saved } = net.table('ts-mahjong-table');
+      if (saved) { this.code = code; this.join(cleanName(saved.name) || 'Player'); return; } // back after a reload, or from another page
       if (code) { this.code = code; this.mode = 'join'; }
-      else if (!table && kept.solo()) { this.solo(); return; }
+      else if (kept.solo()) { this.solo(); return; }
       this.render();
     }
   },
@@ -104,13 +99,6 @@ const mp = {
     this.showTable(false);
     this.render();
   },
-  rejoin() {
-    const t = kept.table();
-    if (!t) { this.render(); return; }
-    this.code = t.code;
-    history.replaceState(null, '', `?room=${t.code}`);
-    this.join(cleanName(t.name) || 'Player');
-  },
 
   create() {
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -122,6 +110,7 @@ const mp = {
   join(name = this.myName()) {
     this.name = name;
     const table = kept.table();
+    const was = table && table.code === this.code ? table.host : null;
     if (!table || table.code !== this.code) kept.keepTable({ code: this.code, name });
     this.mode = 'lobby';
     this.seats = [];
@@ -133,7 +122,7 @@ const mp = {
       onOpen: () => { this.needHello = true; },
       onRoster: () => this.onRoster(),
       onMessage: (from, data) => this.onMessage(from, data),
-    });
+    }, was);
   },
 
   leave() { kept.keepTable(null); location.href = location.pathname; },
@@ -282,6 +271,7 @@ const mp = {
       this.seats = data.seats.slice(0, 4).map(s => ({ name: cleanName(s.name) || 'Player', cid: s.cid, away: !!s.away }));
       this.started = !!data.started;
       const mine = this.seats.findIndex(s => s.cid === net.id);
+      if (mine >= 0) kept.keepTable({ code: this.code, name: this.name, host: from }); // the game is theirs to keep
       if (this.started && mine >= 0) {
         if (this.mode !== 'playing') { document.getElementById('log').innerHTML = ''; motion.reset(); }
         this.mode = 'playing';
@@ -335,11 +325,10 @@ const mp = {
     if (!this.el) return;
     let html;
     if (this.mode === 'menu') {
-      const table = kept.table(), solo = kept.solo();
+      const solo = kept.solo();
       html = `<form class="lobby-card lk-paper">
         <h1>${solo ? 'Play with friends' : 'Play a game'}</h1>
         <p>${solo ? 'Open a table and send your friends the link. Empty seats are filled by the computer. Your own game is kept for later.' : 'Play on your own against three computer players, or open a table and send your friends the link. Empty seats are filled by the computer.'}</p>
-        ${table ? `<p>You left table ${table.code}. <button type="button" class="lk-btn" data-mp="rejoin">Go back to it</button></p>` : ''}
         ${this.nameField()}
         <div class="lobby-actions">
           <button type="submit" class="lk-btn primary">${solo ? 'Back to my game' : 'Play alone'}</button>
@@ -363,7 +352,8 @@ const mp = {
         return `<li class="${s.cid ? 'person' : 'bot'}"><span>${esc(s.name)}</span>${tag ? `<small>${tag}</small>` : ''}</li>`;
       }).join('');
       const body = !this.seats.length
-        ? `<p>${net.peers.length ? 'Waiting for the host…' : 'Connecting…'}</p>`
+        ? `<p>${net.peers.length ? 'Waiting for the host to come back to the table…' : 'Connecting…'}</p>
+             <div class="lobby-actions"><button type="button" class="lk-btn" data-mp="leave">Leave the table</button></div>`
         : `<ul class="seat-list">${seats}</ul>` + (this.hosting
           ? `<p class="hint">Send this link to your friends. They take a seat as soon as they open it.</p>
              <div class="share"><input readonly value="${esc(this.link())}" aria-label="Link to this table" onfocus="this.select()">

@@ -5,6 +5,7 @@ The relay knows nothing about mahjong. Browsers at the same table (a "room")
 each hold a stream open and receive whatever the others send:
 
   GET  /api/rooms/CODE/events?key=SECRET   event stream of messages for this browser
+       (&host=ID: if the table is empty, keep it for this host, who may come back)
   POST /api/rooms/CODE/send?key=SECRET     {"msgs": [{"to": ID or null, "data": ...}]}
   POST /api/rooms/CODE/leave?key=SECRET&stream=NAME   this browser is going
 
@@ -45,6 +46,7 @@ PING_SECONDS = 5       # keeps streams alive and notices browsers that left
 ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send|leave)$')
 LEAVE_SECONDS = 2      # a page that says goodbye may only be reloading: wait this long
 KEY_RE = re.compile(r'^[A-Za-z0-9]{20,64}$')
+ID_RE = re.compile(r'^[0-9a-f]{16}$')
 
 rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}, 'joins': [window_start, n], 'reconnects': {id: [window_start, n]}}
 lock = threading.Lock()
@@ -199,12 +201,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         mine = Peer(self.connection)
         q = mine.q
         q.put_nowait(json.dumps({'you': me, 'stream': mine.name}))  # tell the browser its public id
+        host = parse_qs(urlparse(self.path).query).get('host', [''])[0]  # a guest back before the host
         with lock:
             room = rooms.get(code)
             if room is None:
                 if len(rooms) >= MAX_ROOMS:
                     return self.reply(503, {'error': 'too many tables'})
-                room = rooms[code] = {'peers': {}, 'host': me, 'rate': {}, 'joins': [0.0, 0], 'reconnects': {}}
+                room = rooms[code] = {'peers': {}, 'host': host if ID_RE.match(host) else me, 'rate': {}, 'joins': [0.0, 0], 'reconnects': {}}
             old = room['peers'].get(me)
             if old is None and len(room['peers']) >= MAX_PEERS:
                 return self.reply(403, {'error': 'table full'})

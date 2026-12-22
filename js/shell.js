@@ -74,13 +74,11 @@ const shell = {
       else if (b.dataset.act) { const a = this.buttons[Number(b.dataset.act)]; if (a) a[1](); }
       else if (this.ready()) game.tap(b.dataset.tap, this.shown);
     });
-    const code = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
-    if (/^[A-Z]{5}$/.test(code)) {
+    const { code, saved } = net.table(`${this.key}-table`);
+    if (code) {
       this.code = code;
-      let saved = null;
-      try { saved = JSON.parse(sessionStorage.getItem(`${this.key}-table`)); } catch (err) { /* nothing kept */ }
       this.backdrop();
-      if (saved && saved.code === code) this.sit(saved.name, saved.table); else this.invitation('join');
+      if (saved) this.sit(saved.name, saved.table, saved.host); else this.invitation('join');
     } else this.solo();
   },
   pref(name) { const b = document.querySelector(`[data-pref="${name}"]`); return b ? b.checked : false; },
@@ -217,9 +215,9 @@ const shell = {
   letIn() { this.duel.letIn(true); },
   turnAway() { this.duel.letIn(false); },
   invite() { this.backdrop(); this.invitation('invite'); },
-  sit(name, saved = null) {
-    const keep = table => { try { sessionStorage.setItem(`${this.key}-table`, JSON.stringify({ code: this.code, name, table })); } catch (err) { /* off */ } };
-    keep(saved);
+  sit(name, saved = null, host = null) {
+    const keep = (table, host = null) => { try { sessionStorage.setItem(`${this.key}-table`, JSON.stringify({ code: this.code, name, table, host })); } catch (err) { /* off */ } };
+    keep(saved, host);
     const duel = new Duel({ id: this.game.id, rules: this.game.rules, net, name, saved, keep, change: () => { if (duel === this.duel) this.render(); if (duel === this.friend && !this.shownFriend) this.invitation('wait'); },
       show: frames => {
         if (!this.shownFriend) { // the game begins: clear the invitation away
@@ -232,7 +230,7 @@ const shell = {
     this.friend = duel;
     this.shownFriend = false;
     this.invitation('wait');
-    net.join(this.code, duel.handlers());
+    net.join(this.code, duel.handlers(), host);
   },
   leaveTable() {
     if (this.friend) this.friend.stop();
@@ -255,6 +253,7 @@ const shell = {
       : d.waiting ? `<h2>Asking to join…</h2><p>A game is under way and one player has dropped out. The other player can let you take their place.</p><div class="dl-buttons">${cancel('Cancel')}</div>`
       : d.t && !d.down ? `<h2>Waiting for your friend</h2><p>Send them this link. The game starts as soon as they join, and it runs in this tab, so keep it open.</p><label>Link to this table <input readonly value="${this.link()}"></label>
         <div class="dl-buttons"><button type="button" class="lk-btn primary" data-copy>Copy link</button>${cancel('Cancel')}</div>`
+        : net.host && !d.down && !d.here ? `<h2>Your friend is away</h2><p>The game carries on when they come back to the table.</p><div class="dl-buttons">${cancel('Leave the table')}</div>`
         : `<h2>Finding the table…</h2><p>This takes a moment.</p><div class="dl-buttons">${cancel('Cancel')}</div>`;
     if (html === this.cardHtml) return; // leave it alone while someone is using it
     this.cardHtml = html;

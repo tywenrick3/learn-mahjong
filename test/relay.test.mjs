@@ -6,9 +6,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 let failures = 0;
 const assert = (ok, msg) => { if (!ok) failures++; console.log(ok ? 'ok:' : 'FAIL:', msg); };
 const key = c => c.repeat(28);
-async function sit(room, k) {
+async function sit(room, k, more = '') {
   const stop = new AbortController(), p = { stop, peers: 0, got: [], since: 0 };
-  const r = await fetch(`${base}/${room}/events?key=${k}`, { signal: stop.signal });
+  const r = await fetch(`${base}/${room}/events?key=${k}${more}`, { signal: stop.signal });
   p.status = r.status;
   (async () => {
     let text = '';
@@ -19,7 +19,7 @@ async function sit(room, k) {
       text = lines.pop();
       for (const l of lines.filter(l => l.startsWith('data: '))) {
         const m = JSON.parse(l.slice(6));
-        if (m.you) Object.assign(p, m); else if (m.peers) { p.peers = m.peers.length; p.since = Date.now(); p.changes = (p.changes || 0) + 1; } else p.got.push(m.data);
+        if (m.you) Object.assign(p, m); else if (m.peers) { p.host = m.host; p.peers = m.peers.length; p.since = Date.now(); p.changes = (p.changes || 0) + 1; } else p.got.push(m.data);
       }
     }
     p.ended = true;
@@ -31,6 +31,17 @@ const bye = (room, k, stream) => fetch(`${base}/${room}/leave?key=${k}&stream=${
 for (let i = 0; i < 40; i++) { try { await fetch(`http://127.0.0.1:${port}/`); break; } catch { await wait(100); } }
 
 await Promise.all([
+  (async () => {
+    const a = await sit('DDDDD', key('a')), b = await sit('DDDDD', key('b'));
+    for (const [p, c] of [[a, 'a'], [b, 'b']]) { await bye('DDDDD', key(c), p.stream); p.stop.abort(); }
+    await wait(2600);
+    const b2 = await sit('DDDDD', key('b'), `&host=${a.you}`), a2 = await sit('DDDDD', key('a'));
+    assert(b2.host === a.you && a2.host === a.you && b2.peers === 2, 'when everyone left, a guest back first leaves the table to its host');
+    const c = await sit('EEEEE', key('c'), '&host=nonsense');
+    assert(c.host === c.you, 'a host that is not an id is ignored');
+    const d = await sit('DDDDD', key('d'), `&host=${'0'.repeat(16)}`);
+    assert(d.host === a.you, 'nobody can change the host of a table in use');
+  })(),
   (async () => {
     const a = await sit('AAAAA', key('a')), b = await sit('AAAAA', key('b')), t = Date.now();
     await bye('AAAAA', key('b'), b.stream); b.stop.abort();

@@ -135,6 +135,7 @@ class Duel {
     if (this.seen && !data.first && data.n <= this.seen.n) return;
     const quiet = this.seen && this.seen.n !== data.n - 1 && !data.first;
     this.full = this.waiting = false;
+    this.keep(null, from); // the game is theirs to keep; remember who has it
     this.seen = { n: data.n, other: cleanName(data.other) || 'Your friend', wins: data.wins, again: data.again, view: data.frames[data.frames.length - 1].v };
     // wins and again are numbered from our side; seats in the view are the host's
     this.show(quiet ? data.frames.slice(-1) : data.frames);

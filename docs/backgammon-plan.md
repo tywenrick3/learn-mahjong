@@ -100,3 +100,4 @@ under 0.10 mistake, 0.10 or more blunder. Forced moves are not graded.
 - `lake.ask` asks before a game under way is thrown away, in all four games.
 - Screens: laptops down to 1024x700 and 1280x650, phones from 320 wide upright, and phones held sideways (`max-height: 480px`), where the table is on the left and the coach on the right. The scenery shrinks first, then the cards.
 - Every game has a History tab (`history.html`, `css/history.css`, `js/history.js`), plain HTML with its sources at the foot. `data-show` rows are filled with the game's own pieces.
+- Stepping away from a friend's table: `net.table(key)` finds the table this tab is at, from the link or from what the tab kept, so Play always goes back to it. A returning guest names the old host when it joins (`&host=`), so an empty table waits for the browser that has the game.

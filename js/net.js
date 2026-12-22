@@ -13,6 +13,7 @@ const net = {
   es: null,
   stream: null,   // names our current connection, for saying goodbye to that one only
   handlers: null,
+  was: null,
   outbox: [],
   sending: false,
 
@@ -29,19 +30,33 @@ const net = {
 
   url(what) { return `${NET_ROOT}api/rooms/${this.code}/${what}?key=${this.key}`; },
 
+  // The table this tab is at: the one in the link, or else the one you stepped away
+  // from to read a lesson. saved is what the game kept about it in this tab, if anything.
+  table(key) {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(key)); } catch (err) { /* nothing kept */ }
+    const ok = c => typeof c === 'string' && /^[A-Z]{5}$/.test(c), linked = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+    if (!saved || !ok(saved.code)) saved = null;
+    if (ok(linked)) return { code: linked, saved: saved && saved.code === linked ? saved : null };
+    if (saved) history.replaceState(null, '', `?room=${saved.code}`);
+    return { code: saved && saved.code, saved };
+  },
+
   // handlers: { onOpen(), onRoster(), onMessage(from, data), onDown() }
-  join(code, handlers) {
+  // was: who ran the game when we were last here. If everyone left, the table waits for them.
+  join(code, handlers, was = null) {
     this.leave();
     this.code = code;
     this.key = this.myKey();
     this.id = null;
     this.handlers = handlers;
+    this.was = was;
     this.connect();
   },
 
   connect() {
     const handlers = this.handlers;
-    const es = this.es = new EventSource(this.url('events'));
+    const es = this.es = new EventSource(this.url('events') + (this.was ? `&host=${encodeURIComponent(this.was)}` : ''));
     es.onopen = () => handlers.onOpen && handlers.onOpen();
     es.onerror = () => {
       handlers.onDown && handlers.onDown();

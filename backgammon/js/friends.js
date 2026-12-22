@@ -12,15 +12,14 @@ const friends = {
   other() { const t = this.table; return t && t.t && t.me >= 0 ? t.t.seats[1 - t.me] : null; },
   name() { const s = this.other(); return s ? s.name : 'Your friend'; },
 
-  // Opened by a link? Then the invitation comes first, or the table itself after a reload.
+  // Opened by a link? Then the invitation comes first, or the table itself after a reload
+  // or a look at another page.
   arrive() {
-    const code = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
-    if (!/^[A-Z]{5}$/.test(code)) return false;
+    const { code, saved } = net.table('ts-bg-table');
+    if (!code) return false;
     this.code = code;
-    let saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem('ts-bg-table')); } catch (err) { /* nothing kept */ }
     ui.backdrop();
-    if (saved && saved.code === code) this.sit(saved.name, saved.table);
+    if (saved) this.sit(saved.name, saved.table);
     else this.show('join');
     return true;
   },
