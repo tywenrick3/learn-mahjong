@@ -29,10 +29,6 @@ assert(isWinningHand(['m1','m2','m3','p4','p5','p6','s7','s8','s9','p9','p9']), 
 // --- Hints ---
 const tenpai = ['m1','m2','m3','p4','p5','p6','s7','s8','s9','dR','dR','dR','p9'];
 assert(waitsFor(tenpai).join() === 'p9', 'waiting on exactly p9');
-const adv = discardAdvice([...tenpai, 'wN']);
-assert(['wN', 'p9'].includes(adv.tile) && adv.waits.length === 1, 'advice finds a discard that leaves you one tile away');
-const adv2 = discardAdvice(['m2','m3','m4','m7','p1','p5','s8','wN','dW','m9','p9','s1','wE','p6']);
-assert(isTileId(adv2.tile) && adv2.waits.length === 0 && adv2.reason, 'advice works when far from winning');
 
 // Helpers -------------------------------------------------------------
 const H = name => ({ name, human: true });
@@ -53,6 +49,19 @@ const JUNK_B = ['m5','m9','m7','p1','p5','p9','s1','s5','s9','wE','wS','wW','dW'
 const WAIT_M1_PAIR = ['m1','m1','m5','m9','p1','p5','p9','s1','s5','s9','wE','wS','wW'];   // holds two m1
 const WAIT_P9 = ['m1','m2','m3','p4','p5','p6','s7','s8','s9','dR','dR','dR','p9'];        // wins on p9
 const WAIT_P9_B = ['m4','m5','m6','p1','p2','p3','s1','s2','s3','dG','dG','dG','p9'];      // also wins on p9
+
+// --- Taking a discard back ---
+{
+  const e = setup(ALL_HUMAN, [JUNK_A.concat('dR'), JUNK_B, JUNK_B, JUNK_B], 0);
+  e.drawnTile = 'dR';
+  const wall = e.wall.join(), hand = e.players[0].hand.join(), saved = e.save();
+  e.act(0, { type: 'discard', tile: 'dR' });
+  e.act(1, { type: 'discard', tile: e.players[1].hand[0] });
+  assert(e.restore(saved) && e.players[0].hand.join() === hand && e.wall.join() === wall && !e.players[1].discards.length, 'taking back restores hands, wall and discards');
+  assert(e.current === 0 && e.phase === 'discard' && e.act(0, { type: 'discard', tile: 'm4' }), 'and you can discard again');
+  e.roundNum++;
+  assert(!e.restore(saved), 'but not into an earlier round');
+}
 
 // --- Dealing ---
 {
@@ -183,7 +192,7 @@ function playRound(engine) {
         moved = engine.act(q, engine.claim.offers[q].ron ? 'ron' : 'pass') || moved;
       } else if (engine.phase === 'discard' && engine.current === q) {
         const h = engine.players[q].hand;
-        moved = engine.act(q, isWinningHand(h) ? 'tsumo' : { type: 'discard', tile: discardAdvice(h).tile }) || moved;
+        moved = engine.act(q, isWinningHand(h) ? 'tsumo' : { type: 'discard', tile: bestDiscard(h) }) || moved;
       }
     }
     if (!moved) break;

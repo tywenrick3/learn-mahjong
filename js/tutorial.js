@@ -240,7 +240,7 @@ class Tutorial {
     let main;
     if (this.phase === 'done') {
       main = `<h1>You are ready to play</h1>
-        <p class="lead">You answered ${this.score()} of ${this.total()} questions correctly. The Coach will keep suggesting moves while you play, so you can learn as you go.</p>
+        <p class="lead">You answered ${this.score()} of ${this.total()} questions correctly. In your first round the coach shows you good moves, then steps back as you find them yourself.</p>
         <div class="lesson-actions"><button class="lk-btn primary" data-act="finish">Start a game</button>
         <button class="lk-btn" data-act="goto" data-i="0">Review the lessons</button></div>`;
     } else {

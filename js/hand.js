@@ -117,32 +117,3 @@ function bestDiscard(hand) {
 function waitsFor(hand) {
   return hand.length % 3 === 1 ? winningTiles(hand) : [];
 }
-
-// Coaching advice for a hand that must discard (length % 3 === 2).
-// Returns { tile, waits, reason }: the suggested discard, the tiles you would then be
-// waiting on (empty if not yet one away), and a plain-language reason.
-function discardAdvice(hand) {
-  let best = null;
-  for (const t of new Set(hand)) {
-    const rest = [...hand];
-    rest.splice(rest.indexOf(t), 1);
-    const waits = winningTiles(rest);
-    if (waits.length && (!best || waits.length > best.waits.length)) best = { tile: t, waits };
-  }
-  if (best) {
-    return { ...best, reason: 'Discarding it leaves you one tile from winning.' };
-  }
-  const tile = bestDiscard(hand);
-  const counts = countTiles(hand);
-  let reason;
-  if (isHonor(tile)) {
-    reason = 'A single wind or dragon cannot join a sequence, so it only helps if you draw two more.';
-  } else {
-    const n = parseInt(tile.slice(1));
-    const near = [-2, -1, 1, 2].some(d => counts[tile[0] + (n + d)]);
-    if (!near && (n === 1 || n === 9)) reason = 'A lone 1 or 9 sits at the end of its suit, so few tiles connect to it.';
-    else if (!near) reason = 'Nothing else in your hand is close enough to connect with it.';
-    else reason = 'It connects to less of your hand than anything else.';
-  }
-  return { tile, waits: [], reason };
-}

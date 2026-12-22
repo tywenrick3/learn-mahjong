@@ -299,6 +299,7 @@ const motion = (() => {
     if (air) air.replaceChildren();
   }
   const reset = () => { stop(); seen = null; };
+  const jump = v => { stop(); seen = picture(v); }; // the next picture is not a move: just show it
 
-  return { before, after, release, mount, reset, DEAL_MS, busy: () => Boolean(dealing) || clear > performance.now() };
+  return { before, after, release, mount, reset, jump, DEAL_MS, busy: () => Boolean(dealing) || clear > performance.now() };
 })();

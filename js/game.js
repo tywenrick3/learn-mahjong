@@ -95,6 +95,23 @@ class MahjongEngine {
     };
   }
 
+  // Taking a discard back, when you play alone: keep the table as it is before
+  // the discard, and put it back later. Timers from the undone moves are dropped.
+  save() {
+    const { roundNum, wall, players, scores, current, phase, claim, lastDiscard, drawnTile } = this;
+    return JSON.stringify({ roundNum, wall, players, scores, current, phase, claim, lastDiscard, drawnTile });
+  }
+
+  restore(saved) {
+    const s = JSON.parse(saved);
+    if (this.roundOver || s.roundNum !== this.roundNum) return false;
+    this.gen++;
+    this.turn++;
+    Object.assign(this, s);
+    this.render();
+    return true;
+  }
+
   later(fn, ms) {
     const gen = this.gen;
     setTimeout(() => { if (gen === this.gen) fn(); }, ms);

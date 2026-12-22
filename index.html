@@ -38,7 +38,17 @@
         <div id="board"></div>
       </div>
       <aside class="side">
-        <section class="panel lk-paper" id="coach" aria-live="polite"></section>
+        <section class="panel lk-paper" id="coach">
+          <div class="panel-head"><h2>Coach</h2>
+            <label class="switch"><input type="checkbox" id="sound-toggle"> Sound</label></div>
+          <div id="coach-says" aria-live="polite"></div>
+          <label class="help">Help
+            <select id="help">
+              <option value="guided">Show me good moves</option>
+              <option value="quiet">Only when I ask</option>
+              <option value="off">Off</option>
+            </select></label>
+        </section>
         <section class="panel log-panel">
           <h2>What happened</h2>
           <div id="log"></div>
@@ -53,6 +63,7 @@
   <script src="js/tutorial.js"></script>
   <script src="js/sound.js" data-game="mahjong"></script>
   <script src="js/motion.js"></script>
+  <script src="js/coach.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/net.js"></script>
   <script src="js/lobby.js"></script>

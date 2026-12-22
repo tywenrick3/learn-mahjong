@@ -15,7 +15,9 @@ const ui = {
   remote: null,   // set when the game runs in someone else's browser: sends them our actions
   inited: false,
   logEl: null,
-  hints: true,
+  shared: false,  // other people are at this table
+  asked: { key: '', step: 0 }, // how far you have gone with hints this turn
+  said: null,     // the coach's comment on your last discard: { kind, text, back, turn }
 
   init(logEl) {
     if (this.inited) return;
@@ -30,12 +32,23 @@ const ui = {
       this.send(act === 'discard' ? { type: 'discard', tile: el.dataset.tile } : act);
     });
     motion.mount(board, tile => this.send({ type: 'discard', tile }));
-    document.getElementById('coach').addEventListener('change', e => {
-      if (e.target.id === 'sound-toggle') { sfx.prefs.on = e.target.checked; sfx.save(); }
-      if (e.target.id === 'hint-toggle') {
-        this.hints = e.target.checked;
-        this.renderBoard(this.state);
-      }
+    const sound = document.getElementById('sound-toggle'), help = document.getElementById('help');
+    sound.checked = sfx.prefs.on;
+    sound.addEventListener('change', () => { sfx.prefs.on = sound.checked; sfx.save(); });
+    help.value = coach.prefs.help;
+    help.addEventListener('change', () => {
+      coach.setHelp(help.value);
+      this.asked = { key: '', step: 0 };
+      this.said = null;
+      if (this.state) this.renderBoard(this.state);
+    });
+    document.getElementById('coach-says').addEventListener('click', e => {
+      const b = e.target.closest('[data-coach]');
+      if (!b) return;
+      if (b.dataset.coach === 'back') { this.takeBack(); return; }
+      this.asked.step++;
+      this.renderBoard(this.state);
+      (document.querySelector('#coach-says [data-coach="hint"]') || document.querySelector('#board .hand .suggest'))?.focus({ preventScroll: true });
     });
   },
 
@@ -46,6 +59,7 @@ const ui = {
     this.seat = 0;
     this.remote = null;
     this.shared = Boolean(opts.onState);
+    this.said = null;
     motion.reset();
     this.engine = new MahjongEngine({
       seats: opts.seats,
@@ -65,8 +79,49 @@ const ui = {
 
   // Everything the player does goes through here, as (seat, action).
   send(action) {
+    const before = this.said;
+    if (action.type === 'discard') this.said = this.review(action.tile);
+    else if (action === 'next') this.said = null;
     if (this.remote) { this.remote(action); return true; }
-    return this.engine ? this.engine.act(this.seat, action) : false;
+    const ok = this.engine ? this.engine.act(this.seat, action) : false;
+    if (!ok) this.said = before;
+    return ok;
+  },
+
+  // ---- the coach's view of your turn ----
+  myTurn(v) { return v.phase === 'discard' && v.current === this.seat && !v.roundOver; },
+
+  // Your choices this turn, best first. Worked out once per hand.
+  choices(v) {
+    const you = v.players[this.seat], key = [v.roundNum, v.wallLeft, you.discards.length, you.melds.length, ...you.hand].join();
+    if (this.asked.key !== key) this.asked = { key, step: coach.opening(), list: coach.judge(you.hand, t => this.unseen(v, t), you.seatWind) };
+    return this.asked.list;
+  },
+
+  review(tile) {
+    const v = this.state;
+    if (!v || !this.myTurn(v) || coach.prefs.help === 'off') return null;
+    const you = v.players[this.seat], list = this.choices(v), mine = list.find(c => c.tile === tile);
+    if (!mine) return null;
+    const step = this.asked.step;
+    let said = coach.review(list, tile, you.hand, { melds: you.melds, others: v.players.filter((p, i) => i !== this.seat) });
+    if (said && said.kind === 'good' && step > 2) said = null; // no praise for taking the answer
+    const fine = mine === list[0] || (mine.away === list[0].away && mine.count >= list[0].worth * .7);
+    if (coach.learned(step, fine)) {
+      document.getElementById('help').value = 'quiet';
+      if (!said || said.kind === 'good') said = { kind: 'good', text: 'You’re finding these yourself now, so I’ll go quiet. Ask for a hint whenever you want one.' };
+    }
+    if (!said) return null;
+    const back = said.kind === 'costly' && this.engine && !this.shared ? { table: this.engine.save(), tile } : null;
+    return { ...said, back, turn: you.discards.length, round: v.roundNum };
+  },
+
+  takeBack() {
+    const back = this.said && this.said.back;
+    if (!back || !this.engine || this.engine.roundOver) return;
+    this.said = null;
+    motion.jump({ ...this.state, ...JSON.parse(back.table) });
+    if (this.engine.restore(back.table)) this.engine.say(this.seat, `You take back ${tileName(back.tile)}.`, null);
   },
 
   // Log entries carry two wordings; show the one meant for this seat.
@@ -145,7 +200,9 @@ const ui = {
     const you = engine.players[me];
     const myTurn = engine.phase === 'discard' && engine.current === me && !engine.roundOver;
     const canTsumo = myTurn && engine.drawnTile && isWinningHand(you.hand);
-    const advice = myTurn && !canTsumo ? discardAdvice(you.hand) : null;
+    const list = myTurn && !canTsumo && coach.prefs.help !== 'off' ? this.choices(engine) : null;
+    const step = list ? this.asked.step : 0;
+    const marked = step > 2 ? [list[0].tile] : step === 2 ? list.slice(0, 3).map(c => c.tile) : [];
 
     // --- your hand: sorted, with the tile you just drew set apart on the right ---
     let handTiles = sortHand(you.hand);
@@ -154,17 +211,18 @@ const ui = {
       drawn = engine.drawnTile;
       handTiles.splice(handTiles.indexOf(drawn), 1);
     }
-    let suggestMarked = false;
     const handTile = (t, isDrawn) => {
       const cls = [];
       if (isDrawn) cls.push('drawn');
-      if (this.hints && advice && advice.tile === t && !suggestMarked) { cls.push('suggest'); suggestMarked = true; }
+      if (marked.includes(t)) { // one copy of each
+        marked.splice(marked.indexOf(t), 1);
+        cls.push(step > 2 ? 'suggest' : 'maybe');
+      }
       if (engine.winner && engine.winner.idx === me && engine.winner.tile === t && isDrawn) cls.push('last');
       return myTurn
         ? tileHTML(t, { tag: 'button', cls, attrs: 'data-act="discard"' })
         : tileHTML(t, { cls });
     };
-    // mark the suggestion on the drawn tile last, so the sorted hand gets priority only if it matches
     const handHTML = handTiles.map(t => handTile(t, false)).join('') + (drawn ? handTile(drawn, true) : '');
 
     // --- action bar ---
@@ -226,7 +284,7 @@ const ui = {
         ${engine.roundOver ? this.renderResult(engine) : ''}
       </div>`;
 
-    this.renderCoach(engine, { myTurn, canTsumo, advice, claim });
+    this.renderCoach(engine, { canTsumo, list, step, claim });
     const wait = motion.after(engine);
     if (engine.roundOver) this.showResult(wait);
   },
@@ -273,36 +331,53 @@ const ui = {
       </div></div>`;
   },
 
-  renderCoach(engine, { myTurn, canTsumo, advice, claim }) {
-    const el = document.getElementById('coach');
-    const you = engine.players[this.seat];
-    const waitList = waits => waits.map(t =>
-      `<span class="wait">${tileHTML(t)}<small>${this.unseen(engine, t)} left</small></span>`).join('');
+  renderCoach(engine, { canTsumo, list, step, claim }) {
+    const el = document.getElementById('coach-says');
+    const you = engine.players[this.seat], off = coach.prefs.help === 'off';
+    const waitList = waits => `<div class="waits">${waits.map(t =>
+      `<span class="wait">${tileHTML(t)}<small>${this.unseen(engine, t)} left</small></span>`).join('')}</div>`;
+    const button = label => `<button type="button" class="lk-btn" data-coach="hint">${label}</button>`;
+
+    // What it said about your last discard stays until your next turn, or
+    // until your next discard if you can still take that one back
+    let said = this.said;
+    if (said && (said.round !== engine.roundNum || engine.roundOver || (list && !said.back))) said = this.said = null;
+    const comment = said ? `<div class="said"><p>${said.text}</p>${said.back ? '<button type="button" class="lk-btn" data-coach="back">Take it back</button>' : ''}</div>` : '';
+
     let text;
     if (engine.roundOver) {
       text = engine.winner
         ? `<p>Look at the winning hand: four sets and a pair. The table shows why it scored what it did.</p>`
         : `<p>A drawn round is common. Deal again and keep building sets.</p>`;
-    } else if (!this.hints) {
-      text = `<p>Hints are off. Turn them on if you get stuck.</p>`;
+    } else if (off) {
+      text = `<p>The coach is off.</p>`;
+    } else if (canTsumo || (claim && claim.options.ron)) {
+      text = `<p><strong>Your hand is complete:</strong> four sets and a pair.</p>`;
     } else if (claim) {
-      text = claim.options.ron
-        ? `<p><strong>Take the win.</strong> That discard gives you four sets and a pair.</p>`
-        : `<p>Pon gives you a finished set straight away, but your hand is no longer concealed, which scores one han less. It is usually worth it for dragons and your own wind (${this.windOf(you).name}).</p>`;
-    } else if (canTsumo) {
-      text = `<p><strong>Your hand is complete.</strong> Declare the win.</p>`;
-    } else if (myTurn && advice) {
-      text = `<p>Try discarding <span class="inline-tile">${tileHTML(advice.tile)}</span> <strong>${tileName(advice.tile)}</strong>. ${advice.reason}</p>`;
-      if (advice.waits.length) text += `<p>You would then win on:</p><div class="waits">${waitList(advice.waits)}</div>`;
+      const key = `claim ${engine.roundNum} ${engine.wallLeft} ${claim.from} ${claim.tile}`;
+      if (this.asked.key !== key) this.asked = { key, step: coach.prefs.help === 'guided' ? 1 : 0 };
+      text = `<p>Taking it gives you a finished set, but everyone sees it, and a hidden hand scores one han more.</p>` + (this.asked.step
+        ? `<p><strong>${coach.claimAdvice(you.hand, claim.tile, t => this.unseen(engine, t), you.seatWind, you.melds.length)}</strong></p>`
+        : button('Should I take it?'));
+    } else if (list) {
+      const best = list[0];
+      if (step > 2) {
+        text = `<p>Try discarding <span class="inline-tile">${tileHTML(best.tile)}</span> <strong>${tileName(best.tile)}</strong>. ${coach.reason(best, you.hand)}</p>` +
+          (best.away === 0 ? `<p>You would then win on:</p>${waitList(best.helps.map(h => h.tile))}` : '');
+      } else if (step === 2) {
+        text = `<p>It’s one of the ${Math.min(3, list.length) === 3 ? 'three' : 'two'} marked tiles. Which does your hand need least?</p>${button('Show me')}`;
+      } else if (step === 1) {
+        text = `<p>${coach.nudge(list, you.hand)}</p>${button('Narrow it down')}`;
+      } else {
+        text = `<p>${coach.describe(you.hand, you.melds.length)}</p>${button('Give me a hint')}`;
+      }
     } else {
       const waits = waitsFor(you.hand);
       text = waits.length
-        ? `<p><strong>You are one tile away.</strong> You win if you draw one of these, or if anyone discards one:</p><div class="waits">${waitList(waits)}</div>`
-        : `<p>Watch what the others throw away. If someone discards a tile you hold two of, you can call pon.</p>`;
+        ? `<p><strong>You are one tile away.</strong> You win if you draw one of these, or if anyone discards one:</p>${waitList(waits)}`
+        : comment ? '' : `<p>Watch what the others throw away. If someone discards a tile you hold two of, you can call pon.</p>`;
     }
-    el.innerHTML = `<div class="panel-head"><h2>Coach</h2>
-        <span class="switches"><label class="switch"><input type="checkbox" id="sound-toggle" ${sfx.prefs.on ? 'checked' : ''}> Sound</label>
-        <label class="switch"><input type="checkbox" id="hint-toggle" ${this.hints ? 'checked' : ''}> Hints</label></span>
-      </div>${text}`;
+    const html = comment + text;
+    if (this.coachHTML !== html) { el.innerHTML = html; this.coachHTML = html; } // leave it alone while nothing changes
   },
 };
