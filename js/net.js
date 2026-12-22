@@ -1,5 +1,8 @@
 // net.js — talks to the relay on the server so browsers at one table can
-// exchange messages. It knows nothing about mahjong.
+// exchange messages. It knows nothing about the games.
+
+// The relay sits next to this script's folder, whichever page is asking.
+const NET_ROOT = typeof document === 'undefined' ? '' : new URL('../', document.currentScript.src).href;
 
 const net = {
   code: null,
@@ -23,7 +26,7 @@ const net = {
     return key;
   },
 
-  url(what) { return `api/rooms/${this.code}/${what}?key=${this.key}`; },
+  url(what) { return `${NET_ROOT}api/rooms/${this.code}/${what}?key=${this.key}`; },
 
   // handlers: { onOpen(), onRoster(), onMessage(from, data), onDown() }
   join(code, handlers) {

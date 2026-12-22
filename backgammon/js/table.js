@@ -1,0 +1,202 @@
+// table.js — a game between two people in different browsers.
+//
+// Both browsers keep the whole game and check everything against the rules.
+// The player on turn makes a move and tells the other ("act"). Dice are rolled
+// by one browser, the keeper: the relay's host, or whoever is left if the host
+// is away. Acts are numbered, so when one goes missing (a dropped connection, a
+// reload) the browsers notice, say hello again, and the newer table wins. There is
+// no drawing here: the page is told what happened through `view`:
+//   jump()                  the table is new or was caught up: draw it as it is
+//   show(act, mine, before) one act to animate; returns a promise
+//   refresh()               names, connection or waiting changed
+
+(() => {
+  const inNode = typeof module !== 'undefined';
+  const Game = inNode ? require('./game.js').BackgammonGame : BackgammonGame;
+  const clean = name => String(name || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || 'Friend';
+  const whole = n => Number.isInteger(n) && n >= 0;
+  const flickOf = f => f && [f.x, f.y].every(v => Number.isFinite(v) && Math.abs(v) < 20000) ? { x: Math.round(f.x), y: Math.round(f.y) } : null;
+  const PATIENCE = 4000; // how long to wait for the keeper's dice before asking for the table again
+
+  class Table {
+    // net: js/net.js, already given a code. keep(packed): save it for a reload.
+    constructor({ net, name, view, random = Math.random, keep = () => {}, saved = null }) {
+      Object.assign(this, { net, view, random, keep });
+      this.name = clean(name);
+      this.t = saved && Table.read(saved, random); // { id, n, seats, game, opening, again, score }
+      this.full = false;    // both places are taken by other people
+      this.down = true;     // not connected to the relay
+      this.asking = null;   // waiting for the keeper to roll for us
+      this.greet = true;
+      this.queue = Promise.resolve();
+    }
+
+    // Hand these to net.join
+    handlers() {
+      return {
+        onOpen: () => { this.greet = true; },
+        onDown: () => { this.down = true; this.view.refresh(); },
+        onRoster: () => this.roster(),
+        onMessage: (from, m) => { if (m && m.type === 'bg') this.queue = this.queue.then(() => this.hear(from, m)).catch(err => console.error(err)); },
+      };
+    }
+
+    stop() { this.gone = true; clearTimeout(this.asking); }
+
+    // ---- who is here ----
+    get me() { return this.t ? this.t.seats.findIndex(s => s && s.cid === this.net.id) : -1; }
+    here(i) { const s = this.t && this.t.seats[i]; return Boolean(s && this.net.peers.includes(s.cid)); }
+    get playing() { return Boolean(this.t && this.t.game && this.me >= 0); }
+
+    keeper() {
+      if (!this.t) return this.net.host;
+      const at = [0, 1].filter(i => this.here(i)).map(i => this.t.seats[i].cid);
+      return at.includes(this.net.host) ? this.net.host : at[0];
+    }
+    get keeping() { return this.keeper() === this.net.id; }
+
+    roster() {
+      this.down = false;
+      if (!this.t && this.net.isHost()) this.set({ id: this.newId(), n: 0, seats: [{ cid: this.net.id, name: this.name }, null], game: null, opening: false, again: [false, false], score: [0, 0] });
+      if (this.greet) { this.greet = false; this.hello(); }
+      this.view.refresh();
+    }
+
+    newId() { return Math.floor(this.random() * 1e12); }
+    say(to, what, more) { this.net.send(to, { type: 'bg', do: what, ...more }); }
+    hello(to = null) { this.say(to, 'hello', { name: this.name, table: this.t && this.pack() }); }
+    tell(to = null) { this.say(to, 'table', { table: this.pack() }); }
+    set(t) { this.t = t; this.save(); }
+    save() { this.keep(this.pack()); }
+
+    pack() {
+      const { id, n, seats, game, opening, again, score } = this.t;
+      return { id, n, seats, opening, again, score, game: game && game.pack() };
+    }
+
+    // The other browser's table: check all of it before using it.
+    static read(d, random) {
+      if (!d || !whole(d.id) || !whole(d.n) || !Array.isArray(d.seats) || d.seats.length !== 2) return null;
+      const seats = d.seats.map(s => s && typeof s.cid === 'string' ? { cid: s.cid, name: clean(s.name) } : null);
+      const game = d.game ? Game.unpack(d.game, { random }) : null;
+      if ((d.game && !game) || !seats.some(Boolean)) return null;
+      const score = [0, 1].map(i => (Array.isArray(d.score) && whole(d.score[i]) ? d.score[i] : 0));
+      const again = [0, 1].map(i => Boolean(Array.isArray(d.again) && d.again[i]));
+      return { id: d.id, n: d.n, seats, game, opening: Boolean(d.opening), again, score };
+    }
+
+    take(t) {
+      const plain = x => JSON.stringify(x.game && x.game.pack());
+      const same = this.t && this.t.id === t.id && this.t.n === t.n && plain(this.t) === plain(t);
+      if (same) t.game = this.t.game; // nothing to redraw
+      this.set(t);
+      this.full = this.me < 0;
+      this.unask();
+      if (same) this.view.refresh(); else this.view.jump();
+    }
+
+    // ---- what the others say, one at a time and in order ----
+    async hear(from, m) {
+      if (this.gone) return;
+      if (m.do === 'full') { if (!this.playing) { this.full = true; this.view.refresh(); } return; }
+      const seat = this.t ? this.t.seats.findIndex(s => s && s.cid === from) : -1;
+      if (m.do === 'hello') { this.welcome(from, seat, m); return; }
+      if (m.do === 'table') {
+        const t = Table.read(m.table, this.random);
+        if (!t) return;
+        const known = this.t && t.id === this.t.id, boss = from === this.keeper();
+        if (known && t.n < this.t.n) { if (boss) this.tell(from); return; } // never swap a newer table for an older one
+        if (!this.t || boss || (known && t.n > this.t.n && seat >= 0)) this.take(t);
+        return;
+      }
+      if (seat < 0 || !this.playing) return;
+      if (m.do === 'again') { if (this.keeping) this.rematch(seat); return; }
+      if (m.do !== 'ask' && m.do !== 'act') return;
+      if (m.n !== this.t.n || m.id !== this.t.id) { this.hello(from); return; } // one of us missed something
+      const g = this.t.game, rolls = m.what === 'open' ? this.t.opening : !this.t.opening && g.phase === 'roll';
+      if (m.do === 'ask') {
+        if (this.keeping && rolls && (m.what === 'open' || g.turn === seat)) await this.throwFor(seat, m.what, flickOf(m.flick));
+        return;
+      }
+      const thrown = m.what === 'open' || m.what === 'roll', by = thrown ? (m.by === 0 ? 0 : 1) : seat;
+      if (thrown ? from !== this.keeper() : g.turn !== seat) return;
+      const act = { what: m.what, by, dice: m.dice, from: m.from, to: m.to, flick: flickOf(m.flick) };
+      const before = g.board(this.me);
+      if (!this.apply(act)) { this.hello(from); return; }
+      this.unask();
+      await this.view.show(act, by === this.me, before);
+    }
+
+    welcome(from, seat, m) {
+      const theirs = m.table && Table.read(m.table, this.random);
+      if (!this.t) return;
+      if (theirs && seat >= 0 && theirs.id === this.t.id && theirs.n > this.t.n) { this.take(theirs); return; }
+      if (this.keeping) {
+        if (seat < 0) { // a new face: an empty place, or one whose player has gone
+          seat = [0, 1].find(i => this.t.seats[i] === null);
+          if (seat === undefined) seat = [0, 1].find(i => !this.here(i));
+          if (seat === undefined) { this.say(from, 'full'); return; }
+        }
+        this.t.seats[seat] = { cid: from, name: clean(m.name) };
+        if (this.t.seats.every(Boolean) && !this.t.game) this.deal(); else { this.save(); this.view.refresh(); }
+        this.tell();
+      } else if (theirs && theirs.id === this.t.id && theirs.n < this.t.n) this.tell(from);
+    }
+
+    // ---- playing ----
+    deal() {
+      Object.assign(this.t, { id: this.newId(), n: 0, game: new Game({ random: this.random }), opening: true, again: [false, false] });
+      this.save();
+      this.view.jump();
+    }
+
+    apply({ what, dice, from, to }) {
+      const t = this.t, g = t.game;
+      if (t.opening !== (what === 'open')) return false;
+      if (what === 'open') t.opening = false;
+      else if (what === 'roll' ? !g.roll(dice) : what === 'play' ? !g.play(from, to) : what === 'undo' ? !g.undo() : what === 'finish' ? !g.finish() : true) return false;
+      if (what === 'finish' && g.phase === 'over') t.score[g.result.winner]++;
+      t.n++;
+      this.save();
+      return true;
+    }
+
+    // Our own move, already checked by the page: what is 'play', 'undo' or 'finish'
+    act(what, more) {
+      const { n, id } = this.t;
+      if (this.t.game.turn !== this.me || !this.apply({ what, ...more })) return false;
+      this.say(null, 'act', { what, n, id, ...more });
+      return true;
+    }
+
+    // Throw the dice: the keeper rolls, everyone else asks the keeper
+    roll(flick) {
+      const what = this.t.opening ? 'open' : 'roll', { n, id, game } = this.t;
+      if (this.asking || (what === 'roll' && (game.turn !== this.me || game.phase !== 'roll'))) return;
+      if (this.keeping) { this.queue = this.queue.then(() => this.t.n === n && this.throwFor(this.me, what, flickOf(flick))); return; }
+      this.say(this.keeper(), 'ask', { what, n, id, flick: flickOf(flick) });
+      this.asking = setTimeout(() => { this.asking = null; this.hello(); this.view.refresh(); }, PATIENCE);
+      this.view.refresh();
+    }
+    unask() { clearTimeout(this.asking); this.asking = null; }
+
+    async throwFor(by, what, flick) {
+      const { n, id, game } = this.t, dice = what === 'roll' ? game.rollDice() : undefined;
+      const act = { what, by, dice, flick };
+      if (!this.apply(act)) return;
+      this.say(null, 'act', { ...act, n, id });
+      await this.view.show(act, by === this.me, null);
+    }
+
+    again() { if (this.keeping) this.rematch(this.me); else { this.say(this.keeper(), 'again'); this.t.again[this.me] = true; this.view.refresh(); } }
+    rematch(seat) {
+      if (!this.t.game || this.t.game.phase !== 'over') return;
+      this.t.again[seat] = true;
+      if (this.t.again.every(Boolean)) this.deal(); else { this.save(); this.view.refresh(); }
+      this.tell();
+    }
+  }
+
+  if (inNode) module.exports = { Table };
+  else globalThis.Table = Table;
+})();

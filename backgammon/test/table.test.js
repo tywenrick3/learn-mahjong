@@ -1,0 +1,109 @@
+// Two people at a table, with messages lost, connections dropped and pages
+// reloaded. Run from the project folder:  node backgammon/test/table.test.js
+const { Table } = require('../js/table.js');
+const { BackgammonGame } = require('../js/game.js');
+let failures = 0;
+const GAMES = Number(process.argv[2]) || 60;
+const assert = (ok, msg) => { if (!ok) failures++; console.log(ok ? 'ok:' : 'FAILED:', msg); };
+function seeded(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const settle = async () => { for (let i = 0; i < 25; i++) await Promise.resolve(); await new Promise(r => setImmediate(r)); };
+
+// A stand-in for the relay in server.py and js/net.js
+class Relay {
+  constructor() { this.nets = new Map(); this.host = null; }
+  roster() { for (const n of this.nets.values()) { n.peers = [...this.nets.keys()]; n.host = this.host; } for (const n of [...this.nets.values()]) n.h.onRoster(); }
+  net(id) {
+    const relay = this;
+    return { id, peers: [], host: null, h: null, box: [],
+      isHost() { return this.host === this.id; },
+      up() { if (relay.nets.has(id)) return; if (!relay.nets.size) relay.host = id; relay.nets.set(id, this); this.h.onOpen(); relay.roster(); for (const m of this.box.splice(0)) this.pass(m); },
+      down() { relay.nets.delete(id); this.h.onDown(); relay.roster(); },
+      send(to, data) { const m = { to, data: JSON.parse(JSON.stringify(data)) }; if (relay.nets.has(id)) this.pass(m); else this.box.push(m); },
+      pass({ to, data }) { for (const [pid, n] of relay.nets) if (pid !== id && (to === null || to === pid)) n.h.onMessage(id, data); } };
+  }
+}
+function person(relay, id, name, random, saved = null) {
+  const p = { id, name, random, jumps: 0, shown: [], saved, net: relay.net(id) };
+  p.sit = () => {
+    p.table = new Table({ net: p.net, name, random, saved: p.saved, keep: t => { p.saved = JSON.parse(JSON.stringify(t)); },
+      view: { jump: () => p.jumps++, refresh() {}, show: async (act, mine) => { p.shown.push([act.what, mine]); } } });
+    p.net.h = p.table.handlers();
+    p.net.up();
+  };
+  p.reload = () => { p.table.stop(); if (relay.nets.has(id)) p.net.down(); p.net.box = []; p.sit(); };
+  return p;
+}
+// One thing the player on turn could do
+function step(p, random) {
+  const t = p.table, g = t.t && t.t.game;
+  if (!t.playing || t.asking || g.phase === 'over') return false;
+  if (t.t.opening) { t.roll({ x: 900, y: -100 }); return true; }
+  if (g.turn !== t.me) return false;
+  if (g.phase === 'roll') { t.roll(null); return true; }
+  if (g.steps.length && random() < .08) return t.act('undo');
+  const o = g.options();
+  if (!o.length) return t.act('finish');
+  const s = o[Math.floor(random() * o.length)];
+  return t.act('play', { from: s.from, to: s.to });
+}
+const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.table.pack());
+
+(async () => {
+  // --- packing ---
+  { const r = seeded(3), g = new BackgammonGame({ random: r });
+    while (g.phase !== 'over') { if (g.phase === 'roll') g.roll(); while (!g.canFinish()) { const o = g.options(), s = o[Math.floor(r() * o.length)]; g.play(s.from, s.to); } g.finish(); }
+    const packed = JSON.parse(JSON.stringify(g.pack())), t0 = Date.now(), back = BackgammonGame.unpack(packed);
+    assert(back && JSON.stringify(back.toJSON()) === JSON.stringify(g.toJSON()), `a ${g.record.length}-turn game packs into ${JSON.stringify(packed).length} bytes and comes back the same (${Date.now() - t0} ms)`);
+    packed.turns[4][2] = 26; assert(BackgammonGame.unpack(packed) === null, 'an illegal step is refused');
+    assert(BackgammonGame.unpack({ opening: [6, 1], turns: [], now: [5, 5] }) === null, 'the first turn must use the opening dice'); }
+
+  // --- sitting down ---
+  { const r = seeded(1), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', '<b>Ben', r), c = person(relay, 'C', 'Cy', r);
+    a.sit(); await settle(); assert(!a.table.playing, 'one person waits');
+    b.sit(); await settle(); assert(a.table.playing && b.table.playing && equal(a, b) && a.table.me === 0 && b.table.me === 1, 'a second person starts the game');
+    assert(a.table.t.seats[1].name === 'bBen', 'names are cleaned');
+    c.sit(); await settle(); assert(c.table.full && !c.table.playing, 'a third person is told the table is full');
+    b.table.roll({ x: 1000, y: 5 }); await settle();
+    assert(a.shown.join() === 'open,false' && b.shown.join() === 'open,true' && equal(a, b), 'the opening throw is seen by both');
+    const turn = a.table.t.game.turn, off = [a, b][1 - turn];
+    off.net.send(null, { type: 'bg', do: 'act', what: 'finish', n: off.table.t.n, id: off.table.t.id });
+    const s = [a, b][turn].table.t.game.options()[0];
+    off.net.send(null, { type: 'bg', do: 'act', what: 'play', from: s.from, to: s.to, n: off.table.t.n, id: off.table.t.id });
+    c.net.send(null, { type: 'bg', do: 'act', what: 'play', from: s.from, to: s.to, n: off.table.t.n, id: off.table.t.id });
+    await settle(); assert(!a.table.t.game.steps.length && !b.table.t.game.steps.length, 'nobody can move out of turn, or from outside');
+    const on = [a, b][turn]; on.net.send(null, { type: 'bg', do: 'act', what: 'play', from: 3, to: 1, n: on.table.t.n, id: on.table.t.id }); await settle();
+    assert(!off.table.t.game.steps.length && equal(a, b), 'an illegal move is refused');
+    b.net.down(); await settle(); c.net.down(); c.sit(); await settle();
+    assert(c.table.playing && c.table.me === 1 && equal(a, c), 'an empty place can be taken, and the game goes on'); }
+
+  // --- whole games through trouble ---
+  let trouble = 0, done = 0, stuck = 0, differ = 0;
+  for (let seed = 0; seed < GAMES; seed++) {
+    const r = seeded(100 + seed), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r), both = [a, b];
+    a.sit(); b.sit(); await settle();
+    let idle = 0, i = 0;
+    for (; i < 6000 && !both.every(p => p.table.t && p.table.t.game.phase === 'over'); i++) {
+      const x = r();
+      if (x < .02) { const p = both[r() < .5 ? 0 : 1]; trouble++; if (r() < .5) p.reload(); else if (relay.nets.has(p.id)) { p.net.down(); p.back = 1 + Math.floor(r() * 6); } }
+      for (const p of both) if (p.back && !--p.back) p.net.up();
+      const moved = both.map(p => step(p, r)).some(Boolean);
+      await settle();
+      idle = moved ? 0 : idle + 1;
+      if (idle > 12) for (const p of both) if (p.table.asking) { p.table.unask(); p.table.hello(); } // what the timer does
+      if (idle > 60) break;
+    }
+    for (const p of both) if (!relay.nets.has(p.id)) p.net.up();
+    await settle();
+    if (both.every(p => p.table.t.game.phase === 'over')) done++; else stuck++;
+    if (!equal(a, b)) differ++;
+    if (seed < 4) { // and another
+      a.table.again(); await settle(); const waits = a.table.t.game.phase === 'over' && b.table.t.again[0];
+      b.table.again(); await settle();
+      if (!(waits && a.table.t.opening && equal(a, b) && a.table.t.score[0] + a.table.t.score[1] === 1)) { failures++; console.log('FAILED: rematch', seed); }
+    }
+    both.forEach(p => p.table.stop());
+  }
+  assert(done === GAMES && !stuck && !differ, `${GAMES} games finished the same on both sides through ${trouble} dropouts and reloads (${stuck} stuck, ${differ} different)`);
+  console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
+  process.exit(failures ? 1 : 0);
+})();

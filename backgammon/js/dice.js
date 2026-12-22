@@ -173,7 +173,7 @@ const dice = (() => {
     const thrown = list.map((d, i) => {
       const left = !d.mine;
       const at = from ? from[i] : { x: left ? 70 : 880, y: 300 + i * 80 };
-      let v = d.mine ? flick : null, speed = v ? Math.hypot(v.x, v.y) : 0;
+      let v = d.flick || (d.mine ? flick : null), speed = v ? Math.hypot(v.x, v.y) : 0;
       if (speed < 120) { const a = (Math.random() - .5) * 1.1; v = { x: (left ? 1 : -1) * Math.cos(a), y: Math.sin(a) }; speed = 1; }
       const want = speed === 1 ? 1050 + Math.random() * 250 : Math.min(1900, Math.max(750, speed));
       const a = (Math.random() - .5) * .3, k = want / speed;

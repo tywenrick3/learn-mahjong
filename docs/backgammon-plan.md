@@ -48,8 +48,10 @@ mover travels from 24 down to 1. After a turn the position is flipped.
 4. **Review.** Win-chance graph, a grade for each move, the reason, luck shown
    apart from skill, and "try again" on the three worst moves.
    *Done when* a finished game can be reviewed start to finish. Show friends here.
-5. **Friend tables.** Two seats through the existing relay. The host's browser
-   rolls the dice, which is fine among friends but is not cheat-proof.
+5. **Friend tables.** Done. `js/table.js` keeps the whole game in both
+   browsers, checks every move, and recovers from dropouts; `js/friends.js` is
+   the invitation. One browser rolls the dice, which is fine among friends but
+   is not cheat-proof. The coach stays out of friend games.
 6. **Lessons**, in the same format as mahjong's.
 7. **Doubling cube**, with review of double and take decisions.
 8. **Later:** habits across games, AI follow-up questions, and a similar review

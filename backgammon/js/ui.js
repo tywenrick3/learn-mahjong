@@ -1,5 +1,6 @@
-// ui.js — runs a game against the computer: taps, the computer's turns, the
-// coach, and saving. Player 0 is the person, player 1 the computer.
+// ui.js — runs a game: taps, the computer's turns, the coach, and saving.
+// Against the computer you are player 0. Against a friend you are `me`, and
+// friends.js passes the moves back and forth.
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -21,6 +22,9 @@ const ui = {
   thinking: null,   // the engine's answer for the person's current roll
   opening: false,   // a new game is waiting for its first roll
   rolling: false,   // dice are in the air
+  me: 0,            // which player is at this screen
+  table: null,      // set while playing a friend (table.js)
+  hold: false,      // the board is only a backdrop for an invitation
   run: 0,           // goes up with every new game, so an old computer turn stops
 
   start() {
@@ -38,7 +42,7 @@ const ui = {
     dice.mount($('over'), toBoard);
     drag.mount($('board'), $('drag-layer'), toBoard, {
       targets: i => this.ready() ? this.game.options().filter(o => o.from === i).map(o => o.to) : [],
-      position: () => this.game.board(),
+      position: () => this.game.board(this.me),
       drop: (i, to, at) => this.move(i, to, at),
     });
     $('board').addEventListener('pointerdown', () => dice.skip());
@@ -54,6 +58,16 @@ const ui = {
       if (b) this[b.dataset.do]();
     });
 
+    // out of sight nothing is drawn, so do not wait for a throw to finish
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.rolling) dice.clear(); });
+    if (friends.arrive()) return; // came by a friend's link
+    this.solo();
+  },
+
+  // Back to the game against the computer, where you left it
+  solo() {
+    Object.assign(this, { table: null, me: 0, hold: false });
+    document.body.classList.remove('with-friend');
     const saved = store.get('ts-bg-game');
     const game = saved && BackgammonGame.fromJSON(saved);
     if (game && game.phase !== 'over') this.open(game); else this.newGame();
@@ -72,12 +86,19 @@ const ui = {
     this.next();
   },
 
-  save() { store.set('ts-bg-game', this.game.toJSON()); },
+  save() { if (!this.table && !this.hold) store.set('ts-bg-game', this.game.toJSON()); }, // a table keeps itself
+
+  // An empty board behind an invitation
+  backdrop() {
+    document.body.classList.add('with-friend');
+    Object.assign(this, { table: null, me: 0, hold: true });
+    this.open(new BackgammonGame(), true);
+  },
 
   // Whatever should happen by itself now
   next() {
     const g = this.game;
-    if (g.phase === 'over' || this.opening) return;
+    if (g.phase === 'over' || this.opening || this.table) return;
     if (g.turn === 1) this.computerTurn();
     else if (g.phase === 'move') this.study();
   },
@@ -90,14 +111,15 @@ const ui = {
   },
 
   // ---- the person's turn ----
-  mine() { return this.game.turn === 0; },
-  ready() { return this.mine() && this.game.phase === 'move' && !this.opening && !this.rolling; },
+  mine() { return this.game.turn === this.me; },
+  ready() { return this.mine() && this.game.phase === 'move' && !this.opening && !this.rolling && !this.hold; },
 
   // flick: how the dice were thrown, or nothing for the button. It changes how
   // they travel, never what they show: the game picks the numbers.
   async roll(flick) {
     const g = this.game;
-    if (this.rolling) return;
+    if (this.rolling || this.hold) return;
+    if (this.table) { this.table.roll(flick); return; }
     if (this.opening) {
       const [a, b] = g.opening;
       if (!await this.throwDice([{ n: a, mine: true }, { n: b, mine: false }], flick)) return;
@@ -155,8 +177,8 @@ const ui = {
 
   // at: where a carried checker was let go
   move(from, to, at) {
-    const before = this.game.board();
-    this.game.play(from, to);
+    const before = this.game.board(this.me);
+    if (!(this.table ? this.table.act('play', { from, to }) : this.game.play(from, to))) return;
     this.selected = null;
     this.hint = null;
     this.save();
@@ -180,7 +202,7 @@ const ui = {
   },
 
   undo() {
-    if (!this.ready() || !this.game.undo()) return;
+    if (!this.ready() || !(this.table ? this.table.act('undo') : this.game.undo())) return;
     this.selected = null;
     this.save();
     this.render();
@@ -190,7 +212,7 @@ const ui = {
     const g = this.game;
     if (!this.ready() || !g.canFinish()) return;
     const turn = { before: g.start, after: g.position, thinking: this.thinking };
-    if (!g.finish()) return;
+    if (!(this.table ? this.table.act('finish') : g.finish())) return;
     this.selected = null;
     this.hint = null;
     this.last = [];
@@ -198,7 +220,7 @@ const ui = {
     this.save();
     this.ended();
     this.render();
-    if ($('comments').checked) this.comment(turn);
+    if (!this.table && $('comments').checked) this.comment(turn);
     this.next();
   },
 
@@ -280,6 +302,59 @@ const ui = {
     this.render();
   },
 
+  // ---- a friend's table: what friends.js asks for ----
+  invite() { friends.invite(); },
+  leaveTable() { friends.leave(); },
+  playAgain() { this.table.again(); },
+
+  // The table is new, or caught up after a dropout: show it as it now is
+  jump(table) {
+    this.table = table;
+    this.me = table.me;
+    this.hold = false;
+    this.run++;
+    dice.clear();
+    $('drag-layer').innerHTML = '';
+    document.body.classList.add('with-friend');
+    Object.assign(this, { game: table.t.game, selected: null, hint: null, last: [], advice: null, thinking: null, passed: false, opening: table.t.opening, rolling: false });
+    this.render();
+  },
+
+  // Something happened at the table: a throw by either of you, or your friend's move
+  async showAct({ what, by, dice: rolled, flick, from, to }, mine, before) {
+    const g = this.game, run = this.run;
+    const seen = flick && (mine ? flick : { x: -flick.x, y: -flick.y }); // they sit across from you
+    if (what === 'open') {
+      const list = [this.me, 1 - this.me].map(i => ({ n: g.opening[i], mine: i === this.me, flick: i === by ? seen : null }));
+      if (!await this.throwDice(list, null)) return;
+      this.opening = false;
+      this.render();
+      return;
+    }
+    if (what === 'roll') {
+      if (await this.throwDice(rolled.map(n => ({ n, mine, flick: seen })), null)) this.render();
+      return;
+    }
+    if (what === 'play') {
+      if (!g.steps.slice(0, -1).length) this.last = [];
+      const m = { from: 25 - from, to: to === 0 ? 'off' : 25 - to };
+      this.last.push(m);
+      this.render();
+      const hit = this.show(m, before, false);
+      if (!document.hidden) await wait(PACE.slide + (hit && PACE.slide ? 200 : 0)); // browsers slow the clock of a hidden page
+      if (run !== this.run) return;
+    } else if (what === 'undo') {
+      this.last.pop();
+      this.render();
+    } else if (what === 'finish') {
+      this.passed = !g.record[g.record.length - 1].steps.length;
+      if (this.passed) this.last = [];
+      if (g.phase !== 'over') sfx.play('turn');
+      this.ended();
+      this.render();
+    }
+  },
+
   // Strong plays the engine's favourite. Relaxed usually picks a good move and
   // sometimes a weaker one, the way a friendly opponent would.
   choose(moves) {
@@ -292,14 +367,14 @@ const ui = {
   // Keep finished games for the review to come.
   ended() {
     if (this.game.phase !== 'over') return;
-    sfx.play(this.game.result.winner === 0 ? 'win' : 'lose', { after: .4 });
+    sfx.play(this.game.result.winner === this.me ? 'win' : 'lose', { after: .4 });
     const done = store.get('ts-bg-finished');
-    store.set('ts-bg-finished', [...(Array.isArray(done) ? done : []), { when: Date.now(), game: this.game.toJSON() }].slice(-20));
+    store.set('ts-bg-finished', [...(Array.isArray(done) ? done : []), { when: Date.now(), game: this.game.toJSON(), ...(this.table && { me: this.me, friend: this.them() }) }].slice(-20));
   },
 
   // ---- drawing ----
   render() {
-    const g = this.game, pos = g.board(), mine = this.mine(), moving = this.ready();
+    const g = this.game, pos = g.board(this.me), mine = this.mine(), moving = this.ready();
     const options = moving ? g.options() : [];
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.i : undefined;
     const left = g.diceLeft();
@@ -319,16 +394,15 @@ const ui = {
       last: this.last,
       hint: this.hint,
     });
-    const toss = this.opening || (mine && g.phase === 'roll');
+    const toss = !this.hold && (this.opening || (mine && g.phase === 'roll'));
     if (toss && !this.rolling) dice.wait(this.opening ? [true, false].map(m => ({ ...board.dieSpot(m, 0, 1), mine: m }))
       : [0, 1].map(i => ({ ...board.dieSpot(true, i, 2), mine: true })), flick => this.roll(flick));
     if (focus !== undefined) { const el = $('board').querySelector(`.hit[data-i="${focus}"][role]`); if (el) el.focus(); }
 
-    $('players').innerHTML = `<span class="p0"><i></i>You: ${pipCount(pos)} to go</span><span class="p1"><i></i>Computer: ${opponentPipCount(pos)} to go</span>`;
-    $('players').title = 'How far all of a side\'s checkers still have to travel, counted in points';
+    this.renderRace(pipCount(pos), opponentPipCount(pos));
     $('status').textContent = this.statusText(options);
     const btn = (what, label, primary, off) => `<button type="button" class="lk-btn ${primary ? 'primary' : ''}" data-do="${what}" ${off ? 'disabled' : ''}>${label}</button>`;
-    $('actions').innerHTML = this.rolling ? ''
+    $('actions').innerHTML = this.rolling || this.hold || (this.table && this.table.asking) ? ''
       : this.opening ? btn('roll', 'Roll', true)
       : !mine || g.phase === 'over' ? ''
       : g.phase === 'roll' ? btn('roll', 'Roll the dice', true)
@@ -337,19 +411,34 @@ const ui = {
     this.renderResult();
   },
 
+  // Both sides start 167 points from home; a hit can send you further back than that
+  renderRace(you, them) {
+    [you, them].forEach((n, i) => {
+      const lane = $('race').children[i];
+      lane.querySelector('i').style.setProperty('--at', Math.min(1, Math.max(0, 1 - n / 167)));
+      lane.querySelector('b').textContent = n;
+    });
+    $('race').querySelector('.p1 .who').textContent = this.table ? this.them() : 'Computer';
+    $('lead').textContent = this.hold || this.game.phase === 'over' ? '' : you === them ? 'Level race' : you < them ? `You lead by ${them - you}` : `${this.them(true)} leads by ${you - them}`;
+  },
+
+  // Who is on the other side
+  them(first) { return this.table ? friends.name() : first ? 'The computer' : 'the computer'; },
+
   statusText(options) {
     const g = this.game;
-    if (g.phase === 'over') return '';
-    if (this.rolling) return 'Rolling…';
-    if (this.opening) return 'Roll to see who goes first.';
-    if (g.turn === 1) return g.phase === 'move' && !g.steps.length && !g.options().length ? 'The computer has no legal move.' : 'The computer is playing…';
-    if (g.phase === 'roll') return this.passed ? 'The computer could not move. Throw the dice.' : 'Your turn. Throw the dice.';
+    if (g.phase === 'over' || this.hold) return '';
+    if (this.rolling || (this.table && this.table.asking)) return 'Rolling…';
+    if (this.opening) return this.table ? 'Either of you can roll to see who goes first.' : 'Roll to see who goes first.';
+    if (!this.mine()) return g.phase === 'move' && !g.steps.length && !g.options().length ? `${this.them(true)} has no legal move.` : `${this.them(true)} is ${this.table && g.phase === 'roll' ? 'about to roll' : 'playing'}…`;
+    if (g.phase === 'roll') return this.passed ? `${this.them(true)} could not move. Throw the dice.` : 'Your turn. Throw the dice.';
     if (g.canFinish()) return g.steps.length ? 'Happy with that?' : 'You have no legal move this time.';
     if (this.selected !== null) return 'Choose where it goes.';
     return this.game.start[25] && options.every(o => o.from === 25) ? 'Bring your checker in from the bar.' : 'Choose a checker to move.';
   },
 
   renderCoach() {
+    if (this.table || this.hold) { $('coach').innerHTML = friends.panel(); return; }
     const g = this.game, a = this.advice;
     const canAsk = this.ready() && !g.steps.length && g.options().length && !this.hint;
     $('coach').innerHTML = `<h2>${a && a.symbol ? `<span class="verdict" aria-hidden="true">${a.symbol}</span>` : ''}${a ? a.title : 'Your coach'}</h2>
@@ -360,12 +449,12 @@ const ui = {
   renderResult() {
     const r = this.game.result;
     if (!r) { $('result').innerHTML = ''; return; }
-    const won = r.winner === 0, how = ['', '', ' a gammon', ' a backgammon'][r.value];
-    const why = r.value === 1 ? (won ? 'You took all your checkers off first.' : 'The computer took all its checkers off first.')
-      : r.value === 2 ? `${won ? 'The computer' : 'You'} had not taken any checkers off yet, so the win counts double.`
-      : `${won ? 'The computer' : 'You'} had taken none off and still had one on the bar or in ${won ? 'your' : 'the computer\'s'} home, so the win counts triple.`;
-    $('result').innerHTML = `<div class="lk-paper" role="dialog" aria-label="Game over"><h2>${won ? `You win${how}` : `The computer wins${how}`}</h2><p>${why}</p>
-      <button type="button" class="lk-btn primary" data-do="newGame">Play again</button></div>`;
+    const won = r.winner === this.me, them = this.them(), Them = this.them(true), how = ['', '', ' a gammon', ' a backgammon'][r.value];
+    const why = r.value === 1 ? (won ? 'You took all your checkers off first.' : `${Them} took all their checkers off first.`)
+      : r.value === 2 ? `${won ? Them : 'You'} had not taken any checkers off yet, so the win counts double.`
+      : `${won ? Them : 'You'} had taken none off and still had one on the bar or in ${won ? 'your' : `${them}’s`} home, so the win counts triple.`;
+    $('result').innerHTML = `<div class="lk-paper" role="dialog" aria-label="Game over"><h2>${won ? `You win${how}` : `${Them} wins${how}`}</h2><p>${why}</p>
+      ${this.table ? friends.again() : '<button type="button" class="lk-btn primary" data-do="newGame">Play again</button>'}</div>`;
   },
 };
 

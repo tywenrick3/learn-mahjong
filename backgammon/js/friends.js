@@ -1,0 +1,117 @@
+// friends.js — inviting a friend, sitting down together, and what the side
+// panel says while you play. The game itself is in table.js; ui.js draws it.
+
+const friends = {
+  table: null,
+  code: null,
+  card: null,     // 'invite' | 'join' | 'wait' | null
+  note: '',
+
+  link() { return `${location.origin}${location.pathname}?room=${this.code}`; },
+  myName() { return store.get('ts-name') || ''; },
+  other() { const t = this.table; return t && t.t && t.me >= 0 ? t.t.seats[1 - t.me] : null; },
+  name() { const s = this.other(); return s ? s.name : 'Your friend'; },
+
+  // Opened by a link? Then the invitation comes first, or the table itself after a reload.
+  arrive() {
+    const code = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+    if (!/^[A-Z]{5}$/.test(code)) return false;
+    this.code = code;
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem('ts-bg-table')); } catch (err) { /* nothing kept */ }
+    ui.backdrop();
+    if (saved && saved.code === code) this.sit(saved.name, saved.table);
+    else this.show('join');
+    return true;
+  },
+
+  invite() { ui.backdrop(); this.show('invite'); },
+
+  // Take a place: a new table, the one in the link, or the one from before a reload
+  sit(name, saved = null) {
+    if (this.table) this.table.stop();
+    const keep = table => { try { sessionStorage.setItem('ts-bg-table', JSON.stringify({ code: this.code, name, table })); } catch (err) { /* off */ } };
+    const table = this.table = new Table({ net, name, saved, keep, view: {
+      jump: () => { if (!table.playing) { this.refresh(); return; } this.show(null); ui.jump(table); },
+      show: (act, mine, before) => ui.showAct(act, mine, before),
+      refresh: () => this.refresh(),
+    } });
+    this.show('wait');
+    net.join(this.code, table.handlers());
+    if (table.t && table.t.game) { // back after a reload: my place is known once the relay answers
+      const ready = setInterval(() => {
+        if (this.table !== table) clearInterval(ready);
+        else if (net.id) { clearInterval(ready); if (table.playing && ui.table !== table) { this.show(null); ui.jump(table); } }
+      }, 50);
+    }
+  },
+
+  refresh() {
+    if (this.table.playing) { if (ui.table === this.table) ui.render(); } else this.show('wait');
+  },
+
+  leave() {
+    if (this.table) this.table.stop();
+    net.leave();
+    this.table = this.code = null;
+    try { sessionStorage.removeItem('ts-bg-table'); } catch (err) { /* off */ }
+    history.replaceState(null, '', location.pathname);
+    this.show(null);
+    ui.solo();
+  },
+
+  // ---- the card over the board ----
+  show(card) {
+    const el = $('invite'), t = this.table;
+    this.card = card;
+    const name = `<label>Your name <input id="friend-name" maxlength="16" autocomplete="nickname" placeholder="Player"></label>`;
+    const cancel = label => `<button type="button" class="lk-btn" data-do="leaveTable">${label}</button>`;
+    let html = '';
+    if (card === 'invite') html = `<h2>Play a friend</h2><p>Open a table and send your friend the link. Your game against the computer is kept for later.</p>
+      <form>${name}<div class="bg-buttons"><button class="lk-btn primary">Open a table</button>${cancel('Cancel')}</div></form>`;
+    if (card === 'join') html = `<h2>A friend has invited you</h2><p>Pick a name and take your place at the board.</p>
+      <form>${name}<div class="bg-buttons"><button class="lk-btn primary">Join the game</button>${cancel('Play the computer')}</div></form>`;
+    if (card === 'wait') html = t.full ? `<h2>This table is full</h2><p>Two people are already playing here. Ask your friend for a new link, or open a table of your own.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
+      : t.t && !t.down ? `<h2>Waiting for your friend</h2><p>Send them this link. The game starts as soon as they join.</p>
+        <label>Link to this table <input readonly value="${this.link()}"></label>
+        <div class="bg-buttons"><button type="button" class="lk-btn primary" data-copy>Copy link</button>${cancel('Cancel')}</div>`
+        : `<h2>Finding the table…</h2><p>This takes a moment.</p><div class="bg-buttons">${cancel('Cancel')}</div>`;
+    if (html === this.html) return; // leave it alone while someone is using it
+    this.html = html;
+    el.innerHTML = html && `<div class="lk-paper" role="dialog" aria-label="Play a friend">${html}</div>`;
+    const input = $('friend-name'), form = el.querySelector('form'), copy = el.querySelector('[data-copy]');
+    if (input) { input.value = this.myName(); input.focus({ preventScroll: true }); }
+    if (form) form.addEventListener('submit', e => {
+      e.preventDefault();
+      const mine = input.value.trim() || 'Player';
+      store.set('ts-name', mine);
+      if (card === 'invite') {
+        const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        this.code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => letters[b % letters.length]).join('');
+        history.replaceState(null, '', `?room=${this.code}`);
+      }
+      this.sit(mine);
+    });
+    if (copy) copy.addEventListener('click', async () => {
+      const box = el.querySelector('input');
+      try { await navigator.clipboard.writeText(this.link()); copy.textContent = 'Link copied'; setTimeout(() => { copy.textContent = 'Copy link'; }, 1500); }
+      catch (err) { box.focus(); box.select(); } // copying is blocked: select it instead
+    });
+  },
+
+  // ---- beside the board ----
+  panel() {
+    const t = this.table;
+    if (!t || !t.playing) return '<h2>Play a friend</h2><p>You each see the same board and the same dice, from your own side.</p>';
+    const them = this.name(), [mine, theirs] = [t.t.score[t.me], t.t.score[1 - t.me]];
+    const place = t.down ? '<p><strong>Your connection dropped.</strong> Trying to get back to the table…</p>'
+      : !t.here(1 - t.me) ? `<p><strong>${them} has dropped out.</strong> Their place is kept. They can come back with the same link:</p><p><input readonly value="${this.link()}" aria-label="Link to this table" onfocus="this.select()"></p>` : '';
+    return `<h2>Playing ${them}</h2>${place}<p>${mine + theirs ? `Games won: you ${mine}, ${them} ${theirs}.` : 'First game.'} The coach sits this one out.</p>`;
+  },
+
+  again() {
+    const t = this.table, [mine, theirs] = [t.t.again[t.me], t.t.again[1 - t.me]];
+    return mine ? `<p>Waiting for ${this.name()} to say yes…</p>`
+      : `${theirs ? `<p><strong>${this.name()} wants to play again.</strong></p>` : ''}<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>`;
+  },
+};

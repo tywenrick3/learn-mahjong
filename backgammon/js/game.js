@@ -69,9 +69,12 @@
     }
 
     // --- What the player on turn can do ---
-    roll() {
+    // dice: only when they were rolled in the other player's browser
+    roll(given) {
       if (this.phase !== 'roll') return false;
-      this.startMove(this.rollDice());
+      const dice = given === undefined ? this.rollDice() : given;
+      if (!isDice(dice)) return false;
+      this.startMove(dice);
       return this.changed();
     }
 
@@ -158,6 +161,29 @@
       if (!same(game.toJSON(), data)) return null;
       game.random = random;
       game.onChange = onChange;
+      return game;
+    }
+
+    // The whole game as a short list of rolls and steps, small enough to send
+    pack() {
+      const line = (dice, steps) => [...dice, ...steps.flatMap(s => [s.from, s.to, s.die])];
+      return { opening: [...this.opening], turns: this.record.map(t => line(t.dice, t.steps)), now: this.phase === 'move' ? line(this.dice, this.steps) : null };
+    }
+
+    // Plays a packed game again through the rules. Returns null if anything is not legal.
+    static unpack(data, { random = Math.random } = {}) {
+      if (!data || !isDice(data.opening) || data.opening[0] === data.opening[1] || !Array.isArray(data.turns) || data.turns.length > 2000) return null;
+      const game = new BackgammonGame({ random });
+      game.begin(data.opening);
+      const again = line => {
+        if (!Array.isArray(line) || line.length % 3 !== 2 || line.length > 14) return false;
+        const steps = [];
+        for (let i = 2; i < line.length; i += 3) steps.push({ from: line[i], to: line[i + 1], die: line[i + 2] });
+        if (game.phase === 'move' && !same(line.slice(0, 2), game.dice)) return false; // the first turn plays the opening dice
+        return game.replay(line.slice(0, 2), steps);
+      };
+      for (const line of data.turns) if (!again(line) || !game.finish()) return null;
+      if (data.now ? !again(data.now) : game.phase === 'move') return null;
       return game;
     }
 

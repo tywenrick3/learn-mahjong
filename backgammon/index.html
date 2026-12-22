@@ -25,20 +25,28 @@
           <svg id="over" viewBox="0 0 1020 680" aria-hidden="true"><g id="drag-layer"/><g id="dice-layer"/><rect id="dice-grab" fill="transparent" style="display:none"/></svg>
         </div>
         <div class="bg-foot">
-          <div class="bg-players" id="players"></div>
-          <p class="bg-status" id="status" role="status"></p>
+          <div class="bg-race" id="race" title="How far each side's checkers still have to travel, counted in points">
+            <div class="lane p0"><span class="who">You</span><span class="track"><i></i></span><b></b></div>
+            <div class="lane p1"><span class="who">Computer</span><span class="track"><i></i></span><b></b></div>
+          </div>
+          <div class="bg-now"><p class="bg-status" id="status" role="status"></p><p id="lead"></p></div>
           <div class="bg-actions" id="actions"></div>
         </div>
         <div id="result"></div>
+        <div id="invite"></div>
       </div>
     </section>
     <aside class="bg-side">
       <section class="lk-paper" id="coach" aria-live="polite"></section>
       <div class="bg-settings">
-        <label>Computer plays <select id="level"><option value="easy">Relaxed</option><option value="strong">Strong</option></select></label>
-        <label><input type="checkbox" id="comments"> Comment on my moves</label>
+        <label class="solo">Computer plays <select id="level"><option value="easy">Relaxed</option><option value="strong">Strong</option></select></label>
+        <label class="solo"><input type="checkbox" id="comments"> Comment on my moves</label>
         <label><input type="checkbox" id="sound"> Sound</label>
-        <button type="button" class="lk-btn" id="new-game">New game</button>
+        <div class="bg-buttons">
+          <button type="button" class="lk-btn solo" id="new-game">New game</button>
+          <button type="button" class="lk-btn solo" data-do="invite">Play a friend</button>
+          <button type="button" class="lk-btn friends" data-do="leaveTable">Leave the table</button>
+        </div>
       </div>
     </aside>
   </main>
@@ -50,6 +58,9 @@
   <script src="js/board.js"></script>
   <script src="js/dice.js"></script>
   <script src="js/drag.js"></script>
+  <script src="../js/net.js"></script>
+  <script src="js/table.js"></script>
+  <script src="js/friends.js"></script>
   <script src="js/ui.js"></script>
 </body>
 </html>
