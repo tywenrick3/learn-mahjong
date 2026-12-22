@@ -235,20 +235,20 @@ class Tutorial {
   render() {
     const steps = LESSONS.map((l, i) =>
       `<li><button class="step ${i === this.lessonIdx && this.phase !== 'done' ? 'current' : ''} ${this.lessonDone(i) ? 'done' : ''}" data-act="goto" data-i="${i}">
-        <span class="step-n">${this.lessonDone(i) ? '✓' : i + 1}</span>${l.title}</button></li>`).join('');
+        <span class="step-n">${this.lessonDone(i) ? '✓' : i + 1}</span><span class="step-t">${l.title}</span></button></li>`).join('');
 
     let main;
     if (this.phase === 'done') {
       main = `<h1>You are ready to play</h1>
         <p class="lead">You answered ${this.score()} of ${this.total()} questions correctly. The Coach will keep suggesting moves while you play, so you can learn as you go.</p>
-        <div class="lesson-actions"><button class="btn win" data-act="finish">Start a game</button>
-        <button class="btn quiet" data-act="goto" data-i="0">Review the lessons</button></div>`;
+        <div class="lesson-actions"><button class="lk-btn primary" data-act="finish">Start a game</button>
+        <button class="lk-btn" data-act="goto" data-i="0">Review the lessons</button></div>`;
     } else {
       const lesson = LESSONS[this.lessonIdx];
       main = `<h1>${lesson.title}</h1>`;
       if (this.phase === 'read') {
         main += lesson.body.map(p => `<p>${p}</p>`).join('') + this.renderGroups(lesson) +
-          `<div class="lesson-actions"><button class="btn win" data-act="quiz">Check what you learned</button></div>`;
+          `<div class="lesson-actions"><button class="lk-btn primary" data-act="quiz">Check what you learned</button></div>`;
       } else {
         const q = lesson.quiz[this.quizIdx];
         const done = this.answered !== null;
@@ -257,18 +257,19 @@ class Tutorial {
           <p class="quiz-q">${q.q}</p>
           <div class="options">` + q.options.map((opt, i) => {
             const state = !done ? '' : i === q.answer ? 'right' : i === this.answered ? 'wrong' : '';
-            return `<button class="option ${state}" data-act="answer" data-i="${i}" ${done ? 'disabled' : ''}>${this.renderOption(opt)}</button>`;
+            const mark = !state ? '' : `<span class="mark" role="img" aria-label="${state === 'right' ? 'Right answer' : 'Your answer'}">${state === 'right' ? '✓' : '✕'}</span>`;
+            return `<button class="option ${state}" data-act="answer" data-i="${i}" ${done ? 'disabled' : ''}>${this.renderOption(opt)}${mark}</button>`;
           }).join('') + `</div>`;
         if (done) {
           const ok = this.answered === q.answer;
           const last = this.quizIdx === lesson.quiz.length - 1;
           const nextLabel = !last ? 'Next question' : this.lessonIdx < LESSONS.length - 1 ? 'Next lesson' : 'Finish';
-          main += `<p class="feedback ${ok ? 'ok' : 'no'}" role="status">${ok ? 'Correct.' : 'Not quite. The right answer is highlighted.'}${q.why ? ' ' + q.why : ''}</p>
-            <div class="lesson-actions"><button class="btn win" data-act="next">${nextLabel}</button></div>`;
+          main += `<p class="feedback ${ok ? 'ok' : 'no'}" role="status"><strong>${ok ? 'Correct.' : 'Not quite. The right answer is highlighted.'}</strong>${q.why ? ' ' + q.why : ''}</p>
+            <div class="lesson-actions"><button class="lk-btn primary" data-act="next">${nextLabel}</button></div>`;
         }
       }
     }
-    this.container.innerHTML = `<nav class="steps" aria-label="Lessons"><ol>${steps}</ol></nav><article class="lesson">${main}</article>`;
+    this.container.innerHTML = `<nav class="steps" aria-label="Lessons"><ol>${steps}</ol></nav><article class="lesson"><div class="shore">${lake.scene('harbour')}</div>${main}</article>`;
     if (this.answered !== null) this.container.querySelector('[data-act="next"]')?.focus();
   }
 

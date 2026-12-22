@@ -7,13 +7,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const navPlay = document.getElementById('nav-play');
 
   let tutorial = null;
-  document.getElementById('brand-tile').innerHTML = tileHTML('dR');
+  lake.picker(document.getElementById('light'));
+  document.getElementById('shore').innerHTML = lake.scene('harbour');
 
   function showView(name) {
     tutorialView.classList.toggle('hidden', name !== 'tutorial');
     gameView.classList.toggle('hidden', name !== 'game');
     navTutorial.classList.toggle('active', name === 'tutorial');
     navPlay.classList.toggle('active', name === 'game');
+    navTutorial.setAttribute('aria-pressed', name === 'tutorial');
+    navPlay.setAttribute('aria-pressed', name === 'game');
   }
 
   function openPlay() {

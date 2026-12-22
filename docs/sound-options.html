@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Table Sense sound options</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Old+Mincho:wght@500;700&display=swap">
+  <link rel="stylesheet" href="../css/lake.css">
+  <script src="../js/lake.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--body); }
+    main { max-width: 940px; margin: 0 auto; padding: 24px 20px 64px; }
+    h1 { font: 700 2.2rem/1.2 var(--head); }
+    .intro { max-width: 62ch; margin: 10px 0 14px; }
+    :focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+    .turn { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 0; background: var(--page); border-bottom: 2px solid var(--line); }
+    .game { font: 700 1.6rem/1.2 var(--head); margin-top: 34px; }
+    h2 { font: 700 1.25rem/1.3 var(--head); }
+    .row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 10px 24px; align-items: start; padding: 20px 0; border-bottom: 1px solid var(--line); }
+    .row p { color: var(--muted); }
+    .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .picks button { min-height: 52px; padding: 6px 8px; font: 700 1rem/1.25 var(--body); color: var(--text); background: transparent; border: 2px solid var(--line); border-radius: var(--round); cursor: pointer; }
+    .picks .other { font-weight: 400; border-style: dashed; }
+    .picks button[aria-pressed=true] { background: var(--ink); color: var(--paper); border: 2px solid var(--paper); }
+    .picks button[aria-pressed=true]::before { content: '✓ '; }
+    #note { font-weight: 700; }
+    @media (max-width: 700px) {
+      .row { grid-template-columns: minmax(0, 1fr); }
+      .picks { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Choose the sounds</h1>
+  <p class="intro">Mahjong is new; your backgammon picks are kept below it. The tiles are recordings of real go stones, dominoes and wooden pieces, plus the felt you liked. Tap to listen; the last one you tap in each row is your pick. If nothing in a row is good, tap “None of these”.</p>
+  <div class="turn"><button class="lk-btn primary" data-go="mahjong">Play a mahjong turn</button><button class="lk-btn" data-go="backgammon">Play a backgammon turn</button><span id="note" role="status"></span></div>
+  <div id="rows"></div>
+</main>
+<script src="../js/sound.js"></script>
+<script>
+  const $ = id => document.getElementById(id), { ACTIONS, prefs } = sfx;
+  const BOUNCES = [[0, 1], [.09, .6], [.17, .9], [.24, .45], [.33, .55], [.42, .3], [.5, .35], [.62, .22]];
+  function hear(action, option, after = 0) {
+    const o = { option, after, force: true };
+    if (action === 'dice') {
+      sfx.play('throw', o);
+      BOUNCES.forEach(([at, strength]) => sfx.play('dice', { ...o, strength, after: after + at }));
+    } else if (['place', 'lift', 'deal', 'draw', 'discard'].includes(action)) [0, .6, 1.15].forEach(at => sfx.play(action, { ...o, after: after + at })); // several, as they differ a little
+    else sfx.play(action, o);
+  }
+  const row = ([a, x]) => `<section class="row"><div><h2>${x.name}</h2><p>${x.about}</p></div><div class="picks" role="group" aria-label="${x.name}">${
+    [...Object.entries(x.options).map(([id, o]) => [id, o.name, '']), ['none', 'Silent', 'other'], ['retry', 'None of these', 'other']]
+      .map(([id, name, c]) => `<button class="${c}" data-a="${a}" data-s="${id}">${name}</button>`).join('')}</div></section>`;
+  $('rows').innerHTML = [['mahjong', 'Mahjong'], ['backgammon', 'Backgammon'], [undefined, 'Both games']].map(([game, title]) =>
+    `<p class="game">${title}</p>${Object.entries(ACTIONS).filter(([, x]) => x.game === game).map(row).join('')}`).join('');
+  const mark = () => document.querySelectorAll('[data-a]').forEach(b => b.setAttribute('aria-pressed', prefs.picks[b.dataset.a] === b.dataset.s));
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    try {
+      if (b.dataset.a) {
+        const { a, s } = b.dataset;
+        prefs.picks[a] = s;
+        sfx.save();
+        mark();
+        $('note').textContent = '';
+        await sfx.wake();
+        await sfx.load(a, s);
+        if (prefs.picks[a] === s) hear(a, s);
+      } else {
+        await sfx.wake();
+        await Promise.all(Object.keys(ACTIONS).map(a => sfx.load(a, prefs.picks[a])));
+        const mahjong = b.dataset.go === 'mahjong';
+        if (!mahjong) hear('dice', prefs.picks.dice);
+        (mahjong ? [['shuffle', 0], ['deal', 1.2], ['deal', 1.5], ['deal', 1.8], ['deal', 2.1], ['draw', 3.2], ['discard', 4.2], ['draw', 5], ['discard', 5.6], ['call', 6.5], ['discard', 7.5]] : [['lift', 1.7], ['place', 2.05], ['lift', 3], ['hit', 3.35], ['turn', 4.6], ['off', 5.8]]).forEach(([a, at]) => sfx.play(a, { after: at, force: true }));
+      }
+    } catch (err) { $('note').textContent = 'That sound did not load. Reload the page and try again.'; }
+  });
+  mark();
+</script>
+</body>
+</html>

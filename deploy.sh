@@ -6,9 +6,10 @@ set -e
 cd "$(dirname "$0")"
 HOST="${1:-twenrick@raspberrypi.local}"
 V="$(git rev-parse --short HEAD)"
-rsync -az --delete index.html css js "$HOST:mahjong-teach/"
+rsync -az --delete --exclude test --exclude build.sh index.html css js sounds backgammon "$HOST:mahjong-teach/"
 rsync -az server.py "$HOST:mahjong-serve.py"
-ssh "$HOST" "sed -i -E 's#(href|src)=\"((css|js)/[^\"?]+)\"#\\1=\"\\2?v=$V\"#g' mahjong-teach/index.html"
+ssh "$HOST" "sed -i -E 's#(href|src)=\"((\.\./)?(css|js)/[^\"?]+)\"#\\1=\"\\2?v=$V\"#g' mahjong-teach/index.html mahjong-teach/backgammon/index.html"
+ssh "$HOST" "sed -i 's#js/engine-worker.js#js/engine-worker.js?v=$V#' mahjong-teach/backgammon/js/engine.js"
 # restart so a changed server takes effect (this ends any tables in progress)
 ssh "$HOST" "sudo systemctl restart mahjong-teach"
 echo "Deployed version $V"

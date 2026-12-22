@@ -238,6 +238,7 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
   e.act(0, { type: 'discard', tile: e.players[0].hand[0] });
   const d = lines.find(l => l.you && /^You discard/.test(l.you));
   assert(d && d.seat === 0 && /^Ann discards/.test(d.other), 'a discard reads "You discard" to that seat and by name to the others');
+  for (let q = 0; q < 4; q++) if (pendingFor(e, q)) e.act(q, 'pass'); // some deals let another seat call that discard
   const draw = lines.find(l => l.you && /^You draw/.test(l.you));
   assert(draw && draw.seat === 1 && draw.other === null, 'what a player drew is only told to that player');
 }

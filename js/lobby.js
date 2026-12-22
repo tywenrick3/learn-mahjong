@@ -224,7 +224,7 @@ const mp = {
       this.started = !!data.started;
       const mine = this.seats.findIndex(s => s.cid === net.id);
       if (this.started && mine >= 0) {
-        if (this.mode !== 'playing') document.getElementById('log').innerHTML = '';
+        if (this.mode !== 'playing') { document.getElementById('log').innerHTML = ''; motion.reset(); }
         this.mode = 'playing';
         ui.seat = mine;
         ui.engine = null;
@@ -276,23 +276,23 @@ const mp = {
     if (!this.el) return;
     let html;
     if (this.mode === 'menu') {
-      html = `<form class="lobby-card">
+      html = `<form class="lobby-card lk-paper">
         <h1>Play a round</h1>
         <p>Play on your own against three computer players, or open a table and send your friends the link. Empty seats are filled by the computer.</p>
         ${this.nameField()}
         <div class="lobby-actions">
-          <button type="submit" class="btn win">Play alone</button>
-          <button type="button" class="btn call" data-mp="create">Open a table for friends</button>
+          <button type="submit" class="lk-btn primary">Play alone</button>
+          <button type="button" class="lk-btn" data-mp="create">Open a table for friends</button>
         </div>
       </form>`;
     } else if (this.mode === 'join') {
-      html = `<form class="lobby-card">
+      html = `<form class="lobby-card lk-paper">
         <h1>Join table ${this.code}</h1>
         <p>A friend has invited you to their table. Pick a name and take a seat.</p>
         ${this.nameField()}
         <div class="lobby-actions">
-          <button type="submit" class="btn win">Join the table</button>
-          <button type="button" class="btn quiet" data-mp="leave">Play alone instead</button>
+          <button type="submit" class="lk-btn primary">Join the table</button>
+          <button type="button" class="lk-btn" data-mp="leave">Play alone instead</button>
         </div>
       </form>`;
     } else if (this.mode === 'lobby') {
@@ -306,15 +306,15 @@ const mp = {
         : `<ul class="seat-list">${seats}</ul>` + (this.hosting
           ? `<p class="hint">Send this link to your friends. They take a seat as soon as they open it.</p>
              <div class="share"><input readonly value="${esc(this.link())}" aria-label="Link to this table" onfocus="this.select()">
-               <button type="button" class="btn" data-mp="copy">Copy link</button></div>
+               <button type="button" class="lk-btn" data-mp="copy">Copy link</button></div>
              <p class="hint">The game runs in this tab, so keep it open and in front while you play.</p>
              <div class="lobby-actions">
-               <button type="button" class="btn win" data-mp="start">Start the game</button>
-               <button type="button" class="btn quiet" data-mp="leave">Close the table</button>
+               <button type="button" class="lk-btn primary" data-mp="start">Start the game</button>
+               <button type="button" class="lk-btn" data-mp="leave">Close the table</button>
              </div>`
           : `<p class="hint">${this.started ? 'A round is in progress.' : `Waiting for ${esc(hostSeat ? hostSeat.name : 'the host')} to start the game.`}</p>
-             <div class="lobby-actions"><button type="button" class="btn quiet" data-mp="leave">Leave the table</button></div>`);
-      html = `<div class="lobby-card"><h1>Table ${this.code}</h1>${body}</div>`;
+             <div class="lobby-actions"><button type="button" class="lk-btn" data-mp="leave">Leave the table</button></div>`);
+      html = `<div class="lobby-card lk-paper"><h1>Table ${this.code}</h1>${body}</div>`;
     } else {
       html = '';
     }

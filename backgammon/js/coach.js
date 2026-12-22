@@ -1,0 +1,334 @@
+// coach.js — says in plain words why a move is good
+//
+// The engine picks the best move; this file finds facts that explain it.
+// Every sentence is built from features(), so it can only claim what is on the
+// board. Load after rules.js. Positions are seen by the player who moved: `after`
+// is not flipped.
+
+const coach = (() => {
+  // Classic scripts share one scope, so the rules stay behind this one name.
+  const R = typeof module !== 'undefined' ? require('./rules.js')
+    : { BAR, flip, checkersOff, opponentOff, pipCount, opponentPipCount, stepsFor, applyStep };
+
+  // ---------- Shots ----------
+
+  // Positions reached by playing `dice` in order, one list per step.
+  // Doubles are played from the back forward: any set of equal steps can be put
+  // in that order, and trying only one order keeps them fast.
+  function reach(pos, dice) {
+    let level = [{ pos, last: R.BAR }];
+    return dice.map((die, n) => {
+      const next = [];
+      for (const { pos: p, last } of level) {
+        for (const s of R.stepsFor(p, die)) {
+          if (die === dice[n - 1] && s.from > last) continue;
+          next.push({ pos: R.applyStep(p, s), last: s.from });
+        }
+      }
+      level = next;
+      return next.map(x => x.pos);
+    });
+  }
+
+  // Every position a roll can end in (same dice rules as legalSequences).
+  function results(pos, high, low) {
+    if (high === low) {
+      return reach(pos, [high, high, high, high]).filter(l => l.length).pop() || [];
+    }
+    const [h1, h2] = reach(pos, [high, low]), [l1, l2] = reach(pos, [low, high]);
+    if (h2.length || l2.length) return [...h2, ...l2];
+    return h1.length ? h1 : l1;
+  }
+
+  // How many of the 36 rolls let the opponent hit a lone checker next turn.
+  function shots(pos) {
+    if (!lone(pos).length || !contact(pos)) return 0;
+    const them = R.flip(pos);
+    // how far each of their checkers is from each lone checker
+    const gaps = new Set(lone(pos).flatMap(i => pos.slice(0, i).flatMap((n, j) => n < 0 ? [i - j] : [])));
+    let count = 0;
+    for (let high = 1; high <= 6; high++) {
+      for (let low = 1; low <= high; low++) {
+        const reachable = high === low ? [1, 2, 3, 4].map(n => n * high) : [high, low, high + low];
+        if (!reachable.some(d => gaps.has(d))) continue; // too far or too near, skip the slow part
+        // a hit adds one of our checkers to the bar, and it stays there
+        if (results(them, high, low).some(p => p[0] < them[0])) count += high === low ? 1 : 2;
+      }
+    }
+    return count;
+  }
+
+  // ---------- Facts ----------
+
+  const POINTS = Array.from({ length: 24 }, (_, i) => i + 1);
+  const lone = pos => POINTS.filter(i => pos[i] === 1);
+  const held = pos => POINTS.filter(i => pos[i] >= 2);
+  const count = (pos, from, to) => pos.slice(from, to + 1).reduce((a, n) => a + Math.max(0, n), 0);
+  const theirsBehind = (pos, i) => pos.slice(0, i).some(n => n < 0);
+
+  // Can the two sides still meet? If not, it is a pure race.
+  function contact(pos) {
+    const rear = pos.findLastIndex(n => n > 0);
+    return rear > 0 && theirsBehind(pos, rear);
+  }
+
+  // The longest run of points held in a row, as { from, length }.
+  function longestRun(pos) {
+    let best = { from: 0, length: 0 };
+    for (let i = 1; i <= 24; i++) {
+      let n = 0;
+      while (i + n <= 24 && pos[i + n] >= 2) n++;
+      if (n > best.length) best = { from: i, length: n };
+    }
+    return best;
+  }
+
+  function features(before, after) {
+    const was = held(before), now = held(after);
+    const back = pos => count(pos, 19, R.BAR);
+    return {
+      moved: before.join() !== after.join(),
+      won: R.checkersOff(after) === 15,
+      hits: before[0] - after[0],
+      hitPoints: POINTS.filter(i => before[i] === -1 && after[i] >= 0),
+      pointsMade: now.filter(i => !was.includes(i)),
+      pointsBroken: was.filter(i => !now.includes(i)),
+      loneBefore: lone(before), loneAfter: lone(after),
+      shotsBefore: shots(before), shotsAfter: shots(after),
+      entered: before[R.BAR] - after[R.BAR],
+      stillOnBar: after[R.BAR],
+      backBefore: back(before), backAfter: back(after),
+      backCheckersMoved: Math.max(0, back(before) - back(after)), // out of their home board
+      borneOff: R.checkersOff(after) - R.checkersOff(before),
+      contactBefore: contact(before), contactAfter: contact(after),
+      race: !contact(after),
+      runBefore: longestRun(before), runAfter: longestRun(after),
+      homePoints: now.filter(i => i <= 6).length,
+      outsideBefore: count(before, 7, R.BAR), outsideAfter: count(after, 7, R.BAR),
+      nearHomeBefore: count(before, 7, 11), nearHomeAfter: count(after, 7, 11),
+      gapsFilled: [1, 2, 3, 4, 5, 6].filter(i => before[i] === 0 && after[i] > 0),
+      lead: R.opponentPipCount(after) - R.pipCount(after), // pips ahead, negative if behind
+    };
+  }
+
+  // ---------- Words ----------
+
+  const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  const number = n => WORDS[n] || String(n);
+  const checkers = n => n === 1 ? 'a checker' : `${number(n)} checkers`;
+  const rolls = n => `${n} of 36 rolls`;
+  const list = a => a.join(' and ');
+  function pointName(i) {
+    if (i === 7) return 'your bar-point';
+    return i <= 12 ? `your ${i}-point` : `their ${25 - i}-point`;
+  }
+
+  // Rough worth of holding each point, only to choose what to mention first.
+  const WORTH = [0, 25, 40, 60, 80, 82, 75, 75, 50, 50, 48, 45, 35,
+    35, 35, 35, 35, 35, 65, 50, 78, 70, 45, 30, 30];
+  const byWorth = points => [...points].sort((a, b) => WORTH[b] - WORTH[a]);
+
+  function riskText(f) {
+    if (f.pointsMade.length && !f.hits && f.shotsAfter >= f.shotsBefore) {
+      return `The risk: ${rolls(f.shotsAfter)} can hit a lone checker elsewhere.`;
+    }
+    if (f.shotsAfter < f.shotsBefore) {
+      return `The risk drops from ${f.shotsBefore} to ${rolls(f.shotsAfter)} that can hit you.`;
+    }
+    return `The risk: ${rolls(f.shotsAfter)} can hit you.`;
+  }
+
+  // What a newly made point does, in one sentence.
+  function pointReason(f, after, i) {
+    const { from, length } = f.runAfter;
+    const inRun = i >= from && i < from + length;
+    if (inRun && length >= 3 && theirsBehind(after, from)) {
+      return `${i === 7 ? 'This is the 7-point, just outside your home board, and you' : 'You'} now hold ${number(length)} points in a row, a wall that ${length >= 6 ? 'their checkers behind it cannot pass' : 'is hard for their checkers behind it to pass'}.`;
+    }
+    if (i >= 19) return 'Two checkers together cannot be hit, and you now have a safe place to enter if another checker is hit.';
+    if (theirsBehind(after, i)) {
+      if (i === 7) return 'Two checkers on the 7-point are safe there and block their checkers behind it.';
+      if (i <= 6) return 'Two checkers together are safe, and they take a landing spot in your home board away from your opponent.';
+      return 'Two checkers together are safe, and your opponent cannot land there.';
+    }
+    return 'Two checkers together cannot be hit, so they are safe there.';
+  }
+
+  function hitReason(f) {
+    const far = f.hitPoints[f.hitPoints.length - 1]; // the one that loses the most ground
+    if (f.hits > 1) return `${f.hits === 2 ? 'Both of their checkers' : `All ${number(f.hits)} checkers`} go to the bar and must enter before your opponent can move anything else.`;
+    const on = `Their checker on ${pointName(far)} goes to the bar`;
+    if (f.homePoints === 6) return `${on} and cannot enter while you hold all six points in your home board.`;
+    if (f.homePoints >= 3) return `${on}, and you hold ${number(f.homePoints)} of the six points where it could enter.`;
+    if (far >= 13) return `${on} and has to travel those ${far} steps again.`;
+    return `${on} and must enter before they can move anything else.`;
+  }
+
+  // Everything worth saying about the move: { score, title, text }, best first.
+  function reasons(f, before, after) {
+    const out = [];
+    const add = (score, title, text) => out.push({ score, title, text });
+    const made = byWorth(f.pointsMade), top = made[0];
+    const theirLone = before.filter((n, i) => i >= 1 && i <= 24 && n === -1).length;
+
+    if (f.hits) {
+      const on = f.hitPoints.filter(i => after[i] >= 2);
+      const title = on.length ? `Hit and make ${pointName(byWorth(on)[0])}`
+        : f.hits > 1 ? `Hit ${number(f.hits)} lone checkers`
+        : theirLone === 1 ? 'Hit the lone checker' : 'Hit a lone checker';
+      add(100, title, hitReason(f));
+    }
+    if (f.borneOff) {
+      const left = 15 - R.checkersOff(after);
+      add(90, `Bear off ${checkers(f.borneOff)}`,
+        `That leaves ${left === 1 ? 'one checker' : `${number(left)} checkers`} to take off.`);
+    }
+    if (f.contactBefore && f.race) {
+      add(f.lead > 0 ? 88 : 42, f.lead > 0 ? 'Turn it into a race' : 'Get past their checkers',
+        f.lead > 0
+          ? `The two sides have passed each other, so nobody can be hit, and you have ${f.lead} fewer ${f.lead === 1 ? 'step' : 'steps'} left than they do.`
+          : 'The two sides have passed each other, so nobody can be hit from here on.');
+    }
+    if (top && !f.race) {
+      const useful = made.filter(i => WORTH[i] >= 45);
+      const names = (useful.length ? useful : made).slice(0, 2);
+      const lost = Math.max(0, ...f.pointsBroken.map(i => WORTH[i]));
+      let score = theirsBehind(after, top) ? WORTH[top] : 30;
+      if (lost >= WORTH[top]) score = Math.min(score, 34); // no better than what it gave up
+      add(score, `Make ${list(names.map(pointName))}`, pointReason(f, after, top));
+    }
+    if (f.backCheckersMoved && !f.race) {
+      const n = f.backCheckersMoved, who = n === 1 ? 'a back checker' : `${number(n)} back checkers`;
+      const it = n === 1 ? 'It is' : 'They are';
+      if (f.entered) {
+        add(64, 'Enter and get moving', `You come in from the bar and have ${n === 1 ? 'one fewer checker' : `${number(n)} fewer checkers`} left to bring out of their home board.`);
+      } else if (f.shotsAfter === 0) {
+        add(64, `Run ${who} to safety`, `${it} out of their home board, and no roll can hit you next turn.`);
+      } else {
+        add(56, `Run ${who}`, `${it} out of their home board, where back checkers can get trapped.`);
+      }
+    }
+    const rear = before.findLastIndex(n => n > 0);
+    if (!f.race && f.shotsAfter === 0 && rear <= 18 && f.pointsBroken.includes(rear) && after[rear] === 0) {
+      add(59, `Clear ${pointName(rear)}`, 'You leave no straggler behind there, and no roll can hit you next turn.');
+    }
+    if (f.shotsBefore - f.shotsAfter >= 4) {
+      add(f.shotsAfter ? 46 : 58, f.shotsAfter ? 'Cut down the risk' : 'Get to safety', f.shotsAfter
+        ? 'Fewer rolls can hit you than before.'
+        : `Before this move ${rolls(f.shotsBefore)} could hit you, and now none can.`);
+    }
+    if (f.entered) {
+      add(44, f.entered === 1 ? 'Enter from the bar' : `Enter ${number(f.entered)} checkers from the bar`, f.stillOnBar
+        ? `You still have ${checkers(f.stillOnBar)} on the bar, which must enter before you can move anything else.`
+        : 'Nothing else could move until you entered, and now all your checkers are back in play.');
+    }
+    if (!f.contactBefore && !f.borneOff) {
+      const home = f.outsideBefore - f.outsideAfter;
+      if (home) {
+        add(40, `Bring ${checkers(home)} home`, f.outsideAfter
+          ? `This is a pure race, and you can start taking checkers off once the last ${f.outsideAfter === 1 ? 'one is' : `${number(f.outsideAfter)} are`} home.`
+          : 'All your checkers are home now, so you can start taking them off next turn.');
+      } else if (f.outsideAfter) {
+        add(39, 'Head for home', 'This is a pure race, and every checker must reach your home board before you can take any off.');
+      }
+    }
+    if (f.race && f.gapsFilled.length) {
+      add(20, `Fill ${pointName(f.gapsFilled[f.gapsFilled.length - 1])}`, 'Spreading checkers over more points helps you use more rolls when taking them off.');
+    }
+    if (!f.race) {
+      if (f.nearHomeAfter > f.nearHomeBefore && theirsBehind(after, 7)) {
+        const n = f.nearHomeAfter - f.nearHomeBefore;
+        add(38, `Bring ${checkers(n)} closer to home`, `${n === 1 ? 'It is' : 'They are'} now within reach of your home board, which can help you make a point there later.`);
+      }
+      // only checkers already in their home board, so entering does not count
+      const movedUp = !f.entered && f.backBefore === f.backAfter
+        && R.pipCount(before.map((n, i) => i >= 19 ? n : 0)) > R.pipCount(after.map((n, i) => i >= 19 ? n : 0));
+      if (movedUp) add(36, 'Move up in their home board', 'Your back checkers get a little closer to escaping.');
+      if (f.outsideAfter < f.outsideBefore) {
+        const n = f.outsideBefore - f.outsideAfter;
+        add(24, `Bring ${checkers(n)} home`, f.outsideAfter
+          ? `You now have ${number(f.outsideAfter)} ${f.outsideAfter === 1 ? 'checker' : 'checkers'} left to bring into your home board.`
+          : 'All your checkers are in your home board now.');
+      }
+      if (!f.pointsBroken.length && held(before).length) {
+        add(10, 'Keep your points', 'You keep every point you already held.');
+      }
+    }
+    add(0, 'Make a quiet move', 'No single reason stands out here, but the engine rates this move highest.');
+    return out.sort((a, b) => b.score - a.score);
+  }
+
+  // Why the recommended move is good: { title, text }.
+  function explain(before, after) {
+    const f = features(before, after);
+    if (!f.moved) return { title: 'No legal move', text: ['Nothing you have can move with this roll, so your turn passes.', f.shotsAfter && riskText(f)].filter(Boolean).join(' ') };
+    if (f.won) return { title: `Bear off ${f.borneOff === 1 ? 'your last checker' : `your last ${number(f.borneOff)} checkers`}`, text: 'That takes everything off the board and wins the game.' };
+    const [first] = reasons(f, before, after);
+    return { title: first.title, text: [first.text, followUp(f, first)].filter(Boolean).join(' ') };
+  }
+
+  // The second sentence: the risk if there is one, else the next useful fact.
+  function followUp(f, first) {
+    if (f.shotsAfter) return riskText(f);
+    const saysSafe = /can hit you|none can|nobody can be hit/.test(first.text);
+    const lost = byWorth(f.pointsBroken).filter(i => !first.title.includes(pointName(i)));
+    const made = byWorth(f.pointsMade).filter(i => !first.title.includes(pointName(i)));
+    if (f.race) return '';
+    if ((f.hits || f.borneOff) && made.length && WORTH[made[0]] >= 45) return `It also makes ${pointName(made[0])}.`;
+    if (!saysSafe && (f.shotsBefore || f.loneAfter.length)) return 'No roll can hit you next turn.';
+    if (lost.length && WORTH[lost[0]] >= 45) return `This does give up ${pointName(lost[0])}.`;
+    return saysSafe ? '' : 'None of your checkers is left alone.';
+  }
+
+  // ---------- Review ----------
+
+  const LABELS = { best: 'Best move', fine: 'Fine', mistake: 'Mistake', blunder: 'Blunder' };
+
+  // Grade a played move against the engine's best. `loss` is equity lost.
+  function compare(before, best, played, loss) {
+    const same = best.join() === played.join();
+    const grade = same || loss < 0.02 ? 'best' : loss < 0.05 ? 'fine' : loss < 0.10 ? 'mistake' : 'blunder';
+    if (same) return { grade, label: LABELS.best, text: 'This is the move the engine would choose too.' };
+    if (grade === 'best') return { grade, label: 'As good as best', text: 'The engine rates this about the same as its own first choice.' };
+    const found = differences(features(before, best), features(before, played), best, played);
+    return { grade, label: LABELS[grade], text: found.length
+      ? found.slice(0, 2).join(' ')
+      : 'The engine rates another move higher, but no single reason stands out.' };
+  }
+
+  // What the better move had over the played one, most important first.
+  function differences(b, p, best, played) {
+    const out = [];
+    const add = (score, text) => out.push({ score, text });
+    if (b.won && !p.won) return ['The better move won the game on the spot.'];
+    if (b.hits > p.hits) {
+      add(100, p.hits ? `The better move hit ${number(b.hits)} lone checkers, and this one hit ${number(p.hits)}.`
+        : b.hits === 1 ? `The better move hit their lone checker on ${pointName(b.hitPoints[0])}, and this one did not.`
+        : `The better move hit ${number(b.hits)} lone checkers, and this one hit none.`);
+    }
+    if (b.borneOff > p.borneOff) {
+      add(90, `The better move took ${checkers(b.borneOff)} off, and this one took off ${p.borneOff ? number(p.borneOff) : 'none'}.`);
+    }
+    const extra = p.shotsAfter - b.shotsAfter;
+    if (extra >= 3) {
+      add(extra >= 10 ? 95 : 55, `This move left ${rolls(p.shotsAfter)} that can hit you, and the better move left ${b.shotsAfter || 'none'}.`);
+    }
+    const missed = byWorth(b.pointsMade.filter(i => played[i] < 2 && !b.hitPoints.includes(i)));
+    if (missed.length && b.contactAfter) add(WORTH[missed[0]], `The better move made ${pointName(missed[0])}, ${theirsBehind(best, missed[0]) ? 'where your opponent could not land' : 'where two checkers together would be safe'}.`);
+    const dropped = byWorth(p.pointsBroken.filter(i => best[i] >= 2));
+    if (dropped.length && p.contactAfter) add(WORTH[dropped[0]] - 5, `This move gave up ${pointName(dropped[0])}, and the better move kept it.`);
+    if (b.race && !p.race && b.lead > 0) add(70, 'The better move got past their checkers, so nobody could be hit, and you were ahead in the race.');
+    if (b.backAfter < p.backAfter && !b.race) add(52, 'The better move got more of your back checkers out of their home board.');
+    if (b.entered > p.entered) add(60, 'The better move brought more checkers in from the bar.');
+    if (b.race && p.race && b.outsideAfter < p.outsideAfter) add(50, 'The better move brought more checkers home, which you need before taking any off.');
+    if (b.race && p.race && b.gapsFilled.length > p.gapsFilled.length) add(30, 'The better move filled more empty points in your home board, which helps you use more rolls later.');
+    if (b.nearHomeAfter > p.nearHomeAfter && b.contactAfter) add(20, 'The better move brought more checkers within reach of your home board.');
+    const texts = out.sort((x, y) => y.score - x.score).map(r => r.text);
+    // a second sentence about the better move reads as an addition
+    return texts.map((t, i) => i && texts[0].startsWith('The better move') ? t.replace(/^The better move/, 'The better move also') : t);
+  }
+
+  return { shots, features, explain, compare };
+})();
+
+if (typeof module !== 'undefined') module.exports = { coach };

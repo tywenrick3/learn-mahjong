@@ -26,9 +26,12 @@ const ui = {
       const el = e.target.closest('[data-act]');
       if (!el) return;
       const act = el.dataset.act;
+      if (act === 'discard') motion.release(el);
       this.send(act === 'discard' ? { type: 'discard', tile: el.dataset.tile } : act);
     });
+    motion.mount(board, tile => this.send({ type: 'discard', tile }));
     document.getElementById('coach').addEventListener('change', e => {
+      if (e.target.id === 'sound-toggle') { sfx.prefs.on = e.target.checked; sfx.save(); }
       if (e.target.id === 'hint-toggle') {
         this.hints = e.target.checked;
         this.renderBoard(this.state);
@@ -42,9 +45,12 @@ const ui = {
     this.logEl.innerHTML = '';
     this.seat = 0;
     this.remote = null;
+    this.shared = Boolean(opts.onState);
+    motion.reset();
     this.engine = new MahjongEngine({
       seats: opts.seats,
       claimTimeoutMs: opts.claimTimeoutMs,
+      dealMs: motion.DEAL_MS,
       onRender: engine => {
         const v = engine.view();
         if (opts.onState) opts.onState(v);
@@ -59,8 +65,8 @@ const ui = {
 
   // Everything the player does goes through here, as (seat, action).
   send(action) {
-    if (this.remote) this.remote(action);
-    else if (this.engine) this.engine.act(this.seat, action);
+    if (this.remote) { this.remote(action); return true; }
+    return this.engine ? this.engine.act(this.seat, action) : false;
   },
 
   // Log entries carry two wordings; show the one meant for this seat.
@@ -101,7 +107,7 @@ const ui = {
     return `<div class="seat seat-${this.posOf(i)} ${active ? 'active' : ''}">
       <div class="plate">
         <span class="wind" title="${w.name} seat">${w.symbol}</span>
-        <span class="who"><strong>${p.name}</strong><span class="pts">${Number(engine.scores[i]).toLocaleString()}</span></span>
+        <span class="who"><strong>${p.name}</strong>${active ? '<span class="sr">playing now</span>' : ''}<span class="pts">${Number(engine.scores[i]).toLocaleString()}</span></span>
       </div>
       <div class="backs" aria-label="${p.hand.length} hidden tiles">${tileBackHTML().repeat(p.hand.length)}</div>
       <div class="melds">${p.melds.map(m => this.renderMeld(m)).join('')}</div>
@@ -132,6 +138,7 @@ const ui = {
   renderBoard(engine) {
     const board = document.getElementById('board');
     if (!board || !engine) return;
+    motion.before();
     this.state = engine;
     engine.players.forEach(p => { p.name = cleanName(p.name) || 'Player'; });
     const me = this.seat;
@@ -171,18 +178,18 @@ const ui = {
       const o = claim.options;
       actions = `<div class="prompt">
         <span class="prompt-text">${from} discarded ${tileHTML(claim.tile)} ${o.ron ? 'and it completes your hand.' : 'and you hold two of them.'}</span>
-        ${o.ron ? `<button class="btn win" data-act="ron">Win with it (ron)</button>` : ''}
-        ${o.pon ? `<button class="btn call" data-act="pon">Take it as a set (pon)</button>` : ''}
-        ${o.kan ? `<button class="btn call" data-act="kan">Take it as four (kan)</button>` : ''}
-        <button class="btn quiet" data-act="pass">Pass</button>
+        ${o.ron ? `<button class="lk-btn primary" data-act="ron">Win with it (ron)</button>` : ''}
+        ${o.pon ? `<button class="lk-btn call" data-act="pon">Take it as a set (pon)</button>` : ''}
+        ${o.kan ? `<button class="lk-btn call" data-act="kan">Take it as four (kan)</button>` : ''}
+        <button class="lk-btn" data-act="pass">Pass</button>
       </div>`;
     } else if (canTsumo) {
       actions = `<div class="prompt">
         <span class="prompt-text">The tile you drew completes your hand.</span>
-        <button class="btn win" data-act="tsumo">Declare the win (tsumo)</button>
+        <button class="lk-btn primary" data-act="tsumo">Declare the win (tsumo)</button>
       </div>`;
     } else if (myTurn) {
-      actions = `<div class="prompt"><span class="prompt-text">Your turn. Click a tile to discard it.</span></div>`;
+      actions = `<div class="prompt"><span class="prompt-text">Your turn. Tap a tile to discard it, or flick it away.</span></div>`;
     } else if (c) {
       const deciding = Object.keys(c.offers).filter(q => !(q in c.answers)).map(q => engine.players[q].name);
       actions = `<div class="prompt waiting"><span class="prompt-text">${deciding.join(' and ')} ${deciding.length > 1 ? 'are' : 'is'} deciding whether to take that discard…</span></div>`;
@@ -220,7 +227,17 @@ const ui = {
       </div>`;
 
     this.renderCoach(engine, { myTurn, canTsumo, advice, claim });
-    if (engine.roundOver) board.querySelector('[data-act="next"]')?.focus();
+    const wait = motion.after(engine);
+    if (engine.roundOver) this.showResult(wait);
+  },
+
+  // The winning call is heard first; then the card comes up
+  showResult(wait) {
+    const now = performance.now();
+    if (wait) this.resultAt = now + wait;
+    const left = Math.max(0, (this.resultAt || 0) - now), card = document.querySelector('#board .result');
+    if (left) card.classList.add('waiting');
+    setTimeout(() => { if (card.isConnected) { card.classList.remove('waiting'); card.querySelector('[data-act="next"]').focus({ preventScroll: true }); } }, left);
   },
 
   renderResult(engine) {
@@ -251,8 +268,8 @@ const ui = {
         </table>`;
     }
     return `<div class="result" role="dialog" aria-label="Round result">
-      <div class="result-card">${body}
-        <button class="btn win" data-act="next">Deal the next round</button>
+      <div class="result-card lk-paper">${body}
+        <button class="lk-btn primary" data-act="next">Deal the next round</button>
       </div></div>`;
   },
 
@@ -284,7 +301,8 @@ const ui = {
         : `<p>Watch what the others throw away. If someone discards a tile you hold two of, you can call pon.</p>`;
     }
     el.innerHTML = `<div class="panel-head"><h2>Coach</h2>
-        <label class="switch"><input type="checkbox" id="hint-toggle" ${this.hints ? 'checked' : ''}> Hints</label>
+        <span class="switches"><label class="switch"><input type="checkbox" id="sound-toggle" ${sfx.prefs.on ? 'checked' : ''}> Sound</label>
+        <label class="switch"><input type="checkbox" id="hint-toggle" ${this.hints ? 'checked' : ''}> Hints</label></span>
       </div>${text}`;
   },
 };

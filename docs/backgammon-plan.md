@@ -1,0 +1,64 @@
+# Table Sense: backgammon implementation plan
+
+**Goal:** play backgammon against the computer or a friend, then get a review
+that shows which moves cost you and why.
+
+## Decisions
+- The project is called **Table Sense** (it began as Mahjong Teacher). The
+  Raspberry Pi folder and service, and the browser storage keys, keep their old
+  names for now: players never see them, and changing them could break deploys
+  or forget saved names.
+- One project and one site, with a folder per game. Backgammon lives in
+  `backgammon/`. Mahjong stays where it is until its files need to move.
+- Share only the relay (`server.py`, `js/net.js`) and, later, the lobby. No
+  general game framework until there is a third game.
+- Plain JavaScript with no build step, like mahjong. The one compiled piece is
+  the wildbg engine, checked in as built files and rebuilt with a script.
+- The engine judges moves, our code finds the reasons, and templates word them.
+  An AI model may later rephrase or answer questions, using only those facts.
+- Every roll and move is recorded from the first playable version.
+
+- The look is **Still Lake** (`css/lake.css`, `js/lake.js`): flat colour like a
+  landscape print, scenery around the play area, paper and ink pieces, four
+  times of day. Coach red is only for what the coach points at. Each new game
+  gets its own place. The explorations are in `art-*.html`.
+
+- **Feel.** Dice are thrown by hand (`dice.js`): the game picks the numbers
+  first and the throw is turned to land on them, so a flick never changes a
+  roll. Checkers can be dragged or tapped. Sounds are made in `js/sound.js`;
+  choose them on `docs/sound-options.html`. Mahjong's
+  shuffle, walls, deal, draws, discards, calls and wins are animated in
+  `js/motion.js`, which only watches the table and never changes the game.
+
+## Conventions
+A position is 26 numbers, always seen by the player about to move, matching
+wildbg: points 1-24 at their index, that player's bar at 25, the opponent's bar
+at 0. Positive counts are the mover's checkers, negative the opponent's. The
+mover travels from 24 down to 1. After a turn the position is flipped.
+
+## Steps
+1. **Done. Engine test.** wildbg runs in a browser, gives sensible answers on known
+   positions, and is fast enough to review a whole game.
+2. **Done. Rules.** Every legal turn for a roll, bearing off, wins and gammons.
+   *Done when* the tests pass and the legal positions match wildbg's on
+   thousands of random positions.
+3. **Built. Playable board.** Solo game against the computer, with undo before
+   confirming, and a saved record of the game.
+   *Done when* a full game can be finished on desktop and phone.
+4. **Review.** Win-chance graph, a grade for each move, the reason, luck shown
+   apart from skill, and "try again" on the three worst moves.
+   *Done when* a finished game can be reviewed start to finish. Show friends here.
+5. **Friend tables.** Two seats through the existing relay. The host's browser
+   rolls the dice, which is fine among friends but is not cheat-proof.
+6. **Lessons**, in the same format as mahjong's.
+7. **Doubling cube**, with review of double and take decisions.
+8. **Later:** habits across games, AI follow-up questions, and a similar review
+   for mahjong.
+
+## Move grades (to tune once there are real games)
+Equity lost compared with the best move: under 0.02 best, under 0.05 fine,
+under 0.10 mistake, 0.10 or more blunder. Forced moves are not graded.
+
+## Risks
+- wildbg is labelled alpha. The rules check in step 2 also tests its move list.
+- Its scores and grades are estimates; close calls should be worded that way.

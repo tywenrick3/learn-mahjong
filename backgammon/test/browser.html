@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Engine browser check</title>
+<pre id="out">Running…
+</pre>
+<script src="../js/rules.js"></script>
+<script>
+// Open through server.py at /backgammon/test/browser.html
+const out = document.getElementById('out');
+const say = t => { out.textContent += t + '\n'; };
+const worker = new Worker('../js/engine-worker.js', { type: 'module' });
+const waiting = {};
+let n = 0;
+worker.onerror = e => say('FAIL: worker ' + e.message);
+worker.onmessage = ({ data }) => waiting[data.id](data);
+const ask = msg => new Promise(done => { waiting[++n] = done; worker.postMessage({ id: n, ...msg }); });
+(async () => {
+  const t0 = performance.now();
+  const first = await ask({ type: 'analyze', position: START_POSITION, dice: [3, 1] });
+  say(`${first.result && first.result.moves[0].play.length === 2 ? 'ok' : 'FAIL'}: 3-1 → ${JSON.stringify(first.result ? first.result.moves[0].play : first.error)}`);
+  say(`loaded and answered in ${Math.round(performance.now() - t0)} ms`);
+  const bad = await ask({ type: 'analyze', position: [1], dice: [3, 1] });
+  say(`${bad.error ? 'ok' : 'FAIL'}: a bad position is refused (${bad.error})`);
+  // the best 60 turns of a game against itself, as a review would analyse them
+  let pos = START_POSITION, turns = 0;
+  const t1 = performance.now(), die = () => 1 + Math.floor(Math.random() * 6);
+  while (turns < 60) {
+    const { result } = await ask({ type: 'analyze', position: pos, dice: [die(), die()] });
+    turns++;
+    if (winValue(result.moves[0].position)) break;
+    pos = flip(result.moves[0].position);
+  }
+  say(`${turns} turns of sensible play analysed in ${((performance.now() - t1) / 1000).toFixed(1)} s`);
+  say('DONE');
+})();
+</script>

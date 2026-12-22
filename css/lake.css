@@ -1,0 +1,76 @@
+/* lake.css — Table Sense's shared look, "Still Lake".
+   Flat colour like a landscape print: scenery sits around the play area, never
+   behind the pieces. The same drawings are recoloured for four times of day,
+   chosen by data-light on <html> (see js/lake.js).
+
+   Rules for every game:
+   - pieces are paper and ink, each with a rim of the other colour
+   - --coach (seal red) means "the coach is pointing here" and nothing else
+   - no gradients except the sky, no shadows, no textures behind pieces */
+
+:root {
+  --ink: #22304a;
+  --paper: #f5eedf;
+  --coach: #c23b2c;
+  --coach-halo: #f5eedf;
+  --good: #2f6b57;
+  --head: 'Zen Old Mincho', 'Iowan Old Style', Palatino, Georgia, serif;
+  --body: 'Zen Kaku Gothic New', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --round: 3px;
+}
+:root, [data-light=morning] {
+  color-scheme: light;
+  --page: #e9e6df; --text: #22304a; --muted: #4f5b70; --line: rgba(34, 48, 74, .25);
+  --sky1: #a9c4cf; --sky2: #f3cfae; --far: #b9b3c2; --near: #5e7590; --snow: #fbf1e2; --sun: #e8825c; --sun-y: 92px;
+  --water: #b7cdd0; --p1: #8fb0b8; --p2: #d3dcd6; --on-water: #22304a;
+}
+[data-light=noon] {
+  color-scheme: light;
+  --page: #dfeaea; --text: #1c3444; --muted: #456072; --line: rgba(28, 52, 68, .25);
+  --sky1: #5d9dbd; --sky2: #cfe3e2; --far: #8fb3bd; --near: #3f6f70; --snow: #ffffff; --sun: #fff6dc; --sun-y: 52px;
+  --water: #8fbfc2; --p1: #65a0a7; --p2: #b9dad7; --on-water: #12303c;
+}
+[data-light=dusk] {
+  color-scheme: dark;
+  --page: #4a4563; --text: #f7e8d6; --muted: #d5c6cd; --line: rgba(247, 232, 214, .3);
+  --sky1: #5c5a86; --sky2: #f0a07c; --far: #8d6d8c; --near: #3a3a5c; --snow: #f6c4ac; --sun: #f7d9a0; --sun-y: 112px;
+  --water: #726b90; --p1: #5e587f; --p2: #9a8dac; --on-water: #fff8ec;
+}
+[data-light=night] {
+  color-scheme: dark;
+  --ink: #101a2e;
+  --page: #17233a; --text: #e9e4d4; --muted: #b3bdca; --line: rgba(233, 228, 212, .28);
+  --sky1: #142036; --sky2: #3d5a78; --far: #2f4763; --near: #111b2e; --snow: #a9bccb; --sun: #f5eedf; --sun-y: 58px;
+  --water: #4a6a86; --p1: #3a5873; --p2: #6485a0; --on-water: #ffffff;
+}
+
+.lk-scene { display: block; width: 100%; height: 100%; }
+.lk-scene * { transition: fill .6s, stop-color .6s, cy .6s; }
+
+/* top bar shared by every game */
+.lk-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px;
+  padding: 12px 24px; font-family: var(--body); color: var(--text);
+}
+.lk-brand { font: 700 1.5rem/1 var(--head); color: var(--text); text-decoration: none; }
+.lk-games { display: flex; gap: 4px 20px; }
+.lk-games a { color: var(--muted); text-decoration: none; font-weight: 700; padding: 8px 0; border-bottom: 3px solid transparent; }
+.lk-games a:hover { color: var(--text); }
+.lk-games a[aria-current] { color: var(--text); border-color: var(--text); }
+.lk-light { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.lk-light select { font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; min-height: 44px; }
+
+/* buttons: primary is solid, the rest are outlined */
+.lk-btn {
+  font: 700 1rem/1.2 var(--body); min-height: 44px; padding: 10px 18px; cursor: pointer;
+  color: inherit; background: transparent; border: 2px solid currentColor; border-radius: var(--round);
+}
+.lk-btn.primary { background: var(--ink); color: var(--paper); border-color: var(--paper); }
+.lk-btn:disabled { opacity: .45; cursor: default; }
+
+/* a sheet of paper: coach advice, results, menus. Always paper and ink. */
+.lk-paper { color-scheme: light; --text: #22304a; --muted: #4f5b70; --line: rgba(34, 48, 74, .25); background: var(--paper); color: #22304a; border-radius: var(--round); padding: 18px 20px; font: 400 1rem/1.5 var(--body); }
+.lk-paper h2 { font: 700 1.35rem/1.25 var(--head); margin: 0 0 6px; }
+
+@media (max-width: 600px) { .lk-bar { padding: 10px 14px; gap: 4px 16px; } }
+@media (prefers-reduced-motion: reduce) { .lk-scene * { transition: none; } }

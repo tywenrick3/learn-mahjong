@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table Sense art, round 2</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;700&family=Familjen+Grotesk:wght@400;600;700&family=Young+Serif&family=Albert+Sans:wght@400;600;700&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+nav{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;gap:4px 22px;padding:12px 32px;background:#fff;font:500 16px Outfit,sans-serif}
+nav a{color:#1d2433;text-underline-offset:4px}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+section{background:var(--bg);color:var(--fg);font:400 17px/1.5 var(--body);padding:48px 32px 60px;scroll-margin-top:46px;transition:background .5s,color .5s}
+.w{max-width:1240px;margin:auto}
+h2{font:700 clamp(2.4rem,5vw,3.8rem)/1.05 var(--head)}
+.lead{max-width:62ch;margin:10px 0 24px;font-size:1.12rem}
+.play{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:32px;align-items:start}
+.board{display:block;width:100%;height:auto;border-radius:var(--r)}
+.board *{transition:fill .5s,stop-color .5s}
+.phone{border-radius:26px;overflow:hidden;background:var(--mat);color:var(--mfg);display:flex;flex-direction:column}
+.phone .ban{display:block;width:100%;height:auto}
+.phone .in{padding:14px 14px 18px}
+.phone h3{font:700 1.35rem/1.2 var(--head);margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:4px}.pond{gap:3px;margin-bottom:14px}
+.t{width:37.5px;aspect-ratio:3/4;border-radius:var(--tr);background:var(--face);border:var(--tb);position:relative}
+.pond .t{width:26px}.t svg{display:block;width:100%;height:100%}.pond .idx{display:none}
+.t.pick{outline:3px solid var(--coach);outline-offset:1px;transform:translateY(-7px)}
+.say{background:var(--card);color:var(--cfg);border-radius:var(--cr);padding:12px 14px;margin-bottom:18px;font-size:16px;line-height:1.4}
+.say b{display:block;font:700 1.12rem/1.3 var(--head)}
+.covers{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:32px}
+.covers figure svg{display:block;width:100%;height:auto;border-radius:var(--r)}
+.covers figcaption{margin-top:6px;font-weight:600}
+.why{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:28px}.why p{max-width:58ch}
+.time{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.time button{font:700 1rem var(--body);color:inherit;background:none;border:2px solid currentColor;border-radius:3px;padding:9px 16px;cursor:pointer}
+.time button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+@media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}.phone{width:316px;max-width:100%}.covers{grid-template-columns:repeat(3,1fr)}.why{grid-template-columns:1fr;gap:14px}}
+@media(max-width:600px){nav{padding:10px 16px}section{padding:32px 16px 44px}.covers{gap:10px}}
+@media(prefers-reduced-motion:reduce){section,.board *{transition:none}}
+
+#lake{--head:'Zen Old Mincho',serif;--body:'Zen Kaku Gothic New',sans-serif;--r:2px;--tr:3px;--cr:2px;--tb:1.5px solid #22304a;--face:#f5eedf;--coach:#c23b2c;--card:#f5eedf;--cfg:#22304a;--mat:var(--water);--mfg:var(--on)}
+#lake,#lake[data-t=morning]{--bg:#e9e6df;--fg:#22304a;--on:#22304a;--sky1:#a9c4cf;--sky2:#f3cfae;--far:#b9b3c2;--near:#5e7590;--snow:#fbf1e2;--sun:#e8825c;--water:#b7cdd0;--p1:#8fb0b8;--p2:#d3dcd6;--sy:92}
+#lake[data-t=noon]{--bg:#dfeaea;--fg:#1c3444;--on:#12303c;--sky1:#5d9dbd;--sky2:#cfe3e2;--far:#8fb3bd;--near:#3f6f70;--snow:#ffffff;--sun:#fff6dc;--water:#7fb4b8;--p1:#5b979f;--p2:#a9d0cd;--sy:52}
+#lake[data-t=dusk]{--bg:#4a4563;--fg:#f7e8d6;--on:#fff1df;--sky1:#5c5a86;--sky2:#f0a07c;--far:#8d6d8c;--near:#3a3a5c;--snow:#f6c4ac;--sun:#f7d9a0;--water:#6a6388;--p1:#524d73;--p2:#8a7d9c;--sy:118}
+#lake[data-t=night]{--bg:#17233a;--fg:#e9e4d4;--on:#e9e4d4;--sky1:#142036;--sky2:#3d5a78;--far:#2f4763;--near:#111b2e;--snow:#a9bccb;--sun:#f5eedf;--water:#2c4460;--p1:#213650;--p2:#416082;--sy:58}
+#overprint{--bg:#eef1f1;--fg:#1d2a6d;--head:'Familjen Grotesk',sans-serif;--body:'Familjen Grotesk',sans-serif;--r:0;--tr:4px;--cr:0;--tb:2px solid #1d2a6d;--face:#fff;--coach:#e0457b;--card:#ffd75e;--cfg:#1d2a6d;--mat:#a9d8ee;--mfg:#1d2a6d}
+#painted{--bg:#35524a;--fg:#f6ecd6;--head:'Young Serif',serif;--body:'Albert Sans',sans-serif;--r:8px;--tr:7px;--cr:8px;--tb:0;--face:#f6ecd6;--coach:#f2b632;--card:#f6ecd6;--cfg:#2b2320;--mat:#2b2320;--mfg:#f6ecd6}
+#oneink{--bg:#f1f5f0;--fg:#0b3d2e;--head:Outfit,sans-serif;--body:Outfit,sans-serif;--r:14px;--tr:7px;--cr:14px;--tb:0;--face:#f7f8fd;--coach:#ffc83d;--card:#f7f8fd;--cfg:#13245c;--mat:#2f55c8;--mfg:#fff}
+</style></head><body>
+<nav aria-label="Looks"><a href="#lake">Still Lake</a><a href="#overprint">Overprint</a><a href="#painted">Painted Wood</a><a href="#oneink">One Ink</a><a href="art-research.html">Research</a></nav>
+<script src="../js/tiles.js"></script>
+<script>
+const POS={24:2,13:4,8:3,6:4,5:2,1:-2,12:-4,17:-4,19:-4,20:-1};
+const W=960,H=560,M=20,BAR=36,PW=(W-2*M-BAR)/12,PH=216,R=30,D=61;
+const px=p=>{const c=p<=12?12-p:p-13;return M+c*PW+(c>5?BAR:0)};
+const N=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+const C=(x,y,r,f,e='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`;
+const Pth=(d,f,e='')=>`<path d="${d}" fill="${f}" ${e}/>`;
+const Re=(x,y,w,h,f,e='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${e}/>`;
+const v=n=>`var(--${n})`;
+
+// ---- a board: ground, points, checkers, dice, and the coach's suggestion (8/4 6/4) ----
+function board(L){
+  const top=L.top||0; let s=L.ground(top),pts='';
+  for(let p=1;p<=24;p++){const up=p>12;pts+=`<g transform="translate(${px(p)} ${up?M:H-M})${up?'':' scale(1 -1)'}">${L.point(p%2)}</g>`}
+  let g=`<g style="isolation:isolate">${pts}</g>`;
+  const cy=(p,i)=>p>12?M+R+3+i*D:H-M-R-3-i*D, cx=p=>px(p)+PW/2;
+  for(const p in POS)for(let i=0;i<Math.abs(POS[p]);i++)g+=`<g transform="translate(${cx(+p)} ${cy(+p,i)})">${L.checker(POS[p]>0)}</g>`;
+  const pip={4:[[-1,-1],[1,-1],[-1,1],[1,1]],2:[[-1,-1],[1,1]]};
+  [4,2].forEach((n,i)=>g+=`<g transform="translate(${px(17)+PW*6.6+i*62} ${H/2})">${Re(-24,-24,48,48,L.die[0],`rx="${L.die[2]}" stroke="${L.die[1]}" stroke-width="2"`)}${pip[n].map(([a,b])=>C(a*11,b*11,4.6,L.die[1])).join('')}</g>`);
+  const x4=cx(4),y4=cy(4,0);
+  const path=(p,i,h)=>{const x=cx(p),y=cy(p,i);return `M${x} ${y-R+2}Q${(x+x4)/2} ${y-h} ${x4} ${y4-R-10}`};
+  const both=`${path(8,2,265)}${path(6,3,70)}`;
+  g+=`<g fill="none" stroke-linecap="round"><path d="${both}" stroke="${L.mark[1]}" stroke-width="9"/><path d="${both}" stroke="${L.mark[0]}" stroke-width="5" stroke-dasharray="9 10"/>
+   <circle cx="${x4}" cy="${y4}" r="${R-3}" stroke="${L.mark[1]}" stroke-width="10"/><circle cx="${x4}" cy="${y4}" r="${R-3}" stroke="${L.mark[0]}" stroke-width="5"/></g>`;
+  return `<svg class="board" viewBox="0 0 ${W} ${H+top}" role="img" aria-label="Backgammon board, with the coach suggesting 8 to 4 and 6 to 4"><defs>${L.defs||''}</defs>${s}<g transform="translate(0 ${top})">${g}</g></svg>`;
+}
+
+// ---- six covers drawn from the same few shapes; each look decides how they are printed ----
+const spade=(x,y,k,f,e='')=>`<path transform="translate(${x} ${y}) scale(${k})" d="M0-50C14-28 46-12 46 14C46 34 20 42 6 24C7 38 12 46 20 52H-20C-12 46-7 38-6 24C-20 42-46 34-46 14C-46-12-14-28 0-50Z" fill="${f}" ${e}/>`;
+const pawn=(x,y,k,f,e='')=>`<g transform="translate(${x} ${y}) scale(${k})" fill="${f}" ${e}><circle cy="-46" r="25"/><path d="M-30-22H30V-12H-30ZM-15-12H15L30 42H-30ZM-42 42H42V60H-42Z"/></g>`;
+const track=(f,r=5)=>N(17,i=>{const t=i/16,x=100+58*Math.sin(t*9.4),y=22+t*216;return C(x.toFixed(1),y.toFixed(1),r,f)});
+const at=i=>{const t=i/16;return[100+58*Math.sin(t*9.4),22+t*216]};
+const GAMES=['Backgammon','Mahjong','Cribbage','Hanafuda','Cards','Chess'];
+function shapes(i,c,e=''){ // c: {bg,a,b,c,ink,paper}
+  const S=[
+    ()=>N(3,k=>Pth(`M${-10+k*74} 0h74l-37 150z`,k%2?c.b:c.a,e))+N(3,k=>Pth(`M${-10+k*74} 260h74l-37 -150z`,k%2?c.a:c.b,e))+C(64,208,30,c.paper,`stroke="${c.ink}" stroke-width="5"`)+C(138,52,30,c.ink),
+    ()=>Re(42,36,116,188,c.paper,`rx="14"${c.line?` stroke="${c.ink}" stroke-width="5"`:''}`)+[[72,74,c.a],[128,74,c.b],[100,130,c.ink],[72,186,c.b],[128,186,c.a]].map(([x,y,f])=>C(x,y,23,f,e)+C(x,y,8,c.paper)).join(''),
+    ()=>Pth('M0 0H100C40 90 190 150 100 260H0Z',c.a,e)+track(c.line?c.ink:c.paper,6)+C(...at(6),12,c.ink)+C(...at(11),12,c.b,`stroke="${c.paper}" stroke-width="3"`),
+    ()=>C(122,92,62,c.b,e)+Pth('M-10 260V196Q90 116 210 190V260Z',c.a,e)+N(6,k=>`<path d="M${40+k*12} 262Q${44+k*10} 170 ${18+k*24} ${128+Math.abs(k-2)*16}" stroke="${c.ink}" stroke-width="4" fill="none" stroke-linecap="round"/>`),
+    ()=>spade(76,96,1.45,c.ink,e)+`<g transform="translate(140 186) rotate(180)">${Pth('M0-40C12-22 42-6 42 16C42 36 14 42 0 20C-14 42-42 36-42 16C-42-6-12-22 0-40Z',c.b,`${e} transform="scale(1.35)"`)}</g>`,
+    ()=>N(8,k=>Re((k%4)*50,(k<4?160:210),50,50,(k+(k<4?0:1))%2?c.a:c.b,e))+pawn(100,136,1.35,c.ink,'')];
+  return Re(0,0,200,260,c.bg)+S[i]();
+}
+const lakeScene=i=>{ // six places in one series
+  const sky=Re(0,0,200,260,'url(#lsky)'),sun=(x,y,r=22)=>C(x,y,r,v('sun')),sea=y=>Re(0,y,200,260-y,v('water'));
+  return sky+[
+   ()=>sun(150,70)+Pth('M0 150L60 104L104 134L150 98L200 146V170H0Z',v('far'))+Pth('M-20 176L62 44L150 176Z',v('near'))+Pth('M62 44L92 89L76 84L66 100L52 82L36 86Z',v('snow'))+sea(172)+N(5,k=>Pth(`M${k*44-8} 260h40l-20 -72z`,k%2?v('p1'):v('p2'))),
+   ()=>sun(48,62)+Pth('M0 140Q50 112 100 132T200 122V160H0Z',v('far'))+sea(150)+[[128,204,1.2],[52,176,.62]].map(([x,y,k])=>`<g transform="translate(${x} ${y}) scale(${k})">${Pth('M0-112Q48-82 42-22L0-16Z',v('snow'))}${Pth('M-6-96Q-40-66-36-20L-6-16Z',v('snow'))}${Pth('M-46-8H52L38 14H-32Z',v('near'))}<path d="M0-90L43-58M0-52L46-36M-6-74L-32-54M-6-42L-37-34" stroke="var(--near)" stroke-width="2.5"/></g>`).join(''),
+   ()=>sun(52,54)+sea(112)+Pth('M200 70C130 84 170 130 118 156C70 182 96 220 40 260H200Z',v('near'))+N(9,k=>{const t=k/8;return C(182-t*96+16*Math.sin(t*7),96+t*150,3+t*3,v('snow'))}),
+   ()=>C(122,88,52,v('sun'))+Pth('M0 260V190Q90 120 200 196V260Z',v('near'))+N(7,k=>`<path d="M${34+k*12} 262Q${40+k*10} 176 ${12+k*24} ${132+Math.abs(k-3)*13}" stroke="var(--snow)" stroke-width="3" fill="none" stroke-linecap="round"/>`),
+   ()=>sun(150,56)+Pth('M0 120L46 92L92 118L140 86L200 122V260H0Z',v('far'))+Re(0,190,200,70,v('p1'))+spade(98,150,1.5,v('near'))+Re(0,226,200,34,v('water')),
+   ()=>sun(46,56,18)+Pth('M0 170L60 128L120 160L200 116V260H0Z',v('far'))+pawn(126,150,1.15,v('near'))+Pth('M0 214Q100 184 200 212V260H0Z',v('snow'))+N(16,k=>C((k*67)%200,(k*41)%190+10,2.4,v('snow')))][i]();
+};
+
+const LOOKS=[
+{id:'lake',name:'Still Lake',
+ lead:'The board is the surface of a lake, and the landscape sits above it. All the scenery stays out of play, so the pieces are plain paper and ink. Try the time of day: the same drawing, reprinted in new colours, the way Hiroshi Yoshida did it.',
+ love:'It has a mood. You could open it in the evening and find the lake at dusk, and each new game takes you somewhere else.',
+ risk:'It needs the most drawing, and it has to stay this restrained or it turns into a Japanese theme.',
+ top:170,ink:{},defs:'<linearGradient id="lsky" x1="0" x2="0" y1="0" y2="1"><stop offset=".1" style="stop-color:var(--sky1)"/><stop offset=".62" style="stop-color:var(--sky2)"/></linearGradient><linearGradient id="bsky" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient>',
+ ground:t=>Re(0,0,W,t,'url(#bsky)')+`<circle cx="700" r="34" style="cy:var(--sy);fill:var(--sun);transition:cy .5s"/>`+
+  Pth(`M0 132L90 104L170 126L300 84L420 128L540 100L650 134L790 96L880 122L960 104V${t}H0Z`,v('far'))+
+  Pth(`M-40 ${t}L70 96L128 120L262 14L356 92L396 78L520 ${t}Z`,v('near'))+Pth('M262 14L322 64L304 62L286 82L264 58L240 78L226 62L204 60Z',v('snow'))+
+  Pth(`M620 ${t}Q760 126 960 140V${t}Z`,v('near'))+Re(0,t,W,H,v('water')),
+ point:a=>Pth(`M7 0H${PW-7}L${PW/2} ${PH}Z`,a?v('p1'):v('p2')),
+ checker:s=>s?C(0,0,R-1.5,'#22304a','stroke="#f5eedf" stroke-width="3"'):C(0,0,R-1.5,'#f5eedf','stroke="#22304a" stroke-width="3"'),
+ die:['#f5eedf','#22304a',3],mark:['#c23b2c','#f5eedf'],cover:lakeScene,
+ ban:()=>`<svg class="ban" viewBox="0 0 316 104" aria-hidden="true"><rect width="316" height="104" fill="url(#bsky)"/>${C(64,46,17,v('sun'))}${Pth('M0 76Q80 48 160 70T316 58V90H0Z',v('far'))}${Re(0,82,316,22,v('water'))}<g transform="translate(222 92) scale(.72)">${Pth('M0-112Q48-82 42-22L0-16Z',v('snow'))}${Pth('M-6-96Q-40-66-36-20L-6-16Z',v('snow'))}${Pth('M-46-8H52L38 14H-32Z',v('near'))}</g></svg>`},
+{id:'overprint',name:'Overprint',
+ lead:'Two inks and a sheet of paper. Where the shapes overlap, a third colour appears, which is how real block and screen prints get more from less. The points overlap their neighbours, so the pattern of the board makes itself.',
+ love:'It looks fresh and joyful, and the overlap is a trick people notice and remember. Every game can use the same two inks.',
+ risk:'It is the liveliest board of the four, so it is the first to feel busy in a long game.',
+ ink:{'#1d5c9e':'#2f7fc0','#1f7a55':'#1d2a6d','#c23a2b':'#d93a6e','#1c2a33':'#1d2a6d','#f8f3e3':'#ffffff'},
+ ground:()=>Re(0,0,W,H,'#fff')+Re(0,0,W,H,'none','stroke="#1d2a6d" stroke-width="12"')+Re(W/2-3,0,6,H,'#1d2a6d'),
+ point:a=>Pth(`M-14 0H${PW+14}L${PW/2} ${PH}Z`,a?'#a9d8ee':'#ffb5bf','style="mix-blend-mode:multiply"'),
+ checker:s=>s?C(0,0,R,'#1d2a6d'):C(0,0,R-3,'#fff','stroke="#1d2a6d" stroke-width="6"'),
+ die:['#fff','#1d2a6d',0],mark:['#e0457b','#ffd75e'],
+ cover:i=>shapes(i,{bg:'#fff',a:'#7cc4e8',b:'#ff97a8',ink:'#1d2a6d',paper:'#fff',line:1},'style="mix-blend-mode:multiply"'),
+ ban:()=>`<svg class="ban" viewBox="0 0 316 104" style="background:#fff" aria-hidden="true">${N(8,k=>C(k*46-3,52,38,k%2?'#7cc4e8':'#ff97a8','style="mix-blend-mode:multiply"'))}</svg>`},
+{id:'painted',name:'Painted Wood',
+ lead:'A set somebody made in a good workshop: an oak board, shapes brushed on in brick and slate, and pieces with one painted ring. It is flat and clean, with no fake shine or shadows.',
+ love:'It feels like an object you would keep out on the table. It is warm and familiar without being old-fashioned.',
+ risk:'Wood is the usual choice for game apps, so the painting has to carry the character. Hanafuda fits it least.',
+ ink:{'#1d5c9e':'#3d6478','#1f7a55':'#35624f','#c23a2b':'#b3432c','#1c2a33':'#2b2320','#f8f3e3':'#f6ecd6'},
+ ground:()=>Re(0,0,W,H,'#2b2320','rx="8"')+Re(M-6,M-6,W/2-BAR/2-M+12,H-2*M+12,'#dcb67f','rx="3"')+Re(W/2+BAR/2-6,M-6,W/2-BAR/2-M+12,H-2*M+12,'#dcb67f','rx="3"')+
+  [250,283,316].map((y,i)=>`<path d="M${M} ${y}Q250 ${y-10+i*9} ${W/2-BAR/2} ${y+4}M${W/2+BAR/2} ${y+4}Q700 ${y+14-i*9} ${W-M} ${y}" stroke="#cda268" stroke-width="3" fill="none"/>`).join(''),
+ point:a=>Pth(`M8 0H${PW-8}Q${PW*.6} ${PH*.55} ${PW/2+4} ${PH-6}Q${PW/2} ${PH+3} ${PW/2-4} ${PH-6}Q${PW*.4} ${PH*.55} 8 0Z`,a?'#b3432c':'#4c7488'),
+ checker:s=>s?C(0,0,R,'#f6ecd6')+C(0,0,17,'none','stroke="#b3432c" stroke-width="6"')+C(0,0,R-1,'none','stroke="#2b2320" stroke-width="2"'):C(0,0,R-1,'#2b2320','stroke="#f6ecd6" stroke-width="2"')+C(0,0,17,'none','stroke="#dcb67f" stroke-width="6"'),
+ die:['#f6ecd6','#2b2320',9],mark:['#f2b632','#2b2320'],
+ cover:i=>shapes(i,{bg:'#dcb67f',a:'#4c7488',b:'#b3432c',ink:'#2b2320',paper:'#f6ecd6'}),
+ ban:()=>`<svg class="ban" viewBox="0 0 316 104" style="background:#dcb67f" aria-hidden="true">${N(5,k=>C(34+k*62,52,25,k%2?'#4c7488':'#b3432c')+C(34+k*62,52,13,'#f6ecd6')+C(34+k*62,52,5,'#2b2320'))}</svg>`},
+{id:'oneink',name:'One Ink',
+ lead:'Each game owns one colour, printed in a few strengths. Backgammon is green, mahjong is blue, chess is violet. Yellow belongs to the coach and appears nowhere else, so your eye always goes to the lesson.',
+ love:'It is the cleanest and the easiest to read, and people will know a game by its colour before they read its name.',
+ risk:'It has the least romance. Without beautiful drawing on the covers it could pass for any well-made app.',
+ ink:{'#1d5c9e':'#2f55c8','#1f7a55':'#0b6b4d','#c23a2b':'#c5303f','#1c2a33':'#13245c','#f8f3e3':'#f7f8fd'},
+ ground:()=>Re(0,0,W,H,'#0e6a4e','rx="14"')+Re(W/2-BAR/2,0,BAR,H,'#0b5a42'),
+ point:a=>Pth(`M5 0H${PW-5}L${PW/2} ${PH}Z`,a?'#0a523c':'#3a9073'),
+ checker:s=>s?C(0,0,R,'#f3f7ee'):C(0,0,R-1.5,'#062a1f','stroke="#8fd0b6" stroke-width="3"'),
+ die:['#f3f7ee','#0b3d2e',11],mark:['#ffc83d','#062a1f'],
+ cover:i=>shapes(i,[
+  {bg:'#0e6a4e',a:'#0a523c',b:'#3a9073',ink:'#062a1f',paper:'#f3f7ee'},{bg:'#2f55c8',a:'#2f55c8',b:'#7f9cf0',ink:'#13245c',paper:'#f7f8fd'},
+  {bg:'#e2873b',a:'#c0651f',b:'#5a2806',ink:'#5a2806',paper:'#fff6ea'},{bg:'#c23a6b',a:'#8c1f48',b:'#ffd9e4',ink:'#ffd9e4',paper:'#fff'},
+  {bg:'#c5303f',a:'#8e1b28',b:'#ffe3e0',ink:'#5a0c16',paper:'#fff'},{bg:'#6a4bb0',a:'#4b3189',b:'#a58be0',ink:'#f5f0ff',paper:'#fff'}][i]),
+ ban:()=>''},
+];
+const POND=['wN','s1','m9','dW','p1','wS','m8','s9'],HAND=['m2','m3','m4','p4','p5','p9','s3','s4','s5','s7','s8','wE','wE','wE'];
+const tile=(L,id,c='')=>{let s=tileSVG(id);for(const k in L.ink)s=s.replaceAll(k,L.ink[k]);return `<span class="t ${c}" title="${tileName(id)}">${s}</span>`};
+LOOKS.forEach(L=>document.body.insertAdjacentHTML('beforeend',`<section id="${L.id}"><div class="w"><h2>${L.name}</h2><p class="lead">${L.lead}</p>
+${L.id==='lake'?`<div class="time" role="group" aria-label="Time of day">${['Morning','Noon','Dusk','Night'].map((t,i)=>`<button type="button" aria-pressed="${!i}" data-t="${t.toLowerCase()}">${t}</button>`).join('')}</div>`:''}
+<div class="play">${board(L)}<div class="phone">${L.ban()}<div class="in"><h3>Mahjong</h3><div class="row pond">${POND.map(t=>tile(L,t)).join('')}</div>
+<div class="say"><b>Let go of the 9 of Dots</b>It sits at the end of its suit, so few tiles connect to it.</div><div class="row">${HAND.map(t=>tile(L,t,t==='p9'?'pick':'')).join('')}</div></div></div></div>
+<div class="covers">${GAMES.map((g,i)=>`<figure><svg viewBox="0 0 200 260" aria-hidden="true"><g style="isolation:isolate">${L.cover(i)}</g></svg><figcaption>${g}</figcaption></figure>`).join('')}</div>
+<div class="why"><p><strong>Why people might love it.</strong> ${L.love}</p><p><strong>Where it could fail.</strong> ${L.risk}</p></div></div></section>`));
+document.querySelector('.time').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.getElementById('lake').dataset.t=b.dataset.t;document.querySelectorAll('.time button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+</script></body></html>

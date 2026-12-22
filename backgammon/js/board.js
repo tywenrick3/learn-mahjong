@@ -1,0 +1,178 @@
+// board.js — draws the table as SVG. It holds no game state: give it a picture
+// of the table and it returns markup. Positions are seen by the person playing
+// (their home board is bottom right).
+
+const board = (() => {
+  const W = 1020, H = 680, TOP = 26, SIDE = 22, BARW = 46, PW = 880 / 12, PH = 258, R = 30;
+  const TRAY = SIDE + 880 + BARW, REACH = 305; // REACH: how far a stack may grow
+  const barX = SIDE + 6 * PW + BARW / 2, trayX = (TRAY + W) / 2 + 2;
+
+  const pointX = p => { const c = p <= 12 ? 12 - p : p - 13; return SIDE + c * PW + (c > 5 ? BARW : 0); };
+
+  // Centre of the i-th checker in a stack of n. place: 1-24, 'bar0', 'bar1'
+  function spot(place, i, n) {
+    const step = Math.min(2 * R + 1, (REACH - 2 * R) / Math.max(1, n - 1));
+    if (place === 'bar0') return { x: barX, y: H / 2 + 62 + i * Math.min(50, 200 / Math.max(1, n - 1)) };
+    if (place === 'bar1') return { x: barX, y: H / 2 - 62 - i * Math.min(50, 200 / Math.max(1, n - 1)) };
+    const x = pointX(place) + PW / 2, d = R + 3 + i * step;
+    return { x, y: place > 12 ? TOP + d : H - TOP - d };
+  }
+
+  // Where a rules.js index sits on the board for this viewer
+  const placeOf = i => (i === 25 ? 'bar0' : i === 0 ? 'bar1' : i);
+
+  function checker(mine, extra = '') {
+    return `<circle r="${R - 1.5}" style="fill:var(--${mine ? 'ink' : 'paper'});stroke:var(--${mine ? 'paper' : 'ink'})" stroke-width="3"/>${extra}`;
+  }
+  const at = ({ x, y }, inner, attrs = '') => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" ${attrs}>${inner}</g>`;
+
+  const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+    5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+  function die(n, x, mine, used) {
+    const [face, dot] = mine ? ['ink', 'paper'] : ['paper', 'ink'];
+    return `<g transform="translate(${x} ${H / 2})" opacity="${used ? .35 : 1}"><rect x="-27" y="-27" width="54" height="54" rx="5" style="fill:var(--${face});stroke:var(--${dot})" stroke-width="3"/>${
+      PIPS[n].map(([a, b]) => `<circle cx="${a * 13}" cy="${b * 13}" r="5" style="fill:var(--${dot})"/>`).join('')}</g>`;
+  }
+
+  // Where die i of count lies: on the right for the person, on the left for the other side
+  const dieSpot = (mine, i, count) => ({ x: (mine ? barX + BARW / 2 : SIDE) + 3 * PW + (i - (count - 1) / 2) * 66, y: H / 2 });
+
+  // The coach's arrow: a dashed red line on a pale one, so it shows on any light
+  function arrow(a, b) {
+    const reach = Math.hypot(b.x - a.x, b.y - a.y);
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + (a.y > H / 2 ? -1 : 1) * Math.min(230, 60 + reach * .35) };
+    const d = `M${a.x} ${a.y}Q${mid.x} ${mid.y} ${b.x} ${b.y}`;
+    return `<path d="${d}" style="stroke:var(--coach-halo)" stroke-width="10"/><path d="${d}" style="stroke:var(--coach)" stroke-width="5" stroke-dasharray="10 9"/>
+      <circle cx="${b.x}" cy="${b.y}" r="${R - 5}" style="stroke:var(--coach-halo)" stroke-width="10"/><circle cx="${b.x}" cy="${b.y}" r="${R - 5}" style="stroke:var(--coach)" stroke-width="5"/>`;
+  }
+
+  // Marks for where the chosen checker can go
+  function marks(pos, targets) {
+    return targets.map(to => {
+      if (to === 0) return `<rect x="${TRAY + 14}" y="${H / 2 + 40}" width="${W - TRAY - 20}" height="${H / 2 - TOP - 40}" rx="4" fill="none" style="stroke:var(--on-water)" stroke-width="4" stroke-dasharray="8 7"/>`;
+      const n = pos[to] > 0 ? pos[to] : 0;
+      return at(spot(to, n, n + 1), pos[to] < 0
+        ? `<circle r="${R + 3}" fill="none" style="stroke:var(--on-water)" stroke-width="5"/>`
+        : `<circle r="11" style="fill:var(--ink);stroke:var(--paper)" stroke-width="4"/>`);
+    }).join('');
+  }
+
+  // table: { position, off: [mine, theirs], dice: [{ n, used }], diceMine,
+  //   sources: [index], selected: index|null, targets: [index] (0 = bear off),
+  //   last: [{ from, to }] in this viewer's numbering, hint: [{ from, to }] }
+  function draw(t) {
+    const pos = t.position;
+    let s = '';
+    for (let p = 1; p <= 24; p++) {
+      const up = p > 12, x = pointX(p);
+      s += `<path d="M7 0H${PW - 7}L${PW / 2} ${PH}Z" transform="translate(${x} ${up ? TOP : H - TOP})${up ? '' : ' scale(1 -1)'}" style="fill:var(--p${p % 2 + 1})"/>
+        <text class="num" x="${x + PW / 2}" y="${up ? 18 : H - 8}">${p}</text>`;
+    }
+    s += `<path d="M${barX} ${TOP}V${H - TOP}M${TRAY + 8} ${TOP}V${H - TOP}" style="stroke:var(--p1)" stroke-width="3"/>`;
+
+    // checkers already borne off, as a stack of edges
+    t.off.forEach((n, who) => {
+      for (let i = 0; i < n; i++) {
+        const y = who === 0 ? H - TOP - 15 - i * 17 : TOP + i * 17;
+        s += `<rect x="${trayX - 22}" y="${y}" width="44" height="15" rx="3" style="fill:var(--${who ? 'paper' : 'ink'});stroke:var(--${who ? 'ink' : 'paper'})" stroke-width="2"/>`;
+      }
+    });
+
+    for (const { from } of t.last || []) { // where the last move came from
+      const place = placeOf(from), n = Math.abs(pos[from]);
+      if (typeof place === 'number' && n < 5) s += at(spot(place, n, n + 1), `<circle r="${R - 5}" fill="none" style="stroke:var(--on-water)" stroke-width="2.5" stroke-dasharray="5 6"/>`);
+    }
+
+    for (let i = 0; i < 26; i++) {
+      const n = Math.abs(pos[i]), mine = pos[i] > 0;
+      for (let k = 0; k < n; k++) {
+        const top = k === n - 1;
+        let extra = '';
+        if (top && t.selected === i) extra = `<circle r="${R - 9}" fill="none" style="stroke:var(--paper)" stroke-width="5"/>`;
+        else if (top && mine && t.selected == null && t.sources.includes(i)) extra = '<circle r="6" style="fill:var(--paper)"/>';
+        else if (top && !mine && (t.last || []).some(m => m.to === i)) extra = `<circle r="${R - 10}" fill="none" style="stroke:var(--ink)" stroke-width="3"/>`;
+        s += at(spot(placeOf(i), k, n), `<g>${checker(mine, extra)}</g>`, top ? `data-top="${i}"` : '');
+      }
+    }
+
+    s += marks(pos, t.targets);
+
+    (t.dice || []).forEach(({ n, used }, i) => { s += die(n, dieSpot(t.diceMine, i, t.dice.length).x, t.diceMine, used); });
+
+    if (t.hint) {
+      const now = [...pos]; // follow the steps so that later ones start and land on the right spot
+      let h = '';
+      for (const { from, to } of t.hint) {
+        const a = spot(placeOf(from), Math.max(0, now[from] - 1), Math.max(1, now[from]));
+        now[from]--;
+        if (now[to] < 0 && to > 0) now[to] = 0;
+        const b = to === 0 ? { x: trayX, y: H * .75 } : spot(to, now[to], now[to] + 1);
+        if (to > 0) now[to]++;
+        h += arrow(a, b);
+      }
+      s += `<g fill="none" stroke-linecap="round" pointer-events="none">${h}</g>`;
+    }
+
+    // clear areas on top that take the taps: a whole half-column per point
+    const hit = (i, x, y, w, h, name) => {
+      const canGo = t.targets.includes(i), canPick = t.sources.includes(i);
+      const on = canGo || canPick || t.selected === i;
+      const label = canGo ? `Move to ${name}` : t.selected === i ? `Put back the checker from ${name}` : `Choose the checker on ${name}`;
+      return `<rect class="hit" x="${x}" y="${y}" width="${w}" height="${h}" data-i="${i}" ${on ? `role="button" tabindex="0" aria-label="${label}"` : ''}/>`;
+    };
+    for (let p = 1; p <= 24; p++) s += hit(p, pointX(p), p > 12 ? 0 : H / 2, PW, H / 2, `the ${p}-point`);
+    s += hit(25, barX - BARW / 2, H / 2, BARW, H / 2, 'the bar');
+    s += hit(0, TRAY, H / 2, W - TRAY, H / 2, 'the tray, off the board');
+    for (const i of t.sources) s += at(spot(placeOf(i), pos[i] - 1, pos[i]), `<circle class="grab" r="${R + 5}" data-i="${i}"/>`);
+
+    const list = sign => pos.map((n, i) => [i, n * sign]).filter(([i, n]) => n > 0).map(([i, n]) => `${n} on ${i % 25 ? i : 'the bar'}`).join(', ');
+    return `<svg class="bg-board" viewBox="0 0 ${W} ${H}" role="group" aria-label="Board. Your checkers: ${list(1)}. Theirs: ${list(-1)}.">${s}</svg>`;
+  }
+
+  // ---- movement ----
+  const topOf = (pos, i) => { const n = Math.max(1, Math.abs(pos[i])); return spot(placeOf(i), n - 1, n); };
+  const glide = 'cubic-bezier(.3,.7,.3,1)';
+
+  // Bring the top checker of place i to where it lies, from point a
+  function bring(svg, i, a, frames, options) {
+    const el = svg.querySelector(`[data-top="${i}"] > g`);
+    if (!el || !el.animate) return;
+    const [x, y] = el.parentNode.getAttribute('transform').match(/-?[\d.]+/g).map(Number);
+    svg.insertBefore(el.parentNode, svg.querySelector('.hit')); // over the others while it moves, under the tap areas
+    el.animate(frames(a.x - x, a.y - y), options);
+  }
+  const slide = (svg, to, a, ms) => ms && bring(svg, to, a, (x, y) => [{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: ms, easing: glide });
+
+  // A checker that was hit: it waits for the blow, jumps, and tumbles to the bar
+  function knock(svg, bar, from, wait) {
+    const a = spot(from, 0, 1), kick = from > 12 ? 46 : -46;
+    bring(svg, bar, a, (x, y) => [
+      { transform: `translate(${x}px, ${y}px)` },
+      { transform: `translate(${x * .82}px, ${y + kick}px) scale(1.18)`, offset: .3, easing: 'ease-in-out' },
+      { transform: 'none' }], { duration: 460, delay: wait, fill: 'backwards', easing: 'ease-out' });
+    const ring = document.createElementNS('http://www.w3.org/2000/svg', 'g'); // a ripple on the water
+    ring.innerHTML = at(a, `<circle r="${R}" fill="none" style="stroke:var(--on-water)" stroke-width="5"/>`);
+    svg.insertBefore(ring, svg.querySelector('[data-top]'));
+    ring.querySelector('circle').animate([{ r: `${R}px`, opacity: 1 }, { r: '96px', opacity: 0 }], { duration: 620, delay: wait, fill: 'both', easing: 'ease-out' });
+  }
+
+  // A checker on its way into the tray
+  function bearOff(svg, a, mine, ms) {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.innerHTML = checker(mine);
+    svg.append(g);
+    const b = { x: trayX, y: mine ? H * .72 : H * .28 };
+    const go = g.animate([{ transform: `translate(${a.x}px, ${a.y}px)` }, { transform: `translate(${b.x}px, ${b.y}px) scale(.75)` }], { duration: ms, easing: glide });
+    go.onfinish = go.oncancel = () => g.remove();
+  }
+
+  // The place under a point on the board, as a tap would find it
+  function placeAt({ x, y }) {
+    if (x > TRAY) return 0;
+    if (Math.abs(x - barX) < BARW / 2) return 25;
+    const c = Math.max(0, Math.min(11, Math.floor((x - SIDE - (x > barX ? BARW : 0)) / PW)));
+    return y < H / 2 ? 13 + c : 12 - c;
+  }
+
+  return { draw, marks, checker, topOf, slide, knock, bearOff, placeAt, dieSpot, die };
+})();

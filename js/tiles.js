@@ -76,9 +76,12 @@ function sortHand(hand) {
 // Tile faces, drawn as SVG on a 60 x 80 canvas
 // ---------------------------------------------------------------------------
 
-const INK = { blue: '#1d5c9e', green: '#1f7a55', red: '#c23a2b', black: '#1c2a33', bone: '#f8f3e3' };
+// Green is much darker than red, so the two differ even without colour vision.
+const INK = { blue: '#1d5c9e', green: '#14563c', red: '#c23a2b', black: '#1c2a33', bone: '#f5eedf' };
 const KANJI_NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
-const KANJI_FONT = `'Songti SC','STSong','Noto Serif CJK SC','Source Han Serif SC','SimSun',serif`;
+// Zen Old Mincho first: it has every character used here in one weight. The thin
+// outline in kanji() gives it the heft of a carved tile.
+const KANJI_FONT = `'Zen Old Mincho','Songti TC','STSong','Noto Serif CJK SC','Source Han Serif SC','SimSun',serif`;
 
 // [x, y, radius, colour]
 const PIN_LAYOUT = (() => {
@@ -123,7 +126,7 @@ function souStick([x, y, c], h = 20, w = 7) {
 }
 
 function kanji(ch, y, size, colour) {
-  return `<text x="30" y="${y}" text-anchor="middle" font-family="${KANJI_FONT}" font-size="${size}" font-weight="900" fill="${colour}">${ch}</text>`;
+  return `<text x="30" y="${y}" text-anchor="middle" font-family="${KANJI_FONT}" font-size="${size}" font-weight="700" fill="${colour}" stroke="${colour}" stroke-width="1.2">${ch}</text>`;
 }
 
 function tileArt(id) {
@@ -156,7 +159,7 @@ function tileArt(id) {
 function tileSVG(id) {
   const info = tileInfo(id);
   return `<svg viewBox="0 0 60 80" aria-hidden="true" focusable="false">` +
-    `<text class="idx" x="5" y="12" font-size="11" font-weight="700" fill="#6d6a5c">${info.index}</text>` +
+    `<text class="idx" x="4" y="14" font-size="14" font-weight="700" fill="${INK.black}">${info.index}</text>` +
     `<g transform="translate(7 15) scale(.77)">${tileArt(id)}</g></svg>`;
 }
 

@@ -3,19 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mahjong Teacher</title>
+  <title>Table Sense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Old+Mincho:wght@500;700&display=swap">
+  <link rel="stylesheet" href="css/lake.css">
   <link rel="stylesheet" href="css/style.css">
+  <script src="js/lake.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-tile" id="brand-tile"></span>
-      <span class="brand-name">Mahjong Teacher</span>
-    </div>
-    <nav class="tabs" aria-label="Sections">
-      <button class="tab active" id="nav-tutorial">Learn</button>
-      <button class="tab" id="nav-play">Play</button>
+  <header class="lk-bar">
+    <a class="lk-brand" href="./">Table Sense</a>
+    <nav class="lk-games" aria-label="Games">
+      <a href="./" aria-current="page">Mahjong</a>
+      <a href="backgammon/">Backgammon</a>
     </nav>
+    <nav class="tabs" aria-label="Sections">
+      <button class="tab active" id="nav-tutorial" aria-pressed="true">Learn</button>
+      <button class="tab" id="nav-play" aria-pressed="false">Play</button>
+    </nav>
+    <div class="lk-light" id="light"></div>
   </header>
 
   <main>
@@ -24,11 +31,14 @@
     </section>
 
     <section id="game-view" class="view hidden in-lobby">
-      <div id="net-note" class="net-note hidden" role="status"></div>
-      <div id="lobby" class="lobby"></div>
-      <div id="board"></div>
+      <div id="net-note" class="net-note lk-paper hidden" role="status"></div>
+      <div class="stage">
+        <div id="shore" class="shore"></div>
+        <div id="lobby" class="lobby"></div>
+        <div id="board"></div>
+      </div>
       <aside class="side">
-        <section class="panel" id="coach" aria-live="polite"></section>
+        <section class="panel lk-paper" id="coach" aria-live="polite"></section>
         <section class="panel log-panel">
           <h2>What happened</h2>
           <div id="log"></div>
@@ -41,6 +51,8 @@
   <script src="js/hand.js"></script>
   <script src="js/game.js"></script>
   <script src="js/tutorial.js"></script>
+  <script src="js/sound.js" data-game="mahjong"></script>
+  <script src="js/motion.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/net.js"></script>
   <script src="js/lobby.js"></script>

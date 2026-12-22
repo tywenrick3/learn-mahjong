@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Server for Mahjong Teacher: the game's files plus a message relay for tables.
+"""Server for Table Sense: the game's files plus a message relay for tables.
 
 The relay knows nothing about mahjong. Browsers at the same table (a "room")
 each hold a stream open and receive whatever the others send:
@@ -93,7 +93,7 @@ def push(peer, text):
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
-    server_version = 'MahjongTeacher'
+    server_version = 'TableSense'
     timeout = IO_TIMEOUT
 
     def log_message(self, fmt, *args):
@@ -245,9 +245,11 @@ def main():
     ap.add_argument('--dir', default=os.path.dirname(os.path.abspath(__file__)))
     args = ap.parse_args()
     http.server.ThreadingHTTPServer.daemon_threads = True
+    # a page asks for a dozen files at once; the usual queue of 5 turns some away
+    http.server.ThreadingHTTPServer.request_queue_size = 128
     httpd = http.server.ThreadingHTTPServer(
         (args.host, args.port), functools.partial(Handler, directory=args.dir))
-    print(f'Serving Mahjong Teacher at http://{args.host}:{args.port}', flush=True)
+    print(f'Serving Table Sense at http://{args.host}:{args.port}', flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

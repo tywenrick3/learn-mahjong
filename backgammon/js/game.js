@@ -1,0 +1,179 @@
+// game.js — the flow of one backgammon game: rolling, moving, undo, passing play
+//
+// Load after rules.js. There are no timers and no DOM here: the page asks what is
+// allowed, calls roll/play/undo/finish, and plays the computer's turns itself.
+// Positions use the layout in rules.js, seen by the player on turn.
+
+(() => {
+  // Everything stays inside this function: classic scripts share one scope, so
+  // declaring a name from rules.js at the top level would break the page.
+  const inNode = typeof module !== 'undefined';
+  const rules = inNode ? require('./rules.js')
+    : { START_POSITION, flip, applyStep, nextSteps, winValue };
+
+  const SAVE_VERSION = 1;
+
+  const copy = data => JSON.parse(JSON.stringify(data));
+  const isDie = n => Number.isInteger(n) && n >= 1 && n <= 6;
+  const isDice = d => Array.isArray(d) && d.length === 2 && isDie(d[0]) && isDie(d[1]);
+
+  // Same plain data, with nothing missing and nothing extra.
+  function same(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every(k => same(a[k], b[k]));
+  }
+
+  class BackgammonGame {
+    constructor({ random = Math.random, onChange = null } = {}) {
+      this.random = random;
+      this.onChange = onChange;
+      let opening;
+      do opening = this.rollDice(); while (opening[0] === opening[1]);
+      this.begin(opening);
+    }
+
+    // Set up the board. The higher opening die goes first and plays both dice.
+    begin(opening) {
+      this.opening = [...opening];
+      this.turn = opening[0] > opening[1] ? 0 : 1;
+      this.record = [];
+      this.result = null;
+      this.waitForRoll(rules.START_POSITION);
+      this.startMove(opening);
+    }
+
+    waitForRoll(position) {
+      this.phase = 'roll';
+      this.dice = null;
+      this.start = [...position];
+      this.position = [...position];
+      this.steps = [];
+    }
+
+    startMove(dice) {
+      this.phase = 'move';
+      this.dice = [...dice];
+    }
+
+    rollDice() {
+      const die = () => 1 + Math.floor(this.random() * 6);
+      return [die(), die()];
+    }
+
+    changed() {
+      if (this.onChange) this.onChange(this);
+      return true;
+    }
+
+    // --- What the player on turn can do ---
+    roll() {
+      if (this.phase !== 'roll') return false;
+      this.startMove(this.rollDice());
+      return this.changed();
+    }
+
+    // Legal next steps now: [{ from, to, die }]
+    options() {
+      if (this.phase !== 'move') return [];
+      return rules.nextSteps(this.start, ...this.dice, this.steps);
+    }
+
+    // If either die makes this step, the smaller one is used.
+    play(from, to) {
+      const matches = this.options().filter(s => s.from === from && s.to === to);
+      if (!matches.length) return false;
+      this.take(matches.reduce((a, b) => (b.die < a.die ? b : a)));
+      return this.changed();
+    }
+
+    // Play one step known to be legal.
+    take(step) {
+      this.steps = [...this.steps, step];
+      this.position = rules.applyStep(this.position, step);
+    }
+
+    undo() {
+      if (this.phase !== 'move' || !this.steps.length) return false;
+      this.steps = this.steps.slice(0, -1);
+      this.position = this.steps.reduce(rules.applyStep, [...this.start]);
+      return this.changed();
+    }
+
+    // True once no more dice can be used, including when there was no move at all.
+    canFinish() { return this.phase === 'move' && !this.options().length; }
+
+    finish() {
+      if (!this.canFinish()) return false;
+      this.record.push(copy({
+        player: this.turn, dice: this.dice, before: this.start, steps: this.steps, after: this.position,
+      }));
+      const value = rules.winValue(this.position);
+      if (value) {
+        // the turn stays with the winner; the last roll and steps are in the record
+        this.waitForRoll(this.position);
+        this.phase = 'over';
+        this.result = { winner: this.turn, value };
+      } else {
+        this.turn = 1 - this.turn;
+        this.waitForRoll(rules.flip(this.position));
+      }
+      return this.changed();
+    }
+
+    // --- What to show ---
+    diceLeft() {
+      if (this.phase !== 'move') return [];
+      const [a, b] = this.dice;
+      const left = a === b ? [a, a, a, a] : [a, b];
+      for (const s of this.steps) left.splice(left.indexOf(s.die), 1);
+      return left;
+    }
+
+    board(viewer = 0) {
+      return viewer === this.turn ? [...this.position] : rules.flip(this.position);
+    }
+
+    // --- Saving ---
+    toJSON() {
+      const { phase, turn, dice, start, position, steps, record, result, opening } = this;
+      return copy({
+        version: SAVE_VERSION, phase, turn, dice, start, position, steps, record, result, opening,
+      });
+    }
+
+    // Rebuilds the game by playing the saved one again through the rules, then
+    // checks that it ends up exactly as saved. Returns null if anything is off.
+    static fromJSON(data, { random = Math.random, onChange = null } = {}) {
+      if (!data || data.version !== SAVE_VERSION || !Array.isArray(data.record)) return null;
+      if (!isDice(data.opening) || data.opening[0] === data.opening[1]) return null;
+      const game = new BackgammonGame();
+      game.begin(data.opening);
+      for (const turn of data.record) {
+        if (!turn || !game.replay(turn.dice, turn.steps) || !game.finish()) return null;
+      }
+      if (data.phase === 'move' && !game.replay(data.dice, data.steps)) return null;
+      if (!same(game.toJSON(), data)) return null;
+      game.random = random;
+      game.onChange = onChange;
+      return game;
+    }
+
+    // Play a saved roll and its steps. Returns false if they are not legal.
+    replay(dice, steps) {
+      if (this.phase === 'over' || !isDice(dice) || !Array.isArray(steps)) return false;
+      if (this.phase === 'roll') this.startMove(dice); // the first turn already has its dice
+      for (const saved of steps) {
+        const step = this.options().find(s => same(s, saved));
+        if (!step) return false;
+        this.take(step);
+      }
+      return true;
+    }
+  }
+
+  if (inNode) module.exports = { BackgammonGame };
+  else globalThis.BackgammonGame = BackgammonGame;
+})();

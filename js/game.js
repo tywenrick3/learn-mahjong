@@ -18,12 +18,13 @@ const DEFAULT_SEATS = [
 ];
 
 class MahjongEngine {
-  // opts: { seats: [{ name, human }] x4, onRender(engine), onLog(entry), claimTimeoutMs }
+  // opts: { seats: [{ name, human }] x4, onRender(engine), onLog(entry), claimTimeoutMs, dealMs }
   constructor(opts = {}) {
     this.onRender = opts.onRender || null;
     this.onLog = opts.onLog || null;
     this.seats = (opts.seats || DEFAULT_SEATS).map(s => ({ name: s.name, human: !!s.human }));
     this.claimTimeoutMs = opts.claimTimeoutMs || 0; // 0 = wait for humans forever
+    this.dealMs = opts.dealMs || 0; // how long the table spends on the deal before a computer player starts
     this.roundNum = 1;
     this.scores = [START_SCORE, START_SCORE, START_SCORE, START_SCORE];
     this.gen = 0;  // bumps every round so timers from an old round are ignored
@@ -192,7 +193,7 @@ class MahjongEngine {
     this.turn++;
     if (!firstOfRound) this.say(seat, `You draw ${tileName(tile)}.`, null);
     this.render();
-    this.nudge(seat);
+    this.nudge(seat, firstOfRound ? 450 + this.dealMs : undefined);
   }
 
   tsumo(seat) {
