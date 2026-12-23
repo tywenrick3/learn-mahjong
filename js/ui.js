@@ -114,10 +114,16 @@ const ui = {
   // ---- the coach's view of your turn ----
   myTurn(v) { return v.phase === 'discard' && v.current === this.seat && !v.roundOver; },
 
+  // What everyone can see of the table, for the coach
+  around(v) {
+    const set = m => m.tiles[0], you = v.players[this.seat];
+    return { wind: you.seatWind, melds: you.melds.map(set), turns: Math.floor(v.wallLeft / 4), others: v.players.filter((p, i) => i !== this.seat).map(p => ({ name: p.name, melds: p.melds.map(set), discards: p.discards, wind: p.seatWind })) };
+  },
+
   // Your choices this turn, best first. Worked out once per hand.
   choices(v) {
     const you = v.players[this.seat], key = [v.roundNum, v.wallLeft, you.discards.length, you.melds.length, ...you.hand].join();
-    if (this.asked.key !== key) this.asked = { key, step: coach.opening(), list: coach.judge(you.hand, t => this.unseen(v, t), you.seatWind) };
+    if (this.asked.key !== key) this.asked = { key, step: coach.opening(), list: coach.judge(you.hand, t => this.unseen(v, t), you.seatWind, this.around(v)) };
     return this.asked.list;
   },
 
@@ -127,9 +133,9 @@ const ui = {
     const you = v.players[this.seat], list = this.choices(v), mine = list.find(c => c.tile === tile);
     if (!mine) return null;
     const step = this.asked.step;
-    let said = coach.review(list, tile, you.hand, { melds: you.melds, others: v.players.filter((p, i) => i !== this.seat) });
+    let said = coach.review(list, tile, you.hand, t => this.unseen(v, t), this.around(v));
     if (said && said.kind === 'good' && step > 2) said = null; // no praise for taking the answer
-    const fine = mine === list[0] || (mine.away === list[0].away && mine.count >= list[0].worth * .7);
+    const fine = list[0].score - mine.score < 40;
     if (coach.learned(step, fine)) {
       document.getElementById('help').value = 'quiet';
       if (!said || said.kind === 'good') said = { kind: 'good', text: 'You are finding these yourself now, so I will stop marking tiles. Ask for a hint whenever you want one.' };
@@ -425,17 +431,17 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
       if (this.asked.key !== key) this.asked = { key, step: coach.prefs.help === 'guided' ? 1 : 0 };
       const three = you.hand.filter(t => t === claim.tile).length > 2;
       text = `<p>${three ? 'You already have this set in your hand. A kan shows it as a set of four and lets you draw an extra tile, but it still counts as one set.' : you.melds.length ? 'Taking it gives you another finished set. Your hand is already open, so calling again costs no han.' : 'Taking it gives you a finished set, but everyone sees it, and a concealed hand scores one han more.'}</p>` + (this.asked.step
-        ? `<p><strong>${coach.claimAdvice(you.hand, claim.tile, t => this.unseen(engine, t), you.seatWind, you.melds.length)}</strong></p>`
+        ? `<p><strong>${coach.claimAdvice(you.hand, claim.tile, t => this.unseen(engine, t), you.seatWind, this.around(engine))}</strong></p>`
         : button('Should I take it?'));
     } else if (list) {
       const best = list[0];
       if (step > 2) {
-        text = `<p>Try discarding <span class="inline-tile">${tileHTML(best.tile)}</span> <strong>${tileName(best.tile)}</strong>. ${coach.reason(best, you.hand)}</p>` +
+        text = `<p>Try discarding <span class="inline-tile">${tileHTML(best.tile)}</span> <strong>${tileName(best.tile)}</strong>. ${coach.reason(list, you.hand, t => this.unseen(engine, t), this.around(engine))}</p>` +
           (best.away === 0 ? `<p>You would then win on:</p>${waitList(best.helps.map(h => h.tile))}` : '');
       } else if (step === 2) {
         text = `<p>It’s one of the ${Math.min(3, list.length) === 3 ? 'three' : 'two'} marked tiles. Which does your hand need least?</p>${button('Show me')}`;
       } else if (step === 1) {
-        text = `<p>${coach.nudge(list, you.hand)}</p>${button('Narrow it down')}`;
+        text = `<p>${coach.nudge(list, you.hand, this.around(engine))}</p>${button('Narrow it down')}`;
       } else {
         text = `<p>${coach.describe(you.hand, you.melds.length)}</p>${button('Give me a hint')}`;
       }

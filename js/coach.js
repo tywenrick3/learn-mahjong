@@ -1,7 +1,7 @@
-// coach.js — mahjong's coach. It judges a discard by two plain facts: how many
-// steps the hand then is from being ready (one tile from winning), and how many
-// tiles you have not seen would bring it closer. It stays quiet until asked,
-// and speaks up after a discard only when the difference was clear.
+// coach.js — mahjong's coach. It weighs how soon a hand could win, what it would
+// score, and whether the tile is one somebody may be waiting for (the sums are in
+// mahjong/js/think.js). It stays quiet until asked, and speaks up after a discard
+// only when the difference was clear.
 
 const coach = (() => {
   // ---- how far a hand is from being ready ----
@@ -66,19 +66,22 @@ const coach = (() => {
   const without = (hand, ...tiles) => { const h = [...hand]; for (const t of tiles) h.splice(h.indexOf(t), 1); return h; };
   const scores = (t, wind) => t[0] === 'd' || t === `w${wind}`; // a set of these earns a han
 
+  const IDS = allTileIds(), at = Object.fromEntries(IDS.map((t, i) => [t, i]));
+  // What the sums need. table: { melds: [tile], turns, others: [{ name, melds: [tile], discards, wind }] }, tiles by id
+  function sums(hand, left, wind, { melds = [], turns = 12, others = [] } = {}) {
+    const c = new Uint8Array(34), unseen = IDS.map(t => Math.max(0, left(t)));
+    hand.forEach(t => { c[at[t]]++; });
+    return { c, melds: melds.map(t => at[t]), wind: at[`w${wind}`], left: unseen, unseen: unseen.reduce((a, b) => a + b, 0), turns: Math.max(1, turns), others: others.map(o => ({ ...o, melds: o.melds.map(t => at[t]), discards: o.discards.map(t => at[t]), wind: at[`w${o.wind}`] })) };
+  }
+
   // hand: the tiles you must discard from. left(tile): copies you have not seen.
-  // Returns every choice, best first: { tile, away, helps: [{tile, left}], count }
-  function judge(hand, left, wind) {
-    const counts = countTiles(hand);
-    return Object.keys(counts).map(tile => {
-      const rest = without(hand, tile);
-      let { away } = read(rest);
-      const helps = allTileIds().filter(t => left(t) > 0 && read([...rest, t]).away < away).map(t => ({ tile: t, left: left(t) }));
-      const count = helps.reduce((a, h) => a + h.left, 0);
-      if (!away && !count) away = 1; // ready, but every winning tile is gone
-      const worth = scores(tile, wind) && counts[tile] === 2 ? count * .6 : count; // a pair that could score is worth keeping
-      return { tile, away, helps, count, worth };
-    }).sort((a, b) => a.away - b.away || b.worth - a.worth || tileUsefulness(a.tile, counts) - tileUsefulness(b.tile, counts));
+  // Returns every choice, best first: { tile, away, helps: [{tile, left}], count } for finishing any
+  // hand at all, { plan, suit, aim } for the hand it is best for, risk, and score, in points
+  function judge(hand, left, wind, table) {
+    return think.rate(sums(hand, left, wind, table)).map(m => {
+      const helps = m.any.helps.map(i => ({ tile: IDS[i], left: Math.max(0, left(IDS[i])) }));
+      return { tile: IDS[m.t], away: m.any.away || (m.any.count ? 0 : 1), helps, count: m.any.count, plan: m.plan, suit: 'mps'[m.suit], aim: { away: m.away, count: m.count }, value: m.value, risk: m.danger, score: m.score };
+    });
   }
 
   // ---- words ----
@@ -109,8 +112,34 @@ const coach = (() => {
     return `${have ? `You have ${have}.` : 'No finished sets or pairs yet.'} ${lone ? `${cap(many(lone, 'tile'))} ${lone === 1 ? 'stands' : 'stand'} alone, ${done ? 'outside your sets' : `with nothing near ${lone === 1 ? 'it' : 'them'}`}.` : done ? 'Every other tile has something near it.' : 'Every tile has something near it.'}`;
   }
 
-  function nudge(choices, hand) {
-    const { tile, away } = choices[0];
+  // ---- why, beyond the number of tiles ----
+  const SUIT = { m: 'Characters', p: 'Dots', s: 'Bamboo' };
+  const SETS = ['no sets', 'one set', 'two sets', 'three sets', 'four sets'];
+  // The tile that builds best, if the coach would sooner be safe than throw it
+  const avoided = choices => {
+    const best = choices[0], build = choices.reduce((a, c) => c.value > a.value ? c : a);
+    return build !== best && build.value - best.value > 50 && build.risk.cost - best.risk.cost > 50 ? build : null;
+  };
+  const threat = (o, late = true) => !o ? '' : o.melds.length ? `${o.name} has called ${SETS[o.melds.length]} and may be one tile from winning` : `${late ? 'it is late in the round, and ' : ''}${o.name} may be one tile from winning`;
+  function safer(tile, o, left) {
+    if (o && o.discards.includes(tile)) return `${o.name} has already thrown ${tileName(tile)}, so it is unlikely to be the tile they need`;
+    if (isHonor(tile) && left(tile) < 2) return `nearly every ${tileName(tile)} is already showing, so it is unlikely to be the tile they need`;
+    return `${tileName(tile)} is less likely to be the tile they need`;
+  }
+  // What the hand is aiming at, when that is more than any four sets and a pair
+  function target({ plan, suit }) {
+    if (plan === 'half') return `Your hand leans toward ${SUIT[suit]}. One suit with winds and dragons scores 2 han more.`;
+    if (plan === 'full') return `Your hand leans toward ${SUIT[suit]}. A hand all in one suit scores 5 han more.`;
+    if (plan === 'triplets') return 'You have several pairs. A hand of all triplets scores 2 han more.';
+    if (plan === 'simples') return 'A hand with only 2s to 8s scores 1 han more.';
+    return '';
+  }
+  const fits = (tile, { plan, suit }) => plan === 'half' ? isHonor(tile) || tile[0] === suit : plan === 'full' ? tile[0] === suit : plan === 'simples' ? !isHonor(tile) && !'19'.includes(tile[1]) : true;
+
+  function nudge(choices, hand, { others = [] } = {}) {
+    const best = choices[0], { tile, away } = best, build = avoided(choices);
+    if (build) { const o = others[build.risk.who]; return `${cap(threat(o))}. Look at what has been thrown already. Which of your tiles would be safe?`; }
+    if (away && !fits(tile, best)) return `${target(best)} Which tile does that not need?`;
     if (away === 0) return 'One discard here leaves you one tile from winning. Which tile is your hand not using?';
     if (alone(tile, hand)) return isHonor(tile) ? 'Look at your single winds and dragons. They can’t join a sequence.'
       : '19'.includes(tile[1]) ? 'Look at the ends of your suits. Which 1 or 9 has nothing near it?'
@@ -119,49 +148,51 @@ const coach = (() => {
     return 'Nothing stands out as useless. Look for the group with the fewest tiles that could finish it.';
   }
 
-  function reason({ tile, away, count }, hand) {
+  function reason(choices, hand, left, { others = [] } = {}) {
+    const best = choices[0], { tile, away, count } = best, build = avoided(choices);
+    if (build) { const o = others[build.risk.who]; return `${cap(tileName(build.tile))} would do more for your hand, but ${threat(o)}. ${cap(safer(tile, o, left))}.`; }
+    if (away && !fits(tile, best)) return `${target(best)} This tile is no part of that.`;
     const why = !alone(tile, hand) ? 'The rest of your hand works better without it.'
       : isHonor(tile) ? 'A single wind or dragon can’t join a sequence, and it needs a match before it is any use.'
         : 'Nothing else in your hand is close enough to join it.';
     return away === 0 ? `${why} It leaves you one tile from winning.` : `${why} After it, ${count} tiles you haven’t seen would bring you closer.`;
   }
 
-  // Is this hand chasing something the judge can't see the value of?
-  function aiming(hand, melds, others) {
-    const all = hand.concat(melds.flatMap(m => m.tiles.slice(0, 3)));
-    const suit = Math.max(...['m', 'p', 's'].map(s => all.filter(t => t[0] === s || isHonor(t)).length));
-    const threes = Object.values(countTiles(all)).filter(n => n > 1).length;
-    return suit >= all.length - 3 || threes >= 5 || others.some(o => o.melds.length > 2); // one suit, all triplets, or playing safe
-  }
-
   // After a discard: { kind: 'costly' | 'good', text, better } or null, which is most of the time
-  function review(choices, tile, hand, { melds = [], others = [] } = {}) {
-    const best = choices[0], mine = choices.find(c => c.tile === tile);
-    if (!mine) return null;
-    if (mine !== best && !aiming(hand, melds, others)) {
+  const CLEAR = 110; // points a round, on average, that make a difference worth mentioning
+  function review(choices, tile, hand, left, table = {}) {
+    const { others = [] } = table;
+    const best = choices[0], mine = choices.find(c => c.tile === tile), next = choices[1];
+    if (!mine || !next) return null;
+    const lost = best.score - mine.score, name = tileName(best.tile);
+    if (lost >= CLEAR) {
+      if (['half', 'full', 'triplets'].includes(mine.plan) && mine.aim.away < 3 && lost < best.score * .3) return null; // a bigger hand, and close enough to be a fair choice
+      const costly = text => ({ kind: 'costly', better: best.tile, text }), o = others[mine.risk.who];
+      if (o && mine.risk.cost - best.risk.cost > lost * .6) return costly(`That was a risk: ${threat(o)}. ${cap(safer(best.tile, o, left))}.`);
       const counts = countTiles(hand), near = friends(tile, hand)[0];
       const broke = read(hand).sets > read(without(hand, tile)).sets ? 'That broke up a finished set.'
         : counts[tile] === 2 ? 'That broke up a pair.'
           : near ? `That tile was working with your ${tileName(near)}.` : 'That tile was more useful than it looked.';
-      if (mine.away > best.away) return { kind: 'costly', better: best.tile, text: `${broke} ${best.away === 0 ? `Discarding ${tileName(best.tile)} would have left you one tile from winning.` : `Discarding ${tileName(best.tile)} would have kept you a step closer to winning.`}` };
-      if (best.away <= 2 && mine.count <= best.worth * .5 && best.worth - mine.count >= 8) {
-        return { kind: 'costly', better: best.tile, text: `${best.away === 0 ? `You are one tile from winning, but only ${many(mine.count, 'tile')} would do it.` : `That leaves ${many(mine.count, 'tile')} that would help you.`} Discarding ${tileName(best.tile)} would have left ${best.count}.` };
-      }
+      if (mine.away > best.away) return costly(`${broke} ${best.away === 0 ? `Discarding ${name} would have left you one tile from winning.` : `Discarding ${name} would have kept you a step closer to winning.`}`);
+      if (best.away && fits(tile, best) && !fits(best.tile, best)) return costly(`${target(best)} That tile was part of it, and ${name} is not.`);
+      if (best.count - mine.count >= 6) return costly(`${mine.away === 0 ? `You are one tile from winning, but only ${many(mine.count, 'tile')} would do it.` : `That leaves ${many(mine.count, 'tile')} that would help you.`} Discarding ${name} would have left ${best.count}.`);
+      if (scores(tile, table.wind) && counts[tile] > 1) return costly(`A set of ${tileName(tile)} scores a han, so the pair was worth keeping. Discarding ${name} would have cost you less.`);
+      return null; // the difference is too fine to explain
     }
-    const next = choices[1];
-    if (mine === best && next && !alone(tile, hand) && best.away <= 2 && (next.away > best.away || (next.worth <= best.worth * .7 && best.worth - next.worth >= 6))) {
-      return { kind: 'good', text: next.away > best.away ? 'Good find. Any other discard would have set you back a step.' : `Good find. That keeps ${best.count} tiles that help you, clearly more than any other discard.` };
-    }
-    return null;
+    if (mine !== best || alone(tile, hand) || best.score - next.score < CLEAR) return null;
+    const build = avoided(choices);
+    if (build) return { kind: 'good', text: `Good choice. ${cap(threat(others[build.risk.who]))}, and that was a safe tile to throw.` };
+    return choices.every(c => c === best || c.away > best.away) ? { kind: 'good', text: 'Good find. Nothing else would have brought you as close.' } : next.count <= best.count - 6 ? { kind: 'good', text: `Good find. That keeps ${best.count} tiles that help you, clearly more than the next best discard.` } : null;
   }
 
   // Someone discarded a tile you could take as a set
-  function claimAdvice(hand, tile, left, wind, called) {
+  function claimAdvice(hand, tile, left, wind, table = {}) {
     if (countTiles(hand)[tile] > 2) return 'Pass, unless you want the extra tile. Calling pon would only show everyone a set you already have.';
-    const now = read(hand).away, then = judge(without(hand, tile, tile), left, wind)[0].away;
-    if (then < now) return `Taking it brings you a step closer.${scores(tile, wind) ? ` A set of ${tileName(tile)} also scores, so it’s a good one to take.` : called ? '' : ' It costs you the 1 han for a concealed hand.'}`;
-    return scores(tile, wind) ? `It doesn’t bring you closer to winning, but a set of ${tileName(tile)} scores, so it can still be worth taking.`
-      : 'It doesn’t bring you any closer. Passing keeps your options open.';
+    const open = Math.round((13 - hand.length) / 3) > 0, { call, pass, best } = think.claim(sums(hand, left, wind, table), at[tile]);
+    const closer = best.any.away < read(hand).away, own = scores(tile, wind);
+    if (call > pass) return closer ? `Take it: it brings you a step closer.${own ? ` A set of ${tileName(tile)} also scores.` : open ? '' : ' That is worth more here than the 1 han for a concealed hand.'}`
+      : own ? `Take it. It doesn’t bring you closer to winning, but a set of ${tileName(tile)} scores.` : 'Take it. You are no closer yet, but the hand it leads to is worth more.';
+    return !closer ? 'Pass. It doesn’t bring you any closer to winning.' : `Pass. It would bring you a step closer, but ${open ? 'the tiles you would be left with are worth less.' : 'a concealed hand is worth more here, and you may still draw what you need.'}`;
   }
 
   // ---- how much help you want ----
