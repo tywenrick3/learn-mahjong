@@ -52,14 +52,10 @@ const suit = T('m1 m2 m4 m5 m7 m9 m9 dR dR wE p2 p6 s4 s8');
 assert(['p2', 'p6', 's4', 's8'].includes(judge(suit)[0].tile) && judge(suit)[0].plan === 'half', 'keeps one suit together when the hand is far from ready');
 assert(coach.review(judge(suit), 'p2', suit, leftFor(suit))?.kind !== 'costly', 'and does not mind which stray tile goes');
 
-// Help fades in the guided round, and only then
-coach.setHelp('guided');
-assert(coach.opening() === 3, 'a guided round starts by showing the move');
-for (let i = 0; i < 4; i++) coach.learned(3, true);
-assert(coach.opening() === 2, 'then it offers three to choose from');
-coach.learned(2, true); coach.learned(2, false); coach.learned(2, true); coach.learned(3, true); coach.learned(2, true);
-assert(coach.prefs.help === 'guided', 'a miss, or asking for the answer, does not count as finding it');
-assert(coach.learned(2, true) === true && coach.prefs.help === 'quiet' && coach.opening() === 0, 'three found in a row and it goes quiet');
+// How much it says: the choice, and what was chosen before December 2026
+const from = saved => { const kept = { 'ts-mj-coach': JSON.stringify(saved) }; return new Function('localStorage', `${['js/tiles', 'js/hand', 'mahjong/js/think', 'js/coach'].map(f => fs.readFileSync(path.join(root, `${f}.js`), 'utf8')).join('\n')}; return coach;`)({ getItem: k => kept[k] || null, setItem: (k, v) => { kept[k] = v; } }).prefs.coach; };
+assert(from(null) === 'comments' && from({ help: 'guided' }) === 'comments' && from({ help: 'quiet' }) === 'comments', 'it comments unless told otherwise, as it always did');
+assert(from({ help: 'off' }) === 'off' && from({ coach: 'quiet' }) === 'quiet' && from({ coach: 'off' }) === 'off', 'and a choice is kept');
 
 // How often it speaks, for a player who throws by rough habit
 let turns = 0, costly = 0, good = 0, slow = 0;

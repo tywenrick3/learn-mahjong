@@ -135,6 +135,11 @@ const lake = {
     if (typeof people !== 'undefined') people.button(holder);
   },
 
+  // How much the coach says, the same three choices in every game: 'comments' (it comments on
+  // your moves, and gives hints when asked), 'quiet' (only when asked) or 'off'. Until December
+  // 2026 there was a box for the comments instead, so a choice made then is carried over
+  help: prefs => ['comments', 'quiet', 'off'].includes(prefs.coach) ? prefs.coach : prefs.comments === false ? 'quiet' : 'comments',
+
   // Something to know, with one button
   tell(text) {
     return new Promise(done => {

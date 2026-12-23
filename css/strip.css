@@ -1,6 +1,7 @@
 /* strip.css — on an upright phone: whose turn, your buttons and the coach on one strip of
    paper along the bottom of the screen (see strip.js) */
 .brief { display: none; }
+#coach[hidden] { display: none !important; } /* the coach is off */
 @media (max-width: 560px) {
   .has-strip .strip {
     --text: #22304a; --on-water: #22304a; --muted: #4f5b70; --line: rgba(34, 48, 74, .25);

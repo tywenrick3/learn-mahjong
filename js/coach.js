@@ -195,32 +195,14 @@ const coach = (() => {
     return !closer ? 'Pass. It doesn’t bring you any closer to winning.' : `Pass. It would bring you a step closer, but ${open ? 'the tiles you would be left with are worth less.' : 'a concealed hand is worth more here, and you may still draw what you need.'}`;
   }
 
-  // ---- how much help you want ----
-  // 'guided' shows each move, then backs off as you find them yourself;
-  // 'quiet' waits to be asked; 'off' says nothing about your play.
+  // ---- how much it says ----
+  // 'comments', 'quiet' or 'off', as in every game (see lake.help). It was kept as help until
+  // December 2026, when it always commented unless it was off
   const store = (() => { try { return localStorage; } catch (err) { return null; } })(); // blocked in some browsers
-  const NEEDS = { shown: 4, found: 3 };
   let saved = null;
   try { saved = JSON.parse(store.getItem('ts-mj-coach')); } catch (err) { /* nothing saved, or storage is blocked */ }
-  let played = false;
-  try { played = Boolean(store.getItem('mj-name')); } catch (err) { /* same */ }
-  const prefs = { help: played ? 'quiet' : 'guided', shown: 0, found: 0 };
-  if (saved && ['guided', 'quiet', 'off'].includes(saved.help)) Object.assign(prefs, { help: saved.help, shown: +saved.shown || 0, found: +saved.found || 0 });
-  const save = () => { try { store.setItem('ts-mj-coach', JSON.stringify(prefs)); } catch (err) { /* it still works until you leave */ } };
-  if (!saved) save(); // a first visit stays a first visit, even if you reload before playing
-  function setHelp(help) { Object.assign(prefs, { help, shown: 0, found: 0 }); save(); }
+  const prefs = { coach: saved && ['comments', 'quiet', 'off'].includes(saved.coach) ? saved.coach : saved && saved.help === 'off' ? 'off' : 'comments' };
+  function setHelp(value) { prefs.coach = value; try { store.setItem('ts-mj-coach', JSON.stringify(prefs)); } catch (err) { /* it still works until you leave */ } }
 
-  // The hint shown before you ask: 3 is the answer, 2 is three to choose from
-  const opening = () => prefs.help !== 'guided' ? 0 : prefs.shown < NEEDS.shown ? 3 : 2;
-  // Count a guided discard; true when the coach has just stepped back for good
-  function learned(step, good) {
-    if (prefs.help !== 'guided') return false;
-    if (opening() === 3) prefs.shown++;
-    else if (step < 3) prefs.found = good ? prefs.found + 1 : 0;
-    if (prefs.found >= NEEDS.found) { setHelp('quiet'); return true; }
-    save();
-    return false;
-  }
-
-  return { read, judge, describe, nudge, reason, review, claimAdvice, prefs, setHelp, opening, learned };
+  return { read, judge, describe, nudge, reason, review, claimAdvice, prefs, setHelp };
 })();

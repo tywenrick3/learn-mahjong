@@ -75,7 +75,7 @@ const LESSONS = (() => {
         rows: [{ label: 'Your hand: never called, all simples', cards: SIMPLE.slice(0, 13) }, { label: 'Someone discards', cards: SIMPLE.slice(13) }], options: ['The discarder pays you 3,000', 'Everyone pays you 1,000', 'The discarder pays you 1,200'], answer: 0, why: 'After a ron only the discarder pays: 1,000 for each of your 3 han. Everyone starts with 25,000 points.' },
     ] },
     { title: 'Your first game', steps: [
-      { title: 'Your coach', text: 'In your first round the coach marks good moves. As you find them yourself it steps back, and waits until you ask. You can change how much it helps beside the table.',
+      { title: 'Your coach', text: 'When you are stuck, ask the coach for a hint. It says what to look for first, and marks the tile if you keep asking. It also tells you when a discard cost you. You can turn it down or off beside the table.',
         rows: [{ label: 'The coach would discard the marked tile', cards: T('m4 m5 p7 p8 s3 s3 wN'), told: ['wN'] }] },
     ] },
     { title: 'At a real table', later: true, steps: [

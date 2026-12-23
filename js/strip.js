@@ -4,11 +4,11 @@
 // so that your hand stays in sight. Everywhere else the coach keeps its place beside the table.
 //
 // The page marks the row that becomes the strip with class="strip". After drawing, a game calls
-//   strip.update({ mine, friend, away, stay })
+//   strip.update({ mine, friend, away, off })
 //     mine    it is your turn, and nothing is moving
 //     friend  a table with friends: there is no coach, only news of who is there
 //     away    the strip is not in use now, as after a game: the coach goes back to its place
-//     stay    the coach talks every turn without being asked, until you close it
+//     off     the coach is off: there is no button, unless its panel has news of the game
 //     coach, asked, thinking   for the heron: is there a coach, has it been asked, is it working it out
 const strip = (() => {
   const phone = matchMedia('(max-width: 560px)'), $ = s => document.querySelector(s);
@@ -20,7 +20,7 @@ const strip = (() => {
   ask.setAttribute('aria-controls', 'coach');
   shut.setAttribute('aria-label', 'Close the coach');
   shut.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>';
-  let now = { away: true }, open = null, knocked = false, read = '', slid = 0, left = 0;
+  let now = { away: true }, open = false, knocked = false, read = '', slid = 0, left = 0;
 
   const question = () => coach.querySelector('[data-do="ask"], [data-do="askCube"], [data-coach="hint"]');
   const further = b => /^(Show me|Narrow it down)$/.test(b.textContent.trim()); // the next step of a hint you have had
@@ -47,11 +47,11 @@ const strip = (() => {
   function update(next) {
     const was = now;
     now = next;
-    if (open === null && !now.away) open = !!now.stay;
     if (was.mine && !now.mine) { // you have moved
       read = '';
-      if (!now.stay) open = false;
+      open = false;
     }
+    if (now.off && coach.hidden) open = false;
     const knock = !!coach.querySelector('[data-do="letIn"]');
     if (knock && !knocked) open = true; // someone is at the door
     knocked = knock;
@@ -68,9 +68,9 @@ const strip = (() => {
     row.classList.toggle('mine', !!now.mine);
     label.textContent = said && !open ? `${said.matches('.verdict') ? `${said.textContent} ` : ''}Comment`
       : b && open && b.dataset.do === 'askCube' || b && open && further(b) ? b.textContent.trim()
-      : b && !further(b) ? 'Hint' : now.friend ? 'Table' : 'Coach';
+      : b && !further(b) ? 'Hint' : now.off ? 'News' : now.friend ? 'Table' : 'Coach';
     ask.classList.toggle('news', !open && !!said);
-    ask.hidden = open && !b;
+    ask.hidden = coach.hidden || (open && !b);
     ask.setAttribute('aria-expanded', !!open);
     if (now.mine || open) requestAnimationFrame(slide); // never while a card is in the air
   }

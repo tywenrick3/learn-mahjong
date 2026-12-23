@@ -12,6 +12,7 @@
 //   hint(view, level)   { title, text, cards, more } when the coach is asked
 //   judge(view, action) { title, text, symbol } after a move, or null
 //   intro(view)         what the coach says before being asked
+//   news(view)          { title, text } worth knowing even with the coach off (optional)
 //   result(view, them)  { title, text } at the end
 // A game whose coach takes time to think may answer choose, hint and judge with a
 // promise. It then also gives asks(view): is there anything to ask the coach now?
@@ -135,10 +136,12 @@ const shell = {
     lake.picker($('light'));
     $('scene').innerHTML = game.scene;
     const prefs = store.get(`${this.key}-prefs`) || {}, boxes = [...document.querySelectorAll('[data-pref]')];
+    prefs.coach = lake.help(prefs);
     $('level').value = prefs.level;
     if (!$('level').value) $('level').selectedIndex = 0;
     for (const b of boxes) if (b.type !== 'checkbox') { if ([...b.options].some(o => o.value === prefs[b.dataset.pref])) b.value = prefs[b.dataset.pref]; } else b.checked = 'off' in b.dataset ? prefs[b.dataset.pref] === true : prefs[b.dataset.pref] !== false; // data-off: off until chosen
     const keep = () => { store.set(`${this.key}-prefs`, Object.fromEntries([['level', $('level').value], ...boxes.map(b => [b.dataset.pref, this.pref(b.dataset.pref)])])); this.render(); };
+    document.querySelector('[data-pref="coach"]').addEventListener('change', () => { this.acts++; Object.assign(this, { advice: null, asked: 0, told: [] }); }); // it starts afresh, and an answer on its way comes too late
     [$('level'), ...boxes].forEach(b => b.addEventListener('change', keep));
     sfx.box($('sound'), game.sample || 'place');
     window.addEventListener('pointerdown', e => { this.pressed = Boolean(e.target.closest && e.target.closest('#actions button, .dl-side button')); }, true); // before anything is redrawn
@@ -258,7 +261,7 @@ const shell = {
     }
     this.busy = false;
     this.render();
-    if (this.ready()) { this.hurry = false; if (this.game.study) this.game.study(this.shown); }
+    if (this.ready()) { this.hurry = false; if (this.game.study && this.pref('coach') !== 'off') this.game.study(this.shown); }
     const seat = this.shown.waiting.find(i => this.duel.minds(i)); // a computer player
     if (this.hold || seat === undefined) return;
     await this.pause(this.shown.phase === 'show' ? 0 : 650);
@@ -291,7 +294,7 @@ const shell = {
   // The person's move
   act(action) {
     if (!this.ready()) return;
-    const verdict = !this.duel.net && this.pref('comments') && action.type !== 'ready' ? this.game.judge(this.shown, action) : null, was = this.advice, late = verdict && verdict.then, now = ++this.acts;
+    const verdict = !this.duel.net && this.pref('coach') === 'comments' && action.type !== 'ready' ? this.game.judge(this.shown, action) : null, was = this.advice, late = verdict && verdict.then, now = ++this.acts;
     this.advice = late ? null : verdict;
     this.asked = 0;
     this.told = [];
@@ -322,8 +325,12 @@ const shell = {
       if ($('actions').dataset.html !== html) { $('actions').innerHTML = html; $('actions').dataset.html = html; }
     }
     this.renderOver();
-    if (!this.pressed) $('coach').innerHTML = this.hold || duel.net ? this.friendPanel() : this.coachPanel(v, mine);
-    strip.update({ mine, friend: !!duel.net, away: this.hold || !!this.overHtml, coach: !this.hold && !duel.net, asked: this.asked > 0, thinking: this.thinking });
+    const off = !this.hold && !duel.net && this.pref('coach') === 'off', news = off && game.news ? game.news(v) : null;
+    if (!this.pressed) {
+      $('coach').hidden = off && !news;
+      $('coach').innerHTML = this.hold || duel.net ? this.friendPanel() : off ? (news ? `<h2>${news.title}</h2><p>${news.text}</p>` : '') : this.coachPanel(v, mine);
+    }
+    strip.update({ mine, friend: !!duel.net, away: this.hold || !!this.overHtml, off, coach: !this.hold && !duel.net && !off, asked: this.asked > 0, thinking: this.thinking });
     this.refocus(mine);
   },
   // Playing with the keyboard: when what you were on is gone, go to what comes next
@@ -377,7 +384,7 @@ const shell = {
   coachPanel(v, mine) {
     const a = this.advice || this.game.intro(v, this), can = mine && !this.thinking && (this.game.asks ? this.game.asks(v) : this.game.hint(v, 1));
     return `<h2>${a.symbol ? `<span class="verdict">${a.symbol}</span>` : ''}${a.title}</h2>${[].concat(a.text).map(t => `<p>${t}</p>`).join('')}
-      ${can && this.asked < 2 ? `<div class="dl-buttons"><button type="button" class="lk-btn" data-do="ask">${this.asked ? 'Show me' : 'Ask the coach'}</button></div>` : ''}`;
+      ${can && this.asked < 2 ? `<div class="dl-buttons"><button type="button" class="lk-btn" data-do="ask">${this.asked ? 'Show me' : 'Give me a hint'}</button></div>` : ''}`;
   },
   async ask() {
     const v = this.shown, { acts } = this;

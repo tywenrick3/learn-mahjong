@@ -308,7 +308,7 @@ button.tile { cursor: pointer; }
 .log-line:last-child { border-bottom: 0; }
 
 .table-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 10px; }
-body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .solo { display: none; }
+body:not(.with-friend) .table-buttons .friends, .with-friend .settings .solo { display: none; }
 .result-card h3 { font: 700 1.25rem/1.25 var(--head); margin-bottom: 6px; }
 .result:has(.final) { position: fixed; z-index: 10; } /* the end of the game has the page to itself */
 .final { list-style: none; padding: 0; margin-bottom: 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 12px; font-variant-numeric: tabular-nums; }
@@ -479,6 +479,7 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
     grid-template-areas: "note note note note" "left center right coach" "you you you you" "tools tools tools tools" "log log log log";
     gap: 4px 8px;
   }
+  #game-view:not(.in-lobby):has(#coach[hidden]) { grid-template-columns: 84px minmax(0, 1fr) 84px 0; } /* no coach: the table has the width */
   #game-view:not(.in-lobby) :is(.stage, #board, .table, .side) { display: contents; }
   #game-view:not(.in-lobby) .shore { display: none; }
   .net-note { grid-area: note; }

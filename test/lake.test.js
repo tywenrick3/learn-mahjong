@@ -8,6 +8,10 @@ const root = { dataset: {}, style: { set: {}, setProperty(k, v) { this.set[k] = 
 const kept = {}, box = { matchMedia: () => ({ matches: false }), setInterval() {}, document: { documentElement: root }, localStorage: { getItem: k => kept[k] || null, setItem: (k, v) => { kept[k] = v; } } };
 const lake = vm.runInNewContext(`${fs.readFileSync('js/lake.js', 'utf8')}; lake`, box);
 
+// how much the coach says, and what an older choice becomes
+assert(lake.help({}) === 'comments' && lake.help({ comments: true }) === 'comments' && lake.help({ comments: false }) === 'quiet', 'a choice from before is carried over');
+assert(lake.help({ coach: 'off', comments: true }) === 'off' && lake.help({ coach: 'loud' }) === 'comments', 'a new choice counts, and nonsense does not');
+
 // the colours, read from lake.css
 const css = fs.readFileSync('css/lake.css', 'utf8'), known = {};
 for (const light of lake.LIGHTS) {

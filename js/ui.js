@@ -37,7 +37,7 @@ const ui = {
     motion.mount(board, tile => this.send({ type: 'discard', tile }));
     const sound = document.getElementById('sound-toggle'), help = document.getElementById('help');
     sfx.box(sound, 'discard');
-    help.value = coach.prefs.help;
+    help.value = coach.prefs.coach;
     help.addEventListener('change', () => {
       coach.setHelp(help.value);
       this.asked = { key: '', step: 0 };
@@ -58,13 +58,9 @@ const ui = {
     });
   },
 
-  // With friends, the coach marks no tiles unless you ask. Your own choice is kept for when you play alone.
-  company(on) {
-    this.friends = on;
-    const help = document.getElementById('help'), marks = help.querySelector('[value="guided"]');
-    marks.hidden = marks.disabled = on;
-    help.value = on && coach.prefs.help === 'guided' ? 'quiet' : coach.prefs.help;
-  },
+  // With friends there is no coach, as in every game. Your own choice is kept for when you play alone.
+  company(on) { this.friends = on; },
+  help() { return this.friends ? 'off' : coach.prefs.coach; },
 
   // Run a game in this browser. opts: { seats, claimTimeoutMs, rounds, saved, keep(engine), onState(view), onLogEntry(entry) }
   // saved carries on with a table from before; keep is told after every change.
@@ -134,23 +130,17 @@ const ui = {
   // Your choices this turn, best first. Worked out once per hand.
   choices(v) {
     const you = v.players[this.seat], key = [v.roundNum, v.wallLeft, you.discards.length, you.melds.length, ...you.hand].join();
-    if (this.asked.key !== key) this.asked = { key, step: this.friends ? 0 : coach.opening(), list: coach.judge(you.hand, t => this.unseen(v, t), you.seatWind, this.around(v)) };
+    if (this.asked.key !== key) this.asked = { key, step: 0, list: coach.judge(you.hand, t => this.unseen(v, t), you.seatWind, this.around(v)) };
     return this.asked.list;
   },
 
   review(tile) {
     const v = this.state;
-    if (!v || !this.myTurn(v) || coach.prefs.help === 'off') return null;
+    if (!v || !this.myTurn(v) || this.help() !== 'comments') return null;
     const you = v.players[this.seat], list = this.choices(v), mine = list.find(c => c.tile === tile);
     if (!mine) return null;
-    const step = this.asked.step;
-    let said = coach.review(list, tile, you.hand, t => this.unseen(v, t), this.around(v));
-    if (said && said.kind === 'good' && step > 2) said = null; // no praise for taking the answer
-    const fine = list[0].score - mine.score < 40;
-    if (!this.friends && coach.learned(step, fine)) {
-      document.getElementById('help').value = 'quiet';
-      if (!said || said.kind === 'good') said = { kind: 'good', text: 'You are finding these yourself now, so I will stop marking tiles. Ask for a hint whenever you want one.' };
-    }
+    const said = coach.review(list, tile, you.hand, t => this.unseen(v, t), this.around(v));
+    if (said && said.kind === 'good' && this.asked.step > 2) return null; // no praise for taking the answer
     if (!said) return null;
     const back = said.kind === 'costly' && this.engine && !this.shared ? { table: this.engine.save(), tile } : null;
     return { ...said, back, turn: you.discards.length, round: v.roundNum };
@@ -243,7 +233,7 @@ const ui = {
     const you = engine.players[me];
     const myTurn = engine.phase === 'discard' && engine.current === me && !engine.roundOver;
     const canTsumo = myTurn && engine.drawnTile && isWinningHand(you.hand);
-    const list = myTurn && !canTsumo && coach.prefs.help !== 'off' ? this.choices(engine) : null;
+    const list = myTurn && !canTsumo && this.help() !== 'off' ? this.choices(engine) : null;
     const step = list ? this.asked.step : 0;
     const marked = step > 2 ? [list[0].tile] : step === 2 ? list.slice(0, 3).map(c => c.tile) : [];
 
@@ -336,8 +326,7 @@ const ui = {
 
     strip.place(focus);
     this.renderCoach(engine, { canTsumo, list, step, claim });
-    strip.update({ mine: !!(list || claim || canTsumo || (myTurn && coach.prefs.help === 'off')), friend: false, away: false, stay: coach.prefs.help === 'guided' && !this.friends,
-      coach: coach.prefs.help !== 'off', asked: !!(list ? step : claim && this.asked.step) });
+    strip.update({ mine: !!(myTurn || claim), friend: false, away: false, off: this.help() === 'off', coach: this.help() !== 'off', asked: !!(list ? step : claim && this.asked.step) });
     const wait = motion.after(engine);
     this.refocus();
     if (engine.roundOver && reading) { const card = board.querySelector('.result'); card.classList.add('read'); card.firstElementChild.scrollTop = at; }
@@ -435,7 +424,8 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
 
   renderCoach(engine, { canTsumo, list, step, claim }) {
     const el = document.getElementById('coach-says');
-    const you = engine.players[this.seat], off = coach.prefs.help === 'off';
+    const you = engine.players[this.seat], off = this.help() === 'off';
+    document.getElementById('coach').hidden = off;
     const waitList = waits => `<div class="waits">${waits.map(t =>
       `<span class="wait">${tileHTML(t)}<small>${this.unseen(engine, t)} left</small></span>`).join('')}</div>`;
     const button = label => `<button type="button" class="lk-btn" data-coach="hint">${label}</button>`;
@@ -447,17 +437,17 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
     const comment = said ? `<div class="said ${said.kind === 'good' ? 'good' : ''}"><p>${said.text}</p>${said.back ? '<button type="button" class="lk-btn" data-coach="back">Take it back</button>' : ''}</div>` : '';
 
     let text;
-    if (engine.roundOver) {
+    if (off) {
+      text = '';
+    } else if (engine.roundOver) {
       text = engine.winner
         ? `<p>Look at the winning hand: four sets and a pair. The table shows why it scored what it did.</p>`
         : `<p>A drawn round is common. ${engine.gameOver ? 'Play again' : 'Deal again'} and keep building sets.</p>`;
-    } else if (off) {
-      text = `<p>The coach is off.</p>`;
     } else if (canTsumo || (claim && claim.options.ron)) {
       text = `<p><strong>Your hand is complete:</strong> four sets and a pair.</p>`;
     } else if (claim) {
       const key = `claim ${engine.roundNum} ${engine.wallLeft} ${claim.from} ${claim.tile}`;
-      if (this.asked.key !== key) this.asked = { key, step: coach.prefs.help === 'guided' && !this.friends ? 1 : 0 };
+      if (this.asked.key !== key) this.asked = { key, step: 0 };
       const three = you.hand.filter(t => t === claim.tile).length > 2;
       text = `<p>${three ? 'You already have this set in your hand. A kan shows it as a set of four and lets you draw an extra tile, but it still counts as one set.' : you.melds.length ? 'Taking it gives you another finished set. Your hand is already open, so calling again costs no han.' : 'Taking it gives you a finished set, but everyone sees it, and a concealed hand scores one han more.'}</p>` + (this.asked.step
         ? `<p><strong>${coach.claimAdvice(you.hand, claim.tile, t => this.unseen(engine, t), you.seatWind, this.around(engine))}</strong></p>`

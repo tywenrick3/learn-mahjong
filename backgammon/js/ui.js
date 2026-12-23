@@ -38,12 +38,12 @@ const ui = {
     $('scene').innerHTML = lake.scene('lake');
     const prefs = store.get('ts-bg-prefs') || {};
     $('level').value = prefs.level === 'strong' ? 'strong' : 'easy';
-    $('comments').checked = prefs.comments !== false;
+    $('help').value = lake.help(prefs);
     $('cube').checked = prefs.cube === true;
-    const keep = () => store.set('ts-bg-prefs', { level: $('level').value, comments: $('comments').checked, cube: $('cube').checked });
+    const keep = () => store.set('ts-bg-prefs', { level: $('level').value, coach: $('help').value, cube: $('cube').checked });
     $('cube').addEventListener('change', () => { keep(); this.useCube($('cube').checked); });
     $('level').addEventListener('change', keep);
-    $('comments').addEventListener('change', keep);
+    $('help').addEventListener('change', () => { keep(); this.nudged = this.hint = null; if (this.advice && !this.advice.news) this.advice = null; this.render(); });
     sfx.box($('sound'), 'place');
     const toBoard = e => { const r = $('over').getBoundingClientRect(), k = 1020 / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }; };
     dice.mount($('over'), toBoard);
@@ -96,10 +96,10 @@ const ui = {
   useCube(on) {
     const g = this.game;
     if (this.table || this.hold || g.phase === 'over') return;
-    if (g.doubles.length) this.advice = { title: 'From the next game', text: 'This game has already been doubled, so the cube stays until this game is over.' };
+    if (g.doubles.length) this.advice = { news: true, title: 'From the next game', text: 'This game has already been doubled, so the cube stays until this game is over.' };
     else {
       g.cubed = on;
-      this.advice = on ? { title: 'The doubling cube', text: 'The cube beside the board shows what the game is worth. Before you roll, you can offer to double. The other side plays on for twice as much, or gives up the game. Whoever takes a double keeps the cube, and only they can double next.' } : null;
+      this.advice = on ? { news: true, title: 'The doubling cube', text: 'The cube beside the board shows what the game is worth. Before you roll, you can offer to double. The other side plays on for twice as much, or gives up the game. Whoever takes a double keeps the cube, and only they can double next.' } : null;
       this.save();
     }
     this.render();
@@ -163,13 +163,13 @@ const ui = {
       if (!await this.throwDice([{ n: a, mine: true }, { n: b, mine: false }], flick)) return;
       this.opening = false;
       this.save();
-      this.advice = { title: a > b ? 'You go first' : 'The computer goes first',
+      this.advice = { news: true, title: a > b ? 'You go first' : 'The computer goes first',
         text: `You rolled ${a} and the computer rolled ${b}. The higher roll starts and plays both dice. Your checkers are the dark ones, and they travel from the 24-point down to your home, bottom right.` };
       this.render();
       this.next();
       return;
     }
-    const passedUp = this.canDouble() && $('comments').checked ? this.weighCube() : null;
+    const passedUp = this.canDouble() && $('help').value === 'comments' ? this.weighCube() : null;
     if (!this.mine() || !g.roll()) return;
     if (passedUp) this.passedUp(passedUp);
     this.advice = null;
@@ -229,6 +229,7 @@ const ui = {
     try { const about = await this.weighCube(); told = taking ? coach.answer(about) : coach.offer(about); }
     catch (err) { told = { title: 'The coach is not available', text: 'The engine did not load. Check your connection, then ask again. You can keep playing in the meantime.' }; }
     if (run !== this.run || g.phase !== phase || g.record.length !== turns || this.rolling) return;
+    if ($('help').value === 'off') return;
     this.advice = { ...told, told: true };
     this.renderCoach();
   },
@@ -239,7 +240,7 @@ const ui = {
     let about;
     try { about = await work; } catch (err) { return; }
     const loss = cube.cost(about.j, 'wait');
-    if (loss < .08 || run !== this.run || this.game.record.length !== turns || this.advice || this.game.steps.length) return;
+    if (loss < .08 || $('help').value !== 'comments' || run !== this.run || this.game.record.length !== turns || this.advice || this.game.steps.length) return;
     const c = coach.judged('wait', loss, about);
     this.advice = { title: c.title, text: c.text, symbol: SYMBOL[c.grade] };
     this.renderCoach();
@@ -252,8 +253,8 @@ const ui = {
     if (run !== this.run || g.phase !== 'offer') return;
     const was = this.cubeAt();
     g.answer(take);
-    const c = about && $('comments').checked && coach.judged('double', cube.cost(about.j, 'double'), about);
-    if (take) this.advice = { title: 'The computer takes it', text: `You are now playing for ${points(g.stake)}. The computer has the cube, so only the computer can double next.${c ? ` <strong>${c.title}.</strong>${c.grade === 'best' || c.grade === 'fine' ? '' : ` ${c.text}`}` : ''}`, symbol: c && SYMBOL[c.grade] };
+    const c = about && $('help').value === 'comments' && coach.judged('double', cube.cost(about.j, 'double'), about);
+    if (take) this.advice = { news: true, title: 'The computer takes it', text: `You are now playing for ${points(g.stake)}. The computer has the cube, so only the computer can double next.${c ? ` <strong>${c.title}.</strong>${c.grade === 'best' || c.grade === 'fine' ? '' : ` ${c.text}`}` : ''}`, symbol: c && SYMBOL[c.grade] };
     else { if (c) this.advice = { title: c.title, text: c.text, symbol: SYMBOL[c.grade] }; this.ended(); }
     this.turnCube(was);
   },
@@ -269,7 +270,7 @@ const ui = {
       this.turnCube(was);
       return;
     }
-    const work = $('comments').checked ? this.weighCube() : null; // before the answer changes the stake
+    const work = $('help').value === 'comments' ? this.weighCube() : null; // before the answer changes the stake
     g.answer(taken);
     this.advice = null;
     if (work) this.judgeAnswer(work, taken);
@@ -282,7 +283,7 @@ const ui = {
     const run = this.run, turns = this.game.record.length;
     let about;
     try { about = await work; } catch (err) { return; }
-    if (run !== this.run || this.game.record.length !== turns) return;
+    if (run !== this.run || $('help').value !== 'comments' || this.game.record.length !== turns) return;
     const choice = taken ? 'take' : 'drop', c = coach.judged(choice, cube.cost(about.j, choice), about);
     this.advice = { title: c.title, text: c.text, symbol: SYMBOL[c.grade] };
     this.renderCoach();
@@ -376,7 +377,7 @@ const ui = {
     this.save();
     this.ended();
     this.render();
-    if (!this.table && $('comments').checked) this.comment(turn);
+    if (!this.table && $('help').value === 'comments') this.comment(turn);
     this.next();
   },
 
@@ -385,7 +386,7 @@ const ui = {
     const run = this.run, turns = this.game.record.length;
     let moves;
     try { moves = await thinking; } catch (err) { return; }
-    if (run !== this.run || !moves || moves.length < 2 || this.game.record.length > turns + 1) return;
+    if (run !== this.run || $('help').value !== 'comments' || !moves || moves.length < 2 || this.game.record.length > turns + 1) return;
     const played = moves.find(m => same(m.position, after));
     if (!played) return;
     const c = coach.compare(before, moves[0].position, after, Math.max(0, moves[0].equity - played.equity), [moves[0].probabilities, played.probabilities]);
@@ -404,7 +405,7 @@ const ui = {
     try { moves = await (this.thinking || engine.analyze(g.start, g.dice)); } catch (err) { this.thinking = null; }
     if (run !== this.run) return;
     this.asking = false;
-    if (turns !== g.record.length) return;
+    if (turns !== g.record.length || $('help').value === 'off') return;
     if (!moves) this.advice = { title: 'The coach is not available', text: 'The engine did not load. Check your connection, then ask again. You can keep playing in the meantime.' };
     else if (g.steps.length) this.advice = null; // you moved before it had an answer
     else if (this.nudged !== turns && moves.length > 1) {
@@ -439,7 +440,7 @@ const ui = {
         const was = this.cubeAt();
         g.double();
         this.last = [];
-        this.advice = { title: 'The computer doubles', text: `Take it, and you play on for ${points(g.stake * 2)}. The cube becomes yours, so only you can double next. Give up, and you lose ${points(g.stake)} now. As a guide, take it if you would still win about one game in four from here.` };
+        this.advice = { news: true, title: 'The computer doubles', text: `Take it, and you play on for ${points(g.stake * 2)}. The cube becomes yours, so only you can double next. Give up, and you lose ${points(g.stake)} now. As a guide, take it if you would still win about one game in four from here.` };
         this.turnCube(was);
         return; // your answer carries on from here
       }
@@ -617,7 +618,7 @@ const ui = {
       : btn('undo', 'Undo', false, !g.steps.length) + btn('finish', 'Finish turn', true, !g.canFinish());
     this.renderCoach();
     this.renderResult();
-    strip.update({ mine: !this.rolling && (mine || g.phase === 'offer') && g.phase !== 'over', friend: !!this.table, away: this.hold || g.phase === 'over', coach: !this.hold && !this.table, asked: !!this.advice && !this.advice.symbol, thinking: this.asking });
+    strip.update({ mine: !this.rolling && (mine || g.phase === 'offer') && g.phase !== 'over', friend: !!this.table, away: this.hold || g.phase === 'over', off: this.off(), coach: !this.hold && !this.table && !this.off(), asked: !!this.advice && !this.advice.symbol, thinking: this.asking });
     if (this.keys && document.activeElement === document.body) { // what you were on is gone: go to what comes next
       const to = $('result').querySelector('button') || document.querySelector('#actions .primary:not(:disabled)') || (moving && $('board').querySelector('.hit[role]'));
       if (to) to.focus({ preventScroll: true });
@@ -665,14 +666,18 @@ const ui = {
     return '';
   },
 
+  // With the coach off, only news of the game is left
+  off() { return !this.table && !this.hold && $('help').value === 'off'; },
   renderCoach() {
+    $('coach').hidden = this.off() && !(this.advice && this.advice.news);
     if (this.table || this.hold) { $('coach').innerHTML = friends.panel(); return; }
+    if (this.off()) { $('coach').innerHTML = $('coach').hidden ? '' : `<h2>${this.advice.title}</h2><p>${this.advice.text}</p>`; return; }
     const g = this.game, done = g.phase === 'over', a = this.advice;
     const canAsk = this.ready() && !g.steps.length && g.options().length && !this.hint;
     const taking = g.phase === 'offer' && !this.mine() && !this.hold, askCube = (taking || this.canDouble()) && !(a && a.told);
     $('coach').innerHTML = `<h2>${a && a.symbol ? `<span class="verdict" aria-hidden="true">${a.symbol}</span>` : ''}${a ? a.title : done ? 'Good game' : 'Your coach'}</h2>
       <p>${a ? a.text : canAsk ? this.why() || 'Try to find a good move yourself first. If you get stuck, ask me for a hint.' : done ? 'The review shows which moves mattered most.' : this.canDouble() ? 'Before you roll, think about doubling. Are you clearly ahead, and could one good roll settle it? Once you have rolled, you can ask me for a hint.' : this.why() || 'Once you have rolled, you can ask me for a hint.'}</p>
-      ${canAsk && !this.asking ? `<button type="button" class="lk-btn" data-do="ask">${this.nudged === g.record.length ? 'Show me' : 'Ask the coach'}</button>` : ''}
+      ${canAsk && !this.asking ? `<button type="button" class="lk-btn" data-do="ask">${this.nudged === g.record.length ? 'Show me' : 'Give me a hint'}</button>` : ''}
       ${askCube ? `<button type="button" class="lk-btn" data-do="askCube">${taking ? 'Should I take it?' : 'Should I double?'}</button>` : ''}`;
   },
 

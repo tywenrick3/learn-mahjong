@@ -197,6 +197,7 @@ const goGame = {
     return { title: 'Your move', text: 'Before you play, check whether any group, yours or theirs, is running out of free sides.' };
   },
   asks: v => v.phase === 'play' && !kata.broken,
+  news(v) { return kata.broken ? this.intro(v) : null; },
   hint: (v, lv) => kata.read(v).then(look => coach.hint(v, look, lv), () => ({ title: 'The coach has stopped', text: 'It did not load. Check your connection, then ask again in a moment.' })),
   judge(v, a) {
     if (a.type !== 'play' && a.type !== 'pass') return null;
