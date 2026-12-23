@@ -90,7 +90,6 @@ under 0.10 mistake, 0.10 or more blunder. Forced moves are not graded.
 - With a friend, the first person's browser runs the card game and sends the other only what they may see. The host's own browser does hold both hands, so a tampered one could look, as in mahjong. Fixing that means the server running the game.
 - Cribbage: to 121, a skunk counts as two games in the tally with a friend, no muggins. Throws are valued exactly, with `crib-table.js` made by `test/make-crib-table.js`.
 - Hanafuda: Koi-Koi, six rounds, 7 or more doubles, points double if the other player had said koi-koi. No instant wins from the deal; such deals are dealt again only for four of a month.
-- Card sounds borrow the wooden disc recordings until there are real card sounds to choose from.
 - Mahjong's lessons now use the same page (`mahjong/learn.html`, `mahjong/js/lessons.js`); the old read-then-quiz lessons are gone.
 
 ## Playtest fixes and History (December 2026)

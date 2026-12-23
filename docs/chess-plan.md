@@ -16,4 +16,3 @@ The sixth game. chess.com already does strength, ratings and streaks well, so th
 ## Not known yet
 - How the easy levels feel to a real beginner.
 - Real phones and Safari. The engine's speed there has not been measured.
-- The capture sound was borrowed from the ones we have. It was not picked by ear for chess.

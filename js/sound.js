@@ -1,97 +1,38 @@
-// sound.js — the sounds of Table Sense. Most are recordings of real pieces,
-// boards and dice (sounds/, all public domain, see sounds/SOURCES.md). "Felt"
-// is made here from a few fading tones. Each action has one chosen option.
+// sound.js — the sounds of Table Sense. Every piece, tile, die and card is a knock on
+// the same wooden table, and the tunes are on wooden bars (sounds/table/, made by
+// docs/sounds/make.py, see sounds/SOURCES.md).
 
 const sfx = (() => {
-  // Each action has the recordings chosen for it, and on some pages another
-  // game's. clips: how many, picked at random so repeats sound natural.
-  // whole: a recording of an entire throw; the others play once per bounce.
-  const FELT = { name: 'Felt', felt: true };
-  const PIECE = { disc: { name: 'Wooden disc', clips: 6 }, go: { name: 'Go stone', clips: 5 }, chess: { name: 'Chess piece', clips: 1 } };
+  // clips: how many takes there are, picked at random so that repeats sound natural.
+  // whole: an entire throw of the dice; 'bounce' is one knock of a die.
+  // file: takes shared by several options
+  const one = (name, id, clips) => ({ [id]: { name, clips } });
+  const LIFT = { clips: 3, file: 'piece' };
   const ACTIONS = {
-    shuffle: { game: 'mahjong', name: 'Shuffle', options: { go: { name: 'Stones and dominoes', clips: 2 } } },
-    deal: { game: 'mahjong', name: 'Deal', options: { domino: { name: 'Dominoes', clips: 3 } } },
-    draw: { game: 'mahjong', name: 'Draw a tile', options: { domino: { name: 'Domino', clips: 4 } } },
-    discard: { game: 'mahjong', name: 'Discard', options: { domino: { name: 'Domino', clips: 4 } } },
-    call: { game: 'mahjong', name: 'Pon and kan', options: { go: { name: 'Go stones', clips: 2 } } },
-    dice: { game: 'backgammon', name: 'Dice', options: { wood: { name: 'Throw on wood', clips: 6, whole: true }, bounce: { name: 'Each bounce, for shaking them in the hand', clips: 5 } } },
-    lift: { game: 'backgammon', name: 'Pick up a piece', options: PIECE },
-    place: { game: 'backgammon', name: 'Set a piece down', options: PIECE },
-    hit: { game: 'backgammon', name: 'Hit or capture', options: { crisp: { name: 'Knock and roll', clips: 2 }, go: { name: 'Go stones', clips: 2 }, capture: { name: 'Chess capture', clips: 1 } } },
-    off: { game: 'backgammon', name: 'Bear off', options: { crisp: { name: 'Bouncing piece, crisp', clips: 1 } } },
-    turn: { game: 'backgammon', name: 'Your turn', options: { felt: FELT } },
-    // cards: paper and a table, and one shuffle made from nothing but noise and fading tones
-    cardshuffle: { game: 'cards', name: 'Shuffle', options: { hand: { name: 'Hand to hand', clips: 1 } } },
-    card: { game: 'cards', name: 'Play a card, and very quietly each card of the deal', options: { table: { name: 'Card on a table', clips: 4 } } },
-    cardlift: { game: 'cards', name: 'Pick up a card', options: { paper: { name: 'Paper brush', clips: 1 } } },
-    cardturn: { game: 'cards', name: 'Turn over a card', options: { page: { name: 'Thick page', clips: 1 } } },
-    cardtake: { game: 'cards', name: 'Take cards', options: { two: { name: 'Card on a table, twice', clips: 4 } } },
-    peg: { game: 'cards', name: 'Move a peg', options: { wood: { name: 'Deep wooden tap', clips: 5 } } },
-    win: { name: 'You win', options: { felt: FELT } },
-    lose: { name: 'You lose', options: { felt: FELT } },
+    shuffle: { game: 'mahjong', name: 'Shuffle', options: one('Tiles stirred', 'tiles', 2) },
+    deal: { game: 'mahjong', name: 'Deal', options: one('Three tiles', 'tiles', 3) },
+    draw: { game: 'mahjong', name: 'Draw a tile', options: one('Tile', 'tile', 3) },
+    discard: { game: 'mahjong', name: 'Discard', options: one('Tile', 'tile', 4) },
+    call: { game: 'mahjong', name: 'Pon and kan', options: one('Three tiles', 'tiles', 3) },
+    dice: { game: 'backgammon', name: 'Dice', options: { throw: { name: 'A throw', clips: 3, whole: true }, bounce: { name: 'Each bounce, for shaking them in the hand', clips: 5 } } },
+    lift: { game: 'backgammon', name: 'Pick up a piece', options: { disc: { name: 'Wooden disc', ...LIFT }, go: { name: 'Go stone', ...LIFT }, chess: { name: 'Chess piece', ...LIFT } } },
+    place: { game: 'backgammon', name: 'Set a piece down', options: { disc: { name: 'Wooden disc', clips: 4 }, go: { name: 'Go stone', clips: 4 }, chess: { name: 'Chess piece', clips: 4 } } },
+    hit: { game: 'backgammon', name: 'Hit or capture', options: { disc: { name: 'Wooden discs', clips: 3 }, go: { name: 'Go stones', clips: 3 }, capture: { name: 'Chess capture', clips: 3 } } },
+    off: { game: 'backgammon', name: 'Bear off', options: one('Wooden disc', 'disc', 3) },
+    turn: { game: 'backgammon', name: 'Your turn', options: one('Wooden bars', 'bars', 1) },
+    cardshuffle: { game: 'cards', name: 'Shuffle', options: one('Hand to hand', 'hand', 1) },
+    card: { game: 'cards', name: 'Play a card, and very quietly each card of the deal', options: one('Card on a table', 'table', 4) },
+    cardlift: { game: 'cards', name: 'Pick up a card', options: one('Paper brush', 'paper', 3) },
+    cardturn: { game: 'cards', name: 'Turn over a card', options: one('Paper, then the table', 'over', 3) },
+    cardtake: { game: 'cards', name: 'Take cards', options: one('Card on a table, twice', 'two', 3) },
+    peg: { game: 'cards', name: 'Move a peg', options: one('Wooden tap', 'wood', 4) },
+    win: { name: 'You win', options: one('Wooden bars', 'bars', 1) },
+    lose: { name: 'You lose', options: one('Wooden bars', 'bars', 1) },
   };
-  const SUGGESTED = { shuffle: 'go', deal: 'domino', draw: 'domino', discard: 'domino', call: 'go', dice: 'wood', lift: 'disc', place: 'disc', hit: 'crisp', off: 'crisp', turn: 'felt', win: 'felt', lose: 'felt',
-    cardshuffle: 'hand', card: 'table', cardlift: 'paper', cardturn: 'page', cardtake: 'two', peg: 'wood' };
-  // What each page borrows from other games, and with which recordings
-  const BORROWS = { cards: { turn: 'felt' }, go: { lift: 'go', place: 'go', hit: 'go', turn: 'felt' }, chess: { lift: 'chess', place: 'chess', hit: 'capture', turn: 'felt' } };
-  const fileFor = (action, option, i) => `${action}-${option}-${i + 1}.wav`;
-
-  // ---- Felt: worked out as plain numbers (also runs in Node, for the test) ----
-  const TONES = [[1, 1, .055], [1.9, .3, .03]], NOTE = [[1, 1, .6], [2, .18, .3], [3, .05, .12]];
-  const LEVEL = { shuffle: [.1, 1.2], deal: [.1, .3], draw: [.05, .2], discard: [.14, .3], call: [.19, .45], dice: [.15, .22], lift: [.035, .15], place: [.15, .35], hit: [.24, .6], off: [.16, .7], turn: [.055, .9], win: [.13, 2.6], lose: [.09, 1.9] }; // loudness, seconds
-  function strike(out, rate, { at = 0, pitch = 1, amp = 1, fade = 1, click = 1, body = 1 }, random) {
-    const from = Math.floor(at * rate), add = (hz, loud, seconds) => {
-      const end = Math.min(out.length, from + Math.floor(seconds * 8 * rate)), w = 2 * Math.PI * hz / rate, attack = rate * .0008;
-      for (let i = from; i < end; i++) { const n = i - from; out[i] += Math.sin(w * n) * Math.exp(-n / (seconds * rate)) * Math.min(1, n / attack) * loud * amp; }
-    };
-    for (const [ratio, loud, seconds] of TONES) add(235 * pitch * ratio * (1 + (random() - .5) * .02), loud, seconds * fade);
-    add(105 * (1 + (random() - .5) * .04), .9 * body, .07);
-    let low = 0;
-    for (let i = from; i < Math.min(out.length, from + .096 * rate); i++) {
-      low += (random() * 2 - 1 - low) * .112;
-      out[i] += low * Math.exp(-(i - from) / (.012 * rate)) * .5 * click * amp;
-    }
-  }
-  function note(out, rate, at, hz, amp) {
-    const from = Math.floor(at * rate);
-    for (const [ratio, loud, seconds] of NOTE) {
-      const w = Math.PI * hz * ratio / rate; // an octave down
-      for (let i = from; i < out.length; i++) { const n = i - from; out[i] += Math.sin(w * n) * Math.exp(-n / (seconds * rate)) * Math.min(1, n / (rate * .004)) * loud * amp; }
-    }
-  }
-  const RECIPES = {
-    shuffle: (o, r, q) => { for (let i = 0; i < 40; i++) { const u = q(); strike(o, r, { at: u, pitch: 1.2 + q() * .7, fade: .5, body: .2, amp: (.2 + .8 * q()) * Math.sin(Math.PI * (.05 + u * .9)) }, q); } },
-    deal: (o, r, q) => [0, .034, .07].forEach((at, i) => strike(o, r, { at, pitch: 1.3 + i * .06, fade: .7, body: .5, amp: .8 ** i }, q)),
-    draw: (o, r, q) => strike(o, r, { pitch: 1.35 + q() * .1, fade: .6, body: .2 }, q),
-    discard: (o, r, q) => strike(o, r, { pitch: 1.12 + q() * .08 }, q),
-    call: (o, r, q) => [0, .055, .11].forEach((at, i) => strike(o, r, { at, pitch: 1 + i * .12, body: 1.2 }, q)),
-    dice: (o, r, q) => strike(o, r, { pitch: 1.55 + q() * .3, fade: .6, body: .35 }, q),
-    lift: (o, r, q) => strike(o, r, { pitch: 1.3 + q() * .1, fade: .5, body: .1, click: 1.3 }, q),
-    place: (o, r, q) => { strike(o, r, { pitch: .97 + q() * .07 }, q); strike(o, r, { at: .017 + q() * .008, amp: .3, pitch: 1.12 }, q); },
-    hit: (o, r, q) => {
-      strike(o, r, { pitch: .86, body: 1.6, click: 1.5 }, q);
-      strike(o, r, { at: .035, pitch: 1.28, amp: .7 }, q);
-      [.15, .235, .295, .335].forEach((at, i) => strike(o, r, { at, pitch: 1.18 + i * .04, amp: .3 * .68 ** i, body: .4 }, q));
-    },
-    off: (o, r, q) => [0, .11, .18, .225, .255].forEach((at, i) => strike(o, r, { at, pitch: 1.05 + i * .03, amp: .52 ** i, fade: 1.2, body: 1.2 }, q)),
-    turn: (o, r) => { note(o, r, 0, 440, 1); note(o, r, .11, 587.3, .8); },
-    win: (o, r) => [[0, 392], [.13, 493.9], [.26, 587.3], [.42, 784], [.42, 493.9], [.72, 987.8]].forEach(([at, hz]) => note(o, r, at, hz, at > .7 ? .55 : .8)),
-    lose: (o, r) => [[0, 440], [.2, 392], [.42, 293.7]].forEach(([at, hz]) => note(o, r, at, hz, .9)),
-  };
-  function felt(action, rate, random = Math.random) {
-    const [level, length] = LEVEL[action], out = new Float32Array(Math.floor(length * rate));
-    RECIPES[action](out, rate, random);
-    const size = Math.floor(rate * .03);
-    let peak = 0, loudest = 0, sum = 0;
-    for (let i = 0; i < out.length; i++) {
-      peak = Math.max(peak, Math.abs(out[i]));
-      sum += out[i] ** 2 - (i >= size ? out[i - size] ** 2 : 0);
-      loudest = Math.max(loudest, sum / size);
-    }
-    const k = Math.min(level / Math.sqrt(loudest), .9 / peak), tail = Math.floor(rate * .02);
-    for (let i = 0; i < out.length; i++) out[i] *= k * Math.min(1, (out.length - 1 - i) / tail);
-    return out;
-  }
+  const SUGGESTED = Object.fromEntries(Object.entries(ACTIONS).map(([a, { options }]) => [a, Object.keys(options)[0]]));
+  // What each page borrows from other games, and with which sounds
+  const BORROWS = { cards: { turn: 'bars' }, go: { lift: 'go', place: 'go', hit: 'go', turn: 'bars' }, chess: { lift: 'chess', place: 'chess', hit: 'capture', turn: 'bars' } };
+  const fileFor = (action, option, i) => `${action}-${ACTIONS[action].options[option].file || option}-${i + 1}.wav`;
 
   // ---- choices ----
   const KEY = 'ts-sound';
@@ -105,20 +46,23 @@ const sfx = (() => {
   const borrowed = BORROWS[GAME] || {};
   const needed = Object.keys(ACTIONS).filter(a => !GAME || !ACTIONS[a].game || ACTIONS[a].game === GAME || a in borrowed);
   const picked = a => borrowed[a] || SUGGESTED[a];
-  const HERE = typeof document === 'undefined' ? '' : new URL('../sounds/', document.currentScript.src).href;
+  const HERE = typeof document === 'undefined' ? '' : new URL('../sounds/table/', document.currentScript.src).href;
   let ctx = null, thrown = null, clock = null; // clock: { at, time }, to notice an engine that has stopped
   const loaded = {}; // 'place-go' -> promise of its buffers; ready ones are also in `ready`
   const ready = {};
+  // The files themselves are kept too. Asking the browser for them again means a trip to the
+  // server for each one, and on a phone that takes so long that the first sounds are missed
+  const files = {};
+  const file = name => files[name] ||= fetch(HERE + name).then(r => { if (!r.ok) throw new Error(`sound ${name}: ${r.status}`); return r.arrayBuffer(); }).catch(err => { delete files[name]; throw err; });
+  const everything = [...needed.map(a => [a, picked(a)]), ...(needed.includes('dice') ? [['dice', 'bounce']] : [])];
   function load(action, option) {
     const o = ACTIONS[action].options[option], key = `${action}-${option}`;
     if (!o || !ctx) return Promise.resolve();
     if (loaded[key]) return loaded[key];
-    const one = o.felt
-      ? async () => { const d = felt(action, ctx.sampleRate), b = ctx.createBuffer(1, d.length, ctx.sampleRate); b.copyToChannel(d, 0); return b; }
-      : async i => { const r = await fetch(HERE + fileFor(action, option, i)); if (!r.ok) throw new Error(`sound ${key}: ${r.status}`); return ctx.decodeAudioData(await r.arrayBuffer()); };
-    const count = o.felt ? (LEVEL[action][1] < 1 ? 4 : 1) : o.clips;
-    return loaded[key] = Promise.all(Array.from({ length: count }, (_, i) => one(i))).then(b => { ready[key] = b; }, err => { delete loaded[key]; throw err; });
+    const get = async i => ctx.decodeAudioData((await file(fileFor(action, option, i))).slice(0)); // a copy: decoding uses it up
+    return loaded[key] = Promise.all(Array.from({ length: o.clips }, (_, i) => get(i))).then(b => { ready[key] = b; }, err => { delete loaded[key]; throw err; });
   }
+  const loadAll = () => { for (const one of everything) load(...one).catch(() => {}); };
   // "Running" while its clock stands still means that nothing reaches the speakers
   function stuck() {
     if (ctx.state === 'closed') return true;
@@ -130,29 +74,23 @@ const sfx = (() => {
   async function wake() { // browsers allow sound only after a tap or key press
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
-    if (ctx && stuck()) { // the output changed (headphones, a call): start again, the recordings still work
+    if (ctx && stuck()) { // the output changed (headphones, a call): start again, what was fetched still works
       ctx.close().catch(() => {});
       ctx = new Audio();
       clock = null;
     }
     if (!ctx) {
       ctx = new Audio();
-      if (prefs.on) { // fetch what the game will need
-        for (const a of needed) load(a, picked(a)).catch(() => {});
-        if (needed.includes('dice')) load('dice', 'bounce').catch(() => {});
-      }
+      if (prefs.on) loadAll();
     }
     if (ctx.state !== 'running') await ctx.resume();
   }
-  if (typeof document !== 'undefined') for (const e of ['pointerdown', 'pointerup', 'keydown']) document.addEventListener(e, () => { wake().catch(() => {}); }, true);
+  if (typeof document !== 'undefined') for (const e of ['pointerdown', 'pointerup', 'click', 'keydown']) document.addEventListener(e, () => { wake().catch(() => {}); }, true);
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) wake().catch(() => {}); });
 
-  // Fetch the chosen recordings early, so that even the first throw is heard
+  // Fetch the sounds early, so that even the first throw is heard
   if (typeof window !== 'undefined' && prefs.on) window.addEventListener('load', () => {
-    for (const [a, pick] of [...needed.map(a => [a, picked(a)]), ...(needed.includes('dice') ? [['dice', 'bounce']] : [])]) {
-      const o = ACTIONS[a].options[pick];
-      for (let i = 0; o && !o.felt && i < o.clips; i++) fetch(HERE + fileFor(a, pick, i)).catch(() => {});
-    }
+    for (const [a, pick] of everything) for (let i = 0; i < ACTIONS[a].options[pick].clips; i++) file(fileFor(a, pick, i)).catch(() => {});
   });
 
   // what: an action, or for dice: 'throw' (a throw begins), 'dice' (one bounce)
@@ -191,11 +129,11 @@ const sfx = (() => {
     el.addEventListener('change', () => {
       prefs.on = el.checked;
       save();
-      if (prefs.on) wake().then(() => load(sample, picked(sample))).then(() => play(sample)).catch(() => {});
+      if (prefs.on) wake().then(() => { loadAll(); return load(sample, picked(sample)); }).then(() => play(sample)).catch(() => {});
     });
   }
 
-  return { box, ACTIONS, SUGGESTED, prefs, save, wake, load, play, lasts, hush, felt, fileFor };
+  return { box, ACTIONS, SUGGESTED, prefs, save, wake, load, play, lasts, hush, fileFor };
 })();
 
 if (typeof module !== 'undefined') module.exports = sfx;
