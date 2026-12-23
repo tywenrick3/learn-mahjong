@@ -81,9 +81,10 @@ button.tile { cursor: pointer; }
 /* ---- Table ---- */
 #game-view {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 264px;
-  gap: 18px;
-  max-width: 1280px;
+  /* the column is as wide as in the other games, but only once the table has all the room it wants */
+  grid-template-columns: minmax(0, 1fr) clamp(264px, calc(100vw - 1042px), 320px);
+  gap: 18px clamp(18px, calc(100vw - 1278px), 28px);
+  max-width: 1346px;
   margin: 0 auto;
   align-items: start;
 }
@@ -253,25 +254,24 @@ button.tile { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .result .result-hand .tile { animation: none !important; } }
 
 /* ---- Side panels ---- */
-.side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; min-width: 0; }
+.side { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 16px; min-width: 0; }
 .panel h2 { font: 700 1.25rem/1.25 var(--head); }
-.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-.switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); cursor: pointer; }
-#coach { min-height: 150px; padding: 10px 18px 16px; }
+#coach { min-height: 150px; }
+#coach h2 { margin-bottom: 6px; }
 #coach p { margin-bottom: 10px; }
 #coach p:last-child { margin-bottom: 0; }
 #coach-says .lk-btn { min-height: 44px; }
 .said { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .said:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
-.help { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--muted); }
-.help select { flex: 1; min-width: 0; min-height: 44px; font: inherit; color: #22304a; background: #fff; border: 2px solid #4f5b70; border-radius: var(--round); padding: 6px 8px; }
+.settings { display: grid; gap: 12px; justify-items: start; align-content: start; }
+.settings label { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.settings select { font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
 .inline-tile .tile { --tw: 24px; margin: 0 2px; vertical-align: middle; }
 .waits { display: flex; flex-wrap: wrap; gap: 10px; }
 .wait { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .wait .tile { --tw: 32px; }
 .wait small { font-size: .82rem; color: var(--muted); }
 
-.log-panel { padding: 0 4px; }
 .log-panel h2 { margin-bottom: 6px; }
 #log { max-height: 300px; overflow-y: auto; }
 .log-line { font-size: .92rem; padding: 6px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
@@ -317,6 +317,7 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
 @media (max-width: 1120px) {
   #game-view { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; display: grid; grid-template-columns: 1fr 1fr; }
+  .log-panel { grid-column: 1 / -1; }
   .center { --pt: min(26px, calc((100vw - 476px) / 21)); }
 }
 
@@ -349,7 +350,7 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
   .c-mid span { font-size: .75rem; }
   #coach { grid-area: coach; margin: 0 14px; min-height: 0; }
   .you { padding: 0 14px; }
-  .table-buttons { grid-area: tools; padding: 0 14px; }
+  .settings { grid-area: tools; padding: 0 14px; --text: var(--on-water); --page: var(--water); }
   .log-panel { grid-area: log; margin: 12px 0 0; padding: 0 14px 28px; --text: var(--on-water); --muted: var(--on-water); }
   .hand .tile { --tw: clamp(34px, 5.6vw, 48px); }
   .result { position: fixed; z-index: 10; padding: 14px; }
@@ -372,10 +373,9 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
   .you .melds .tile { --tw: 22px; }
   .pond { padding: 4px; gap: 3px 2px; min-height: calc(var(--pt) * 1.34 * var(--rows) + 11px); }
   .compass { width: 104px; height: 104px; }
-  /* what the coach says comes first, just under your hand; its settings follow */
-  #coach { display: flex; flex-direction: column; margin-top: 0; min-height: 0; padding: 10px 14px 12px; }
-  #coach .panel-head { order: 1; margin: 10px 0 0; }
-  #coach .help { order: 2; margin-top: 4px; }
+  /* what the coach says comes first, just under your hand */
+  #coach { margin-top: 0; min-height: 0; padding: 10px 14px 12px; }
+  #coach h2 { display: none; }
   .said { display: flex; align-items: center; gap: 12px; }
   .said p { flex: 1; }
   .said .lk-btn { flex: none; padding: 6px 12px; }
@@ -448,7 +448,7 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
   .compass .c-top, .compass .c-bottom { left: calc(50% - 10px); } .compass .c-left, .compass .c-right { top: calc(50% - 10px); }
   .c-mid strong { font-size: 1.3rem; } .c-mid span { display: none; }
   #coach { grid-area: coach; min-height: 0; height: 0; min-height: 100%; overflow: auto; margin: 0; padding: 8px 12px; font-size: .95rem; line-height: 1.35; }
-  #coach .panel-head { margin: 0; } #coach .panel-head h2 { font-size: 1.05rem; }
+  #coach h2 { display: none; }
   .you { grid-area: you; flex-direction: column; gap: 6px; padding: 0 10px; }
   .you-top { min-height: 38px; flex-wrap: nowrap; } .you-top .lk-btn { min-height: 38px; padding: 6px 14px; }
   .prompt, .prompt-text { flex-wrap: nowrap; }
@@ -456,7 +456,7 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
   .hand { flex-wrap: nowrap; gap: 3px; } .hand .tile { --tw: min(42px, 11.8vh, (100vw - 76px) / 14.4); }
   .you .melds { flex-wrap: nowrap; } .you .melds .tile { --tw: min(26px, 3.2vw); }
   .hand-row:has(.melds) .hand .tile { --tw: min(38px, 11vh, 4.6vw); }
-  .table-buttons { grid-area: tools; padding: 10px; }
+  .settings { grid-area: tools; padding: 10px; --text: var(--on-water); --page: var(--water); }
   .log-panel { grid-area: log; margin: 0; padding: 0 10px 20px; --text: var(--on-water); --muted: var(--on-water); }
   .result { position: fixed; z-index: 10; padding: 8px; } .result-card { padding: 14px 18px; }
   .result-card h2 { font-size: 1.4rem; } .result-card p { margin-bottom: 8px; }

@@ -32,20 +32,22 @@
       </div>
       <aside class="side">
         <section class="panel lk-paper" id="coach">
-          <div class="panel-head"><h2>Coach</h2>
-            <label class="switch"><input type="checkbox" id="sound-toggle"> Sound</label></div>
+          <h2>Your coach</h2>
           <div id="coach-says" aria-live="polite"></div>
-          <label class="help">Help
+        </section>
+        <div class="settings">
+          <label>Coach
             <select id="help">
               <option value="guided">Show me good moves</option>
               <option value="quiet">Only when I ask</option>
               <option value="off">Off</option>
             </select></label>
-        </section>
-        <div class="table-buttons">
-          <button type="button" class="lk-btn solo" data-mp="newGame">New game</button>
-          <button type="button" class="lk-btn solo" data-mp="friends">Invite friends</button>
-          <button type="button" class="lk-btn friends" data-mp="leave">Leave the table</button>
+          <label><input type="checkbox" id="sound-toggle"> Sound</label>
+          <div class="table-buttons">
+            <button type="button" class="lk-btn solo" data-mp="newGame">New game</button>
+            <button type="button" class="lk-btn solo" data-mp="friends">Play with friends</button>
+            <button type="button" class="lk-btn friends" data-mp="leave">Leave the table</button>
+          </div>
         </div>
         <section class="panel log-panel">
           <h2>What happened</h2>
