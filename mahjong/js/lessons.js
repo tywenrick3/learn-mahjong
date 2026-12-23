@@ -77,7 +77,9 @@ const LESSONS = (() => {
     { title: 'Your first game', steps: [
       { title: 'Your coach', text: 'In your first round the coach marks good moves. As you find them yourself it steps back, and waits until you ask. You can change how much it helps beside the table.',
         rows: [{ label: 'The coach would discard the marked tile', cards: T('m4 m5 p7 p8 s3 s3 wN'), told: ['wN'] }] },
-      { title: 'At a real table', text: 'This game is the core of Japanese riichi mahjong, with some rules left out. A real table also has “chi”, taking a discard to finish a sequence, and “riichi”, a bet that you are one tile from winning. A complete hand there also needs a scoring pattern, called a yaku. Which of these would do?',
+    ] },
+    { title: 'At a real table', later: true, steps: [
+      { title: 'What we leave out', text: 'This game is the core of Japanese riichi mahjong, with some rules left out. A real table also has “chi”, taking a discard to finish a sequence, and “riichi”, a bet that you are one tile from winning. A complete hand there also needs a scoring pattern, called a yaku. Which of these would do?',
         rows: [{ label: 'Chi: you hold the 4 and 5, and take a 6', cards: T('s4 s5 s6') }, { label: 'Riichi: one tile from winning', cards: WAITING }], options: ['A set of dragons', 'Any four sets and a pair', 'Two pairs'], answer: 0, why: 'Dragons, all simples and riichi itself are the ones beginners use most. Here, any complete hand wins.' },
       { title: 'Two more surprises', text: 'Real tables also have “furiten”: if you have discarded a tile that would finish your hand, you cannot win on someone else’s discard. And “dora” are bonus tiles that add han. You threw away a 3 of Dots, and now wait on the 3 or 6. What can you still do?',
         rows: [{ label: 'You discarded', cards: T('p3') }, { label: 'You are holding', cards: T('p4 p5') }], options: ['Win by drawing the tile yourself', 'Win on any discard', 'Nothing'], answer: 0, why: 'Drawing it yourself always counts. None of this applies in the games here.' },

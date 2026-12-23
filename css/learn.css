@@ -14,6 +14,7 @@
 .ln-options button:disabled { cursor: default; border-color: var(--line); }
 .ln-options button.right { border-color: #22304a; font-weight: 700; }
 .ln-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.ln-later { margin-top: 14px; padding: 6px 0 2px; font-weight: 700; border-top: 1px solid var(--line); }
 .ln-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 4px 0; font: inherit; color: var(--text); text-align: left; background: none; border: 0; cursor: pointer; }
 .ln-list button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .ln-list .n { flex: none; width: 30px; line-height: 27px; text-align: center; font-weight: 700; border: 2px solid var(--line); border-radius: var(--round); }

@@ -3,7 +3,8 @@
 //
 // learn.start({
 //   key,        where to remember progress
-//   lessons,    [{ title, steps: [{ title, text, ... }] }]
+//   lessons,    [{ title, steps: [{ title, text, ... }] }]. Those marked later: true come
+//               last: a first game does not need them, so ready is shown before them too
 //               a step with `options` and `answer` is a question (`why` follows);
 //               a step with `task` waits until the stage says it was done;
 //               any other step is only read
@@ -17,12 +18,12 @@ const learn = {
     const $ = id => document.getElementById(id);
     let kept = {};
     try { kept = JSON.parse(localStorage.getItem(game.key)) || {}; } catch (err) { /* start afresh */ }
-    const total = game.lessons.length;
+    const total = game.lessons.length, extra = game.lessons.findIndex(l => l.later), basics = extra < 0 ? total : extra;
     const done = new Set((Array.isArray(kept.done) ? kept.done : []).filter(i => i >= 0 && i < total));
-    let at = Number.isInteger(kept.at) && kept.at >= 0 && kept.at <= total ? kept.at : 0, step = 0, state = {};
-    const save = () => { try { localStorage.setItem(game.key, JSON.stringify({ at, done: [...done] })); } catch (err) { /* off */ } };
+    let at = Number.isInteger(kept.at) && kept.at >= 0 && kept.at <= total ? kept.at : 0, step = 0, state = {}, rest = kept.rest === true && at === basics; // rest: ready to play, with only the later lessons left
+    const save = () => { try { localStorage.setItem(game.key, JSON.stringify({ at, done: [...done], rest })); } catch (err) { /* off */ } };
 
-    const now = () => at < total && game.lessons[at].steps[step];
+    const now = () => at < total && !rest && game.lessons[at].steps[step];
     const waiting = () => { const s = now(); return s && (s.options || s.task) && !state.right; };
 
     function show() {
@@ -39,7 +40,7 @@ const learn = {
       const s = now();
       if (!s) {
         const { title, text, links } = game.ready;
-        $('panel').innerHTML = `<h2>${title}</h2><p>${text}</p><div class="ln-buttons">${links.map(([label, to], i) => `<a class="lk-btn ${i ? '' : 'primary'}" href="${to}">${label}</a>`).join('')}</div>`;
+        $('panel').innerHTML = `<h2>${title}</h2><p>${text}</p><div class="ln-buttons">${links.map(([label, to], i) => `<a class="lk-btn ${i ? '' : 'primary'}" href="${to}">${label}</a>`).join('')}${rest ? '<button type="button" class="lk-btn" data-go="on">More lessons</button>' : ''}<a class="lk-btn" href="../">Choose another game</a></div>`;
         return;
       }
       const n = game.lessons[at].steps.length, answered = s.options && state.pick !== undefined;
@@ -49,24 +50,25 @@ const learn = {
       }).join('')}</div>`;
       const word = { right: 'Yes. ', wrong: 'Not quite. ', hint: '' }[state.kind];
       const last = step === n - 1;
-      $('panel').innerHTML = `<p class="ln-count">Lesson ${at + 1} of ${total}, step ${step + 1} of ${n}</p><h2>${s.title}</h2><p>${s.text}</p>${options}
+      $('panel').innerHTML = `<p class="ln-count">${at < basics ? `Lesson ${at + 1} of ${basics}` : `Extra lesson ${at - basics + 1} of ${total - basics}`}, step ${step + 1} of ${n}</p><h2>${s.title}</h2><p>${s.text}</p>${options}
         <p class="ln-say" role="status">${state.text !== undefined ? `<strong>${word}</strong>${state.text}` : ''}</p>
         <div class="ln-buttons">${state.kind === 'wrong' && s.task ? '<button type="button" class="lk-btn primary" data-go="again">Try again</button>' : ''}
           ${at || step ? '<button type="button" class="lk-btn" data-go="back">Back</button>' : ''}
-          <button type="button" class="lk-btn ${waiting() ? '' : 'primary'}" data-go="next">${waiting() ? 'Skip' : last ? (at === total - 1 ? 'Finish' : 'Next lesson') : 'Next'}</button></div>`;
+          <button type="button" class="lk-btn ${waiting() ? '' : 'primary'}" data-go="next">${waiting() ? 'Skip' : last ? (at === total - 1 || at === basics - 1 ? 'Finish' : 'Next lesson') : 'Next'}</button></div>`;
     }
 
     function list() {
-      $('lessons').innerHTML = game.lessons.map((l, i) => `<li><button type="button" data-lesson="${i}" ${i === at ? 'aria-current="step"' : ''}><span class="n">${done.has(i) ? '✓' : i + 1}</span>${l.title}</button></li>`).join('');
+      $('lessons').innerHTML = game.lessons.map((l, i) => `${i === basics ? '<li class="ln-later">When you have played a few games</li>' : ''}<li><button type="button" data-lesson="${i}" ${i === at && !rest ? 'aria-current="step"' : ''}><span class="n">${done.has(i) ? '✓' : i + 1}</span>${l.title}</button></li>`).join('');
     }
 
     const go = {
       again: show,
       next() {
         if (step < game.lessons[at].steps.length - 1) step++;
-        else { done.add(at); at++; step = 0; }
+        else { done.add(at); at++; step = 0; rest = at === basics && at < total; }
         show();
       },
+      on() { rest = false; show(); },
       back() {
         if (step) step--; else { at--; step = game.lessons[at].steps.length - 1; }
         show();
@@ -92,7 +94,7 @@ const learn = {
     });
     $('lessons').addEventListener('click', e => {
       const b = e.target.closest('[data-lesson]');
-      if (b) { at = Number(b.dataset.lesson); step = 0; show(); $('stage').scrollIntoView({ block: 'nearest' }); const h = $('panel').querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true }); }
+      if (b) { at = Number(b.dataset.lesson); step = 0; rest = false; show(); $('stage').scrollIntoView({ block: 'nearest' }); const h = $('panel').querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true }); }
     });
     show();
   },

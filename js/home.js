@@ -123,7 +123,7 @@
   };
   const rest = el => { if (!el.matches(':focus-within')) el.classList.remove('hm-live'); };
   const panels = document.querySelectorAll('.hm-panel');
-  const folds = matchMedia('(min-width: 1180px) and (min-height: 600px)');
+  const folds = matchMedia('(min-width: 73.75em) and (min-height: 37.5em)');
   const open = el => panels.forEach(x => x.classList.toggle('hm-open', x === el));
   let soon, shut = null; // shut: the slice a finger came down on
   for (const el of panels) {
