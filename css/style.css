@@ -450,17 +450,17 @@ body:not(.with-friend) .table-buttons .friends, .with-friend .table-buttons .sol
   .compass { width: 92px; height: 92px; } .c-mid span { display: none; }
   .you { gap: 6px; }
 }
-@media (min-height: 701px) and (max-width: 600px), (min-height: 481px) and (min-width: 601px) {
+@media (min-height: 481px) and (min-width: 601px), (min-height: 701px) and (min-width: 561px) {
   /* a question goes under your hand, so that the hand does not move */
   .you:has(.prompt .lk-btn) .you-top { display: contents; }
   .you:has(.prompt .lk-btn) .plate { min-height: 52px; align-self: flex-start; }
   .you:has(.prompt .lk-btn) .prompt { order: 1; position: sticky; bottom: 0; z-index: 2; gap: 6px 4px; padding-bottom: 6px; background: var(--water); }
 }
-@media (min-height: 701px) and (max-width: 600px) {
+@media (min-height: 701px) and (min-width: 561px) and (max-width: 600px) {
   .you .prompt .prompt-text { flex-basis: 100%; }
   .you .prompt .lk-btn { padding-inline: clamp(4px, 2.4vw - 1.5px, 9px); font-size: .82rem; white-space: nowrap; }
 }
-@media (max-height: 700px) and (max-width: 600px) {
+@media (max-height: 700px) and (min-width: 561px) and (max-width: 600px) {
   /* a question grows upwards over your own discards, so that the hand does not move */
   .you-top { position: relative; min-height: 52px; }
   .you-top:has(.lk-btn) .plate { display: none; }

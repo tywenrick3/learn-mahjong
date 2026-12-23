@@ -616,6 +616,7 @@ const ui = {
       : btn('undo', 'Undo', false, !g.steps.length) + btn('finish', 'Finish turn', true, !g.canFinish());
     this.renderCoach();
     this.renderResult();
+    strip.update({ mine: !this.rolling && (mine || g.phase === 'offer') && g.phase !== 'over', friend: !!this.table, away: this.hold || g.phase === 'over' });
     if (this.keys && document.activeElement === document.body) { // what you were on is gone: go to what comes next
       const to = $('result').querySelector('button') || document.querySelector('#actions .primary:not(:disabled)') || (moving && $('board').querySelector('.hit[role]'));
       if (to) to.focus({ preventScroll: true });

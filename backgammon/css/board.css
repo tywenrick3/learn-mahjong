@@ -40,6 +40,7 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .bg-now { min-height: 3.2em; }
 .bg-status { font-weight: 700; font-size: 1.1rem; }
 .bg-actions { grid-column: 2; display: flex; gap: 10px; }
+.bg-turn { display: contents; }
 
 .bg-side { display: grid; gap: 20px; }
 #coach .lk-btn { margin-top: 14px; }

@@ -1,0 +1,97 @@
+// strip.js — on an upright phone, one strip along the bottom of the screen says whose turn
+// it is, holds your buttons, and is where the coach talks. The coach's own panel moves into
+// it, so there is only ever one coach. When the strip grows, the page slides up by as much,
+// so that your hand stays in sight. Everywhere else the coach keeps its place beside the table.
+//
+// The page marks the row that becomes the strip with class="strip". After drawing, a game calls
+//   strip.update({ mine, friend, away, stay })
+//     mine    it is your turn, and nothing is moving
+//     friend  a table with friends: there is no coach, only news of who is there
+//     away    the strip is not in use now, as after a game: the coach goes back to its place
+//     stay    the coach talks every turn without being asked, until you close it
+const strip = (() => {
+  const phone = matchMedia('(max-width: 560px)'), $ = s => document.querySelector(s);
+  const coach = $('#coach'), home = document.createComment('the coach');
+  coach.before(home);
+  const button = (cls, label) => Object.assign(document.createElement('button'), { type: 'button', className: cls, textContent: label });
+  const ask = button('lk-btn strip-ask', 'Hint'), shut = button('strip-shut', '');
+  ask.setAttribute('aria-controls', 'coach');
+  shut.setAttribute('aria-label', 'Close the coach');
+  shut.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>';
+  let now = { away: true }, open = null, knocked = false, read = '', slid = 0, left = 0;
+
+  const question = () => coach.querySelector('[data-do="ask"], [data-do="askCube"], [data-coach="hint"]');
+  const further = b => /^(Show me|Narrow it down)$/.test(b.textContent.trim()); // the next step of a hint you have had
+
+  // A word about your last move waits on the button until you have read it. Praise does not
+  // wait once there is something to ask, and nothing waits while a discard is offered to you
+  const comment = () => {
+    const said = coach.querySelector('.verdict, .said'), b = question();
+    if (!said || (!open && (read === words(said) || (b && (said.textContent.trim() === '✓' || $('.strip [data-act="pass"]')))))) return null;
+    return said;
+  };
+  const words = said => (said.closest('h2') || said).textContent;
+
+  // Put the coach where it belongs. The table may just have been redrawn, and the strip with it.
+  function place(focus = document.activeElement) {
+    const row = $('.strip'), used = phone.matches && !now.away && row;
+    if (used) { if (coach.parentElement !== row) row.append(coach, shut, ask); }
+    else if (coach.previousSibling !== home) { home.after(coach); ask.remove(); shut.remove(); }
+    document.body.classList.toggle('has-strip', !!used);
+    if (focus && focus !== document.activeElement && focus.isConnected && (focus === ask || focus === shut || coach.contains(focus))) focus.focus({ preventScroll: true });
+    return used;
+  }
+
+  function update(next) {
+    const was = now;
+    now = next;
+    if (open === null && !now.away) open = !!now.stay;
+    if (was.mine && !now.mine) { // you have moved
+      read = '';
+      if (!now.stay) open = false;
+    }
+    const knock = !!coach.querySelector('[data-do="letIn"]');
+    if (knock && !knocked) open = true; // someone is at the door
+    knocked = knock;
+    show();
+  }
+
+  function show() {
+    const row = place();
+    if (!row) { slid = 0; return; }
+    const b = question(), said = comment();
+    if (open && said) read = words(said);
+    row.classList.toggle('talking', !!open);
+    row.classList.toggle('mine', !!now.mine);
+    ask.textContent = said && !open ? `${said.matches('.verdict') ? `${said.textContent} ` : ''}Comment`
+      : b && open && b.dataset.do === 'askCube' || b && open && further(b) ? b.textContent.trim()
+      : b && !further(b) ? 'Hint' : now.friend ? 'Table' : 'Coach';
+    ask.classList.toggle('news', !open && !!said);
+    ask.hidden = open && !b;
+    ask.setAttribute('aria-expanded', !!open);
+    if (now.mine || open) requestAnimationFrame(slide); // never while a card is in the air
+  }
+
+  // Slide the page so that what is above the strip clears it, and back when it can
+  function slide() {
+    const row = $('.strip');
+    if (!row || !row.contains(coach)) return;
+    const above = $('.strip-over') || row.previousElementSibling, top = above.getBoundingClientRect().bottom;
+    const over = Math.ceil(top + row.offsetHeight - document.documentElement.clientHeight), by = over > 0 ? over : slid && Math.abs(scrollY - left) < 3 ? -Math.min(slid, -over) : 0;
+    if (!by || top < 0) return; // you are reading further down
+    const from = scrollY, most = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+    left = Math.max(0, Math.min(most, from + by));
+    slid = Math.max(0, slid + left - from);
+    scrollTo({ top: left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  ask.addEventListener('click', () => {
+    const b = question(), press = b && (open || !further(b) && !comment());
+    open = true;
+    if (press) b.click();
+    show();
+  });
+  shut.addEventListener('click', () => { open = false; show(); ask.focus({ preventScroll: true }); });
+  phone.addEventListener('change', show);
+  return { update, place };
+})();

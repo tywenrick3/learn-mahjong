@@ -234,6 +234,7 @@ const ui = {
     const board = document.getElementById('board');
     if (!board || !engine) return;
     motion.before();
+    const focus = document.activeElement;
     this.whereKeys(board);
     this.state = engine;
     engine.players.forEach(p => { p.name = cleanName(p.name) || 'Player'; });
@@ -317,14 +318,14 @@ const ui = {
         </div>
         ${this.renderSeat(engine, this.seatAt(1))}
         <div class="you ${engine.current === me && !engine.roundOver ? 'active' : ''}">
-          <div class="you-top">
+          <div class="you-top strip">
             <div class="plate">
               <span class="wind" title="${w0.name} seat">${w0.symbol}<i>${w0.key}</i></span>
               <span class="who"><strong>You</strong><span class="pts">${Number(engine.scores[me]).toLocaleString()}</span></span>
             </div>
             ${actions}
           </div>
-          <div class="hand-row">
+          <div class="hand-row strip-over">
             <div class="hand ${drawn ? '' : ['', 'short', 'open'][handTiles.length % 3]}">${handHTML}</div>
             ${you.melds.length ? `<div class="melds">${you.melds.map(m => this.renderMeld(m)).join('')}</div>` : ''}
           </div>
@@ -332,7 +333,9 @@ const ui = {
         ${engine.roundOver ? this.renderResult(engine) : ''}
       </div>`; });
 
+    strip.place(focus);
     this.renderCoach(engine, { canTsumo, list, step, claim });
+    strip.update({ mine: !!(list || claim || canTsumo || (myTurn && coach.prefs.help === 'off')), friend: false, away: false, stay: coach.prefs.help === 'guided' && !this.friends });
     const wait = motion.after(engine);
     this.refocus();
     if (engine.roundOver && reading) { const card = board.querySelector('.result'); card.classList.add('read'); card.firstElementChild.scrollTop = at; }

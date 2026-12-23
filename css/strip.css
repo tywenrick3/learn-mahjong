@@ -1,0 +1,43 @@
+/* strip.css — on an upright phone: whose turn, your buttons and the coach on one strip of
+   paper along the bottom of the screen (see strip.js) */
+@media (max-width: 560px) {
+  .has-strip .strip {
+    --text: #22304a; --on-water: #22304a; --muted: #4f5b70; --line: rgba(34, 48, 74, .25);
+    position: sticky; bottom: 0; z-index: 3; display: flex; flex-flow: row wrap; align-items: center; align-content: start; gap: 8px 10px;
+    min-height: 66px; padding: 9px 14px 10px; background: var(--paper); color: #22304a; border-top: 2.5px solid #22304a;
+  }
+  .strip #coach { display: none; }
+  .strip.talking #coach { display: block; order: -2; flex: 1 0 100%; min-width: 0; min-height: 0; margin: 0; padding: 0 34px 2px 0; border: 0; line-height: 1.35; background: none; max-height: 42svh; overflow-y: auto; }
+  .strip #coach h2 { display: block; font-size: 1.05rem; line-height: 1.3; margin: 0 0 2px; }
+  .strip #coach p { flex: none; font-size: 1rem; font-weight: 400; line-height: 1.35; } .strip #coach p + p { margin-top: 6px; }
+  .strip #coach :is([data-do="ask"], [data-do="askCube"], [data-coach="hint"]) { display: none; } /* the button on the strip asks */
+  .strip .dl-buttons:not(#actions):not(:has(:not([data-do="ask"]))) { display: none; }
+  .has-strip .strip .lk-btn { flex: none; min-height: 44px; padding: 8px 14px; white-space: nowrap; }
+  .strip .strip-ask { margin-left: auto; }
+  .strip .strip-ask.news { background: #22304a; color: var(--paper); }
+  .strip-shut { position: absolute; top: 0; right: 2px; width: 44px; height: 44px; display: none; place-items: center; padding: 0; color: #22304a; background: none; border: 0; cursor: pointer; }
+  .strip.talking .strip-shut { display: grid; }
+
+  .has-strip #table { padding-bottom: 6px; }
+
+  /* what the table says: a short line shares its row with the buttons, a long one has its own */
+  .has-strip .strip #status { flex: 1000 1 auto; min-width: 0; font-size: 1rem; font-weight: 700; line-height: 1.3; }
+  .has-strip .strip #actions { flex: 1 0 auto; max-width: 100%; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; width: auto; }
+  .has-strip .strip #actions .lk-btn { flex: 1 1 auto; }
+  .has-strip .strip :is(#status, #actions):empty { display: none; }
+  .has-strip .strip.talking.mine #status { display: none; } /* the coach has the floor */
+
+  /* backgammon: the race stays on the water, the turn is on the strip */
+  .has-strip .bg-foot { display: block; min-height: 0; padding: 4px 0 0; } .has-strip .bg-race { padding: 0 14px 6px; }
+  .has-strip .bg-now { flex: 1000 1 auto; min-height: 0; } .has-strip .strip.talking.mine .bg-now { display: none; }
+  .has-strip .bg-water:has(#result > *) .strip { display: none; }
+
+  /* mahjong: your wind and points are on the strip too, under your hand */
+  .has-strip .you .strip { order: 1; margin: 4px -14px 0; } .has-strip .strip-over { padding-bottom: 4px; }
+  .has-strip .you .plate { flex: none; order: 0; padding: 0; background: none; border: 0; color: #22304a; }
+  .has-strip .strip .prompt { flex: 1 1 0; min-width: 0; gap: 8px; } .has-strip .strip .prompt-text { line-height: 1.3; }
+  .has-strip .strip .prompt:has(.lk-btn) { flex: 1 0 100%; order: -1; }
+  .has-strip .strip .prompt .prompt-text:not(:last-child) { flex-basis: 100%; }
+  .has-strip .strip.talking.mine .prompt:not(:has(.lk-btn)) { visibility: hidden; height: 0; }
+  .strip #coach .said { display: block; } .strip #coach .said .lk-btn { margin-top: 8px; } .strip #coach-more { display: none; }
+}
