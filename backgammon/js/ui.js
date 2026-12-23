@@ -237,6 +237,7 @@ const ui = {
     if (!this.ready() || !g.canFinish()) return;
     const turn = { before: g.start, after: g.position, thinking: this.thinking };
     if (!(this.table ? this.table.act('finish') : g.finish())) return;
+    lake.stir();
     this.selected = null;
     this.hint = null;
     this.last = [];

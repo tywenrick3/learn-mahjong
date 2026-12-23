@@ -248,7 +248,9 @@ const shell = {
     this.asked = 0;
     this.told = [];
     if (!this.duel.net) counting.begun('solo');
-    if (!this.duel.act(action)) this.advice = was;
+    const done = this.duel.act(action);
+    if (done && action.type !== 'ready') lake.stir();
+    if (!done) this.advice = was;
     else if (late) verdict.then(a => { if (a && now === this.acts && !this.advice) { this.advice = a; this.render(); } });
   },
   playAgain() { if (this.game.reset) this.game.reset(); this.advice = null; if (!this.duel.net) counting.fresh(); this.duel.act({ type: 'again' }); this.render(); },

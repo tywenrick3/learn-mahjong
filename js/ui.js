@@ -105,9 +105,10 @@ const ui = {
     const before = this.said;
     if (action.type === 'discard') this.said = this.review(action.tile);
     else if (action === 'next') this.said = null;
-    if (this.remote) { this.remote(action); return true; }
+    if (this.remote) { this.remote(action); if (action.type === 'discard') lake.stir(); return true; }
     const ok = this.engine ? this.engine.act(this.seat, action) : false;
     if (!ok) this.said = before;
+    else if (action.type === 'discard') lake.stir();
     return ok;
   },
 
