@@ -3,6 +3,10 @@
 // Load after rules.js. There are no timers and no DOM here: the page asks what is
 // allowed, calls roll/play/undo/finish, and plays the computer's turns itself.
 // Positions use the layout in rules.js, seen by the player on turn.
+//
+// With the doubling cube, the player on turn may offer to double before rolling.
+// `doubles` lists every offer: { at: turns played before it, player, taken }, with
+// taken null while the other player decides. Whoever takes has the next say.
 
 (() => {
   // Everything stays inside this function: classic scripts share one scope, so
@@ -27,7 +31,8 @@
   }
 
   class BackgammonGame {
-    constructor({ random = Math.random, onChange = null } = {}) {
+    constructor({ random = Math.random, onChange = null, cubed = false } = {}) {
+      this.cubed = cubed;
       this.random = random;
       this.onChange = onChange;
       let opening;
@@ -40,6 +45,7 @@
       this.opening = [...opening];
       this.turn = opening[0] > opening[1] ? 0 : 1;
       this.record = [];
+      this.doubles = [];
       this.result = null;
       this.waitForRoll(rules.START_POSITION);
       this.startMove(opening);
@@ -67,6 +73,44 @@
       if (this.onChange) this.onChange(this);
       return true;
     }
+
+    // --- The doubling cube ---
+    get stake() { return 2 ** this.doubles.filter(d => d.taken).length; }
+
+    // Who may double next: 0, 1, or null while the cube is in the middle
+    get holder() {
+      const taken = this.doubles.filter(d => d.taken);
+      return taken.length ? 1 - taken[taken.length - 1].player : null;
+    }
+
+    canDouble() { return this.cubed && this.phase === 'roll' && this.holder !== 1 - this.turn && this.stake < 64 && !this.justDoubled(); }
+    justDoubled() { const last = this.doubles[this.doubles.length - 1]; return Boolean(last) && last.at === this.record.length; }
+
+    double() {
+      if (!this.canDouble()) return false;
+      this.phase = 'offer'; // the turn stays with the player who doubled
+      this.doubles.push({ at: this.record.length, player: this.turn, taken: null });
+      return this.changed();
+    }
+
+    // The other player takes the double, or gives up the game at the stake before it
+    answer(taken) {
+      if (this.phase !== 'offer' || typeof taken !== 'boolean') return false;
+      this.doubles[this.doubles.length - 1].taken = taken;
+      this.phase = taken ? 'roll' : 'over';
+      if (!taken) this.result = { winner: this.turn, value: 1, passed: true };
+      return this.changed();
+    }
+
+    // The cube as it lay before turn i was rolled: { stake, holder, offer }, where offer is
+    // the double made there, if any
+    cubeBefore(i) {
+      const taken = this.doubles.filter(d => d.taken && d.at < i);
+      return { stake: 2 ** taken.length, holder: taken.length ? 1 - taken[taken.length - 1].player : null, offer: this.doubles.find(d => d.at === i) || null };
+    }
+
+    // The points a finished game is worth
+    points() { return this.result ? this.result.value * this.stake : 0; }
 
     // --- What the player on turn can do ---
     // dice: only when they were rolled in the other player's browser
@@ -144,6 +188,7 @@
       const { phase, turn, dice, start, position, steps, record, result, opening } = this;
       return copy({
         version: SAVE_VERSION, phase, turn, dice, start, position, steps, record, result, opening,
+        ...(this.cubed && { cubed: true, doubles: this.doubles }), // games without the cube are saved as they always were
       });
     }
 
@@ -152,11 +197,14 @@
     static fromJSON(data, { random = Math.random, onChange = null } = {}) {
       if (!data || data.version !== SAVE_VERSION || !Array.isArray(data.record)) return null;
       if (!isDice(data.opening) || data.opening[0] === data.opening[1]) return null;
-      const game = new BackgammonGame();
+      const game = new BackgammonGame({ cubed: data.cubed === true });
+      const offers = game.cubed ? data.doubles : [];
+      if (!Array.isArray(offers)) return null;
       game.begin(data.opening);
       for (const turn of data.record) {
-        if (!turn || !game.replay(turn.dice, turn.steps) || !game.finish()) return null;
+        if (!turn || !game.redouble(offers) || !game.replay(turn.dice, turn.steps) || !game.finish()) return null;
       }
+      if (!game.redouble(offers)) return null;
       if (data.phase === 'move' && !game.replay(data.dice, data.steps)) return null;
       if (!same(game.toJSON(), data)) return null;
       game.random = random;
@@ -164,16 +212,27 @@
       return game;
     }
 
+    // Repeat the offer made at this point of a saved game, if there was one
+    redouble(offers) {
+      const d = offers[this.doubles.length];
+      if (!d || d.at !== this.record.length) return true;
+      return this.double() && (d.taken === null || this.answer(d.taken));
+    }
+
     // The whole game as a short list of rolls and steps, small enough to send
     pack() {
       const line = (dice, steps) => [...dice, ...steps.flatMap(s => [s.from, s.to, s.die])];
-      return { opening: [...this.opening], turns: this.record.map(t => line(t.dice, t.steps)), now: this.phase === 'move' ? line(this.dice, this.steps) : null };
+      return { opening: [...this.opening], turns: this.record.map(t => line(t.dice, t.steps)), now: this.phase === 'move' ? line(this.dice, this.steps) : null,
+        ...(this.cubed && { doubles: this.doubles.map(d => [d.at, d.taken]) }) };
     }
 
     // Plays a packed game again through the rules. Returns null if anything is not legal.
     static unpack(data, { random = Math.random } = {}) {
       if (!data || !isDice(data.opening) || data.opening[0] === data.opening[1] || !Array.isArray(data.turns) || data.turns.length > 2000) return null;
-      const game = new BackgammonGame({ random });
+      const cubed = data.doubles !== undefined;
+      if (cubed && (!Array.isArray(data.doubles) || data.doubles.length > 7 || !data.doubles.every(Array.isArray))) return null;
+      const offers = cubed ? data.doubles.map(([at, taken]) => ({ at, taken })) : [];
+      const game = new BackgammonGame({ random, cubed });
       game.begin(data.opening);
       const again = line => {
         if (!Array.isArray(line) || line.length % 3 !== 2 || line.length > 14) return false;
@@ -182,14 +241,15 @@
         if (game.phase === 'move' && !same(line.slice(0, 2), game.dice)) return false; // the first turn plays the opening dice
         return game.replay(line.slice(0, 2), steps);
       };
-      for (const line of data.turns) if (!again(line) || !game.finish()) return null;
+      for (const line of data.turns) if (!game.redouble(offers) || !again(line) || !game.finish()) return null;
+      if (!game.redouble(offers) || game.doubles.length !== offers.length) return null;
       if (data.now ? !again(data.now) : game.phase === 'move') return null;
       return game;
     }
 
     // Play a saved roll and its steps. Returns false if they are not legal.
     replay(dice, steps) {
-      if (this.phase === 'over' || !isDice(dice) || !Array.isArray(steps)) return false;
+      if (this.phase === 'over' || this.phase === 'offer' || !isDice(dice) || !Array.isArray(steps)) return false;
       if (this.phase === 'roll') this.startMove(dice); // the first turn already has its dice
       for (const saved of steps) {
         const step = this.options().find(s => same(s, saved));

@@ -8,6 +8,8 @@
 
 const analysis = (() => {
   const C = typeof module !== 'undefined' ? require('./coach.js').coach : coach;
+  const cubes = typeof module !== 'undefined' ? require('./cube.js').cube : typeof cube === 'undefined' ? null : cube;
+  const R = typeof module !== 'undefined' ? require('./rules.js') : { flip };
   const same = (a, b) => a.join() === b.join();
   const short = n => Math.round(n * 1e4) / 1e4;
 
@@ -48,6 +50,24 @@ const analysis = (() => {
     return out;
   }
 
+  // Every chance to double in a game played with the cube, in order of turns: by turn, what
+  // was done and what it cost each side. ask: position => promise of the engine's answer
+  async function weighDoubles(game, ask, them) {
+    const { record } = game, out = [];
+    for (let i = 1; game.cubed && i <= record.length; i++) {
+      const { stake, holder, offer } = game.cubeBefore(i), player = 1 - record[i - 1].player;
+      if ((i === record.length && !offer) || holder === 1 - player || stake >= 64) continue;
+      const position = R.flip(record[i - 1].after), answer = await ask(position), own = holder !== null;
+      const j = cubes.judge(answer, position, own ? cubes.MINE : cubes.MIDDLE), choice = offer ? 'double' : 'wait', reply = offer && (offer.taken ? 'take' : 'drop');
+      out[i] = { player, choice, cost: cubes.cost(j, choice), reply, replyCost: reply ? cubes.cost(j, reply) : 0, about: { j, odds: answer.probabilities, position, stake, holder: own, them } };
+    }
+    return out;
+  }
+  // The choice about doubling that `me` made there, and what it cost
+  const ownChoice = (d, me) => d.player === me ? { choice: d.choice, cost: d.cost } : d.reply ? { choice: d.reply, cost: d.replyCost } : null;
+  // Was it a clear mistake? A double not made has to be clearer: nobody asked
+  const slipped = c => Boolean(c) && c.cost >= (c.choice === 'wait' ? .08 : .05);
+
   const bad = t => t.grade === 'mistake' || t.grade === 'blunder';
 
   // The game as a whole, for the person called `me`
@@ -78,7 +98,7 @@ const analysis = (() => {
     return dice >= -small ? `${Them} won it with better moves` : `${Them} played better, and had the better dice`;
   }
 
-  return { weigh, weighAll, turns, summary, headline, bad };
+  return { weighDoubles, ownChoice, slipped, weigh, weighAll, turns, summary, headline, bad };
 })();
 
 if (typeof module !== 'undefined') module.exports = { analysis };

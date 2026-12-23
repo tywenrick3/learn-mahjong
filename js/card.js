@@ -16,6 +16,6 @@ const card = {
     return `<div class="rv-two">${tiles.map(t => `<button type="button" data-do="${t.do}" class="${t.ask ? 'ask' : ''}" ${t.ask ? '' : `aria-pressed="${Boolean(t.on)}"`}><b>${t.key || ''}${t.name}</b><em>${t.what}</em>${t.stand ? `<span>${t.stand}</span>` : ''}</button>`).join('')}</div>`;
   },
   list(rows) {
-    return `<ul class="rv-worst">${rows.map(r => `<li><button type="button" data-do="open_turn" data-turn="${r.turn}"><span class="rv-verdict" aria-hidden="true">${r.symbol}</span>${r.text}<span class="cost">${r.cost}</span></button></li>`).join('')}</ul>`;
+    return `<ul class="rv-worst">${rows.map(r => `<li><button type="button" data-do="${r.do || 'open_turn'}" data-turn="${r.turn}"><span class="rv-verdict" aria-hidden="true">${r.symbol}</span>${r.text}<span class="cost">${r.cost}</span></button></li>`).join('')}</ul>`;
   },
 };

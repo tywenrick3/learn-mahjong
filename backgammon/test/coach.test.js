@@ -177,6 +177,24 @@ for (const until = Date.now() + 9000; Date.now() < until && moves < 6000;) {
 assert(moves > 2000 && !bad, `${moves} random moves: every explanation and review matches the board (${gameShots} shot counts rechecked the slow way)`);
 assert(slowest < 50, `shots() takes under 50 ms (slowest ${slowest.toFixed(1)} ms)`);
 
+// --- Doubling ---
+const { cube } = require('../js/cube.js');
+const Q = o => { const p = Array(26).fill(0); for (const k in o) p[k] = o[k]; return p; };
+const about = (win, win_gammon, position, holder = false) => { const odds = { win, win_gammon, lose_gammon: 0 }; return { odds, position, holder, stake: 1, them: 'the computer', j: cube.judge({ phase: 'contact', probabilities: odds }, position, holder ? 1 : 0) }; };
+const raceAhead = Q({ 6: 5, 5: 5, 4: 3, 19: -5, 18: -5, 17: -5 });
+assert(coach.offer(about(.74, 0, raceAhead)).title === 'Yes, double' && /pure race, and you are \d+ steps ahead.*still take it/.test(coach.offer(about(.74, 0, raceAhead)).text), 'doubling: ahead in a race');
+assert(/give up, and then you win 1 point/.test(coach.offer(about(.9, 0, raceAhead)).text) && coach.answer(about(.9, 0, raceAhead)).title === 'Give this one up', 'doubling: far ahead');
+assert(coach.offer(about(.55, 0, raceAhead)).title === 'No, not yet' && coach.offer(about(.4, 0, raceAhead)).title === 'No, not now' && coach.answer(about(.55, 0, raceAhead)).title === 'Take it', 'doubling: too early');
+assert(coach.offer(about(.85, .6, raceAhead)).title === 'No, play on', 'doubling: so far ahead that a gammon is worth more');
+const fenced = Q({ 24: 1, 7: 2, 6: 2, 5: 3, 4: 3, 13: 2, 2: 2, 0: -1, 1: -1, 19: -6, 17: -4, 12: -3 });
+assert(/^They have a checker on the bar, and you hold four/.test(coach.standing(fenced, true)) && /^You have a checker on the bar, and they hold four/.test(coach.standing(R.flip(fenced), false)), 'doubling: the same fact from both sides of the board');
+assert(!/bar|row/.test(coach.standing(fenced, false)), 'doubling: no reason that points the other way');
+for (const [choice, at] of [['double', .55], ['wait', .8], ['take', .9], ['drop', .6]]) {
+  const a = about(at, 0, raceAhead), good = { double: .74, wait: .55, take: .74, drop: .9 }[choice], b = about(good, 0, raceAhead);
+  const x = coach.judged(choice, cube.cost(a.j, choice), a), y = coach.judged(choice, cube.cost(b.j, choice), b);
+  assert(['mistake', 'blunder'].includes(x.grade) && x.title !== y.title && y.grade === 'best', `doubling: judges '${choice}' both ways (${x.title}; ${y.title})`);
+}
+
 // --- In the browser: classic scripts sharing one scope ---
 const page = vm.createContext({});
 for (const file of ['rules.js', 'coach.js']) {

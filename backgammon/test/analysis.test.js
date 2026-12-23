@@ -61,6 +61,16 @@ function play() {
   assert(packed, 'answers can arrive in any order, and kept answers give the same review');
   assert(said, 'every game gets a headline');
 
+  // Doubling: a game where each side doubles as soon as it may, and the last offer is refused
+  const c = new BackgammonGame({ random, cubed: true }), evaluate = p => { const win = 1 / (1 + Math.exp(-(R.opponentPipCount(p) - R.pipCount(p)) / 25)); return Promise.resolve({ phase: 'contact', probabilities: { win, win_gammon: 0, lose_gammon: 0 } }); };
+  const turn = () => { if (c.phase === 'roll') c.roll(); for (let o; (o = c.options()).length;) c.play(o[0].from, o[0].to); c.finish(); };
+  for (const taken of [true, true, false]) { turn(); while (!c.canDouble()) turn(); turn(); while (!c.canDouble()) turn(); c.double(); c.answer(taken); }
+  const ds = await analysis.weighDoubles(c, evaluate, 'Sam'), made = c.doubles.map(d => ds[d.at]);
+  assert(made.every((d, i) => d && d.choice === 'double' && d.player === c.doubles[i].player && d.reply === (c.doubles[i].taken ? 'take' : 'drop') && d.about.stake === 2 ** i) && ds.length === c.record.length + 1, 'every double is found, with the stake it was made at');
+  assert(ds.every(d => !d || (d.cost >= 0 && d.replyCost >= 0 && (d.choice === 'double' || !d.reply))) && ds.some(d => d && d.choice === 'wait'), 'and so is every chance to double that was passed over');
+  assert(made.every(d => analysis.ownChoice(d, d.player).choice === 'double' && analysis.ownChoice(d, 1 - d.player).choice === d.reply) && analysis.ownChoice(ds.find(d => d && d.choice === 'wait'), 1 - ds.find(d => d && d.choice === 'wait').player) === null, 'each side answers for its own choice');
+  assert(!(await analysis.weighDoubles(play(), evaluate, 'Sam')).length, 'a game without the cube has none');
+
   const line = (dice, moves, won) => analysis.headline({ dice, play: moves }, won, 'Sam');
   assert(line(-.8, 1.8, true) === 'You outplayed Sam, even with the dice against you', 'won against the dice');
   assert(line(1.8, -.8, true) === 'The dice carried you this time', 'won by the dice');

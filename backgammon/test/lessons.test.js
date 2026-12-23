@@ -30,5 +30,18 @@ assert(R.pipCount(race) === 80 && R.opponentPipCount(race) === 110, 'the race is
 assert(R.checkersOff(race) === 0 && R.opponentOff(race) === 0, 'and nobody has started taking checkers off');
 assert(R.checkersOff(double) === 0 && R.opponentOff(double) === 12, 'about to lose double');
 assert(R.stepsFor(at(3, 2).position, 4).every(s => s.from === 6 && s.to === 2), 'the 4 must be played from the 6-point');
+// the doubling lesson, checked with the engine itself
+const fs = require('fs'), path = require('path'), { cube } = require('../js/cube.js');
+const step = title => LESSONS.flatMap(l => l.steps).find(s => s.title === title).position, pips = p => [R.pipCount(p), R.opponentPipCount(p)].join();
+assert(pips(step('When to take it')) === '90,84' && pips(step('When to give up')) === '105,76' && pips(step('When to double')) === '80,90', 'the steps named in the doubling lesson');
+(async () => {
+const dir = path.join(__dirname, '../engine/'), { default: init, Wildbg } = await import(path.join(dir, 'wildbg_wasm.js'));
+await init({ module_or_path: fs.readFileSync(path.join(dir, 'wildbg_wasm_bg.wasm')) });
+const engine = new Wildbg(), look = p => { const a = engine.evaluate(p); return { win: a.probabilities.win, race: a.phase === 'race', ...cube.judge(a, p, cube.MIDDLE) }; };
+const take = look(R.flip(step('When to take it'))), drop = look(R.flip(step('When to give up'))), yes = look(step('When to double'));
+assert(take.race && take.double && take.take && Math.abs(1 - take.win - .3) < .03, `take: ${(1 - take.win).toFixed(2)} to win`);
+assert(drop.race && !drop.take && 1 - drop.win < .1, `give up: ${(1 - drop.win).toFixed(2)} to win`);
+assert(yes.race && yes.double && yes.take && Math.abs(yes.win - .75) < .04, `double: ${yes.win.toFixed(2)} to win`);
 console.log(failures ? `${failures} FAILED` : `ok: ${LESSONS.flatMap(l => l.steps).length} steps in ${LESSONS.length} lessons\nALL TESTS PASSED`);
 process.exit(failures ? 1 : 0);
+})();

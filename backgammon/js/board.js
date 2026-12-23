@@ -59,9 +59,9 @@ const board = (() => {
   }
 
   // Marks for where the chosen checker can go
-  function marks(pos, targets) {
+  function marks(pos, targets, clear = 40) {
     return targets.map(to => {
-      if (to === 0) return `<rect x="${TRAY + 14}" y="${H / 2 + 40}" width="${W - TRAY - 20}" height="${H / 2 - TOP - 40}" rx="4" fill="none" style="stroke:var(--on-water)" stroke-width="4" stroke-dasharray="8 7"/>`;
+      if (to === 0) return `<rect x="${TRAY + 14}" y="${H / 2 + clear}" width="${W - TRAY - 20}" height="${H / 2 - TOP - clear}" rx="4" fill="none" style="stroke:var(--on-water)" stroke-width="4" stroke-dasharray="8 7"/>`;
       const n = pos[to] > 0 ? pos[to] : 0;
       return at(spot(to, n, n + 1), pos[to] < 0
         ? `<circle r="${R + 3}" fill="none" style="stroke:var(--on-water)" stroke-width="5"/>`
@@ -84,10 +84,28 @@ const board = (() => {
     return [...out.values()].map(w => arrow(w.a, w.b, w.n, colour));
   }
 
+  // The doubling cube, drawn as a paper lantern on the water. It says what the game is worth. It rests beside the board: in the
+  // middle at first, then on the side of whoever may double next. An offer lies on the
+  // board, in front of the player who has to answer it.
+  const cubeSpot = c => c.offered ? { x: dieSpot(c.side > 0, 0, 1).x, y: H / 2, k: 1.5 } : { x: trayX, y: H / 2 + c.side * 72, k: 1 };
+  function cube(c) {
+    const { x, y, k } = cubeSpot(c), n = c.stake * (c.offered ? 2 : 1);
+    return `<g class="cube" transform="translate(${x} ${y})" ${c.ask ? 'data-do="double"' : ''}><title>${c.ask ? 'Offer to double' : `This game is worth ${n}`}</title><g><g transform="scale(${k})"><path d="M-31 31H31M-20 38H20" style="stroke:var(--on-water)" opacity=".45" stroke-width="2.5" stroke-linecap="round"/><path class="glow" d="M-21-22H21L25 22H-25Z" style="stroke:var(--ink)" stroke-width="2.6"/><path d="M-26-27H26V-20H-26ZM-30 21H30L25 30H-25Z" style="fill:var(--ink)"/><text y="${n > 9 ? 12 : 13}" text-anchor="middle" style="fill:var(--ink);font:700 ${n > 9 ? 31 : 37}px var(--head)">${n}</text></g></g></g>`;
+  }
+  // Slide the cube to where it lies now from where it was
+  function moveCube(svg, was, ms) {
+    const el = svg.querySelector('.cube > g'), a = cubeSpot(was);
+    if (!el || !el.animate || !ms) return;
+    const [x, y] = el.parentNode.getAttribute('transform').match(/-?[\d.]+/g).map(Number);
+    el.animate([{ transform: `translate(${a.x - x}px, ${a.y - y}px)` }, { transform: 'none' }], { duration: ms, easing: glide });
+    if (!document.hidden) ripple(svg, { x, y: y + 20 }, ms * .75);
+  }
+
   // table: { position, off: [mine, theirs], dice: [{ n, used }], diceMine,
   //   sources: [index], selected: index|null, targets: [index] (0 = bear off),
   //   last: [{ from, to }] in this viewer's numbering, lastMine, hint: [{ from, to }],
-  //   played: [{ from, to }], a move to show in ink beside the hint }
+  //   played: [{ from, to }], a move to show in ink beside the hint,
+  //   cube: { stake, side: 1 | 0 | -1 (mine, middle, theirs), offered, ask } }
   function draw(t) {
     const pos = t.position;
     let s = '';
@@ -102,9 +120,10 @@ const board = (() => {
 
     // checkers already borne off, as a stack of edges
     t.off.forEach((n, who) => {
+      const [thick, gap] = t.cube ? [12, 14] : [15, 17]; // the cube needs room between the two stacks
       for (let i = 0; i < n; i++) {
-        const y = who === 0 ? H - TOP - 15 - i * 17 : TOP + i * 17;
-        s += `<rect class="off${who}" x="${trayX - 22}" y="${y}" width="44" height="15" rx="3" style="fill:var(--${who ? 'paper' : 'ink'});stroke:var(--${who ? 'ink' : 'paper'})" stroke-width="2"/>`;
+        const y = who === 0 ? H - TOP - thick - i * gap : TOP + i * gap;
+        s += `<rect class="off${who}" x="${trayX - 22}" y="${y}" width="44" height="${thick}" rx="3" style="fill:var(--${who ? 'paper' : 'ink'});stroke:var(--${who ? 'ink' : 'paper'})" stroke-width="2"/>`;
       }
     });
 
@@ -125,7 +144,7 @@ const board = (() => {
       }
     }
 
-    s += marks(pos, t.targets);
+    s += marks(pos, t.targets, t.cube ? 112 : 40);
 
     (t.dice || []).forEach(({ n, used }, i) => { s += die(n, dieSpot(t.diceMine, i, t.dice.length).x, t.diceMine, used); });
 
@@ -145,6 +164,7 @@ const board = (() => {
     for (const i of t.sources) s += at(spot(placeOf(i), pos[i] - 1, pos[i]), `<circle class="grab" r="${R + 5}" data-i="${i}"/>`);
 
     const list = sign => pos.map((n, i) => [i, n * sign]).filter(([i, n]) => n > 0).map(([i, n]) => `${n} on ${i % 25 ? i : 'the bar'}`).join(', ');
+    if (t.cube) s += cube(t.cube);
     return `<svg class="bg-board" viewBox="0 0 ${W} ${H}" role="group" aria-label="Board. Your checkers: ${list(1)}. Theirs: ${list(-1)}.">${s}</svg>`;
   }
 
@@ -220,5 +240,5 @@ const board = (() => {
     return y < H / 2 ? 13 + c : 12 - c;
   }
 
-  return { draw, marks, checker, topOf, slide, knock, ripple, keep, bearOff, home, placeAt, dieSpot, die };
+  return { draw, moveCube, marks, checker, topOf, slide, knock, ripple, keep, bearOff, home, placeAt, dieSpot, die };
 })();

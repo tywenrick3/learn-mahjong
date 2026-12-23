@@ -363,7 +363,56 @@ const coach = (() => {
     return texts.map((t, i) => i && texts[0].startsWith('The better move') ? t.replace(/^The better move/, 'The better move also') : t);
   }
 
-  return { shots, features, explain, compare, trouble, gradeOf, LABELS };
+  // ---------- Doubling ----------
+
+  const points = n => `${n} point${n === 1 ? '' : 's'}`;
+  const games = p => { const n = Math.round(p * 100); return n > 98 ? 'almost every game' : n < 2 ? 'hardly any games' : `about ${n} games in 100`; };
+
+  // The plainest reason the player whose view this is stands well (or badly); '' if none stands out
+  function standing(pos, well) {
+    const lead = R.opponentPipCount(pos) - R.pipCount(pos), helps = well ? lead > 0 : lead < 0, by = `${Math.abs(lead)} step${Math.abs(lead) === 1 ? '' : 's'} ${well ? 'ahead' : 'behind'}`;
+    if (!contact(pos)) return helps ? `This is a pure race, and you are ${by}.` : 'This is a pure race.';
+    // a: the side that is doing well, seen from its own end of the board
+    const a = well ? pos : R.flip(pos), out = -a[0], home = held(a).filter(i => i <= 6).length, { from, length } = longestRun(a);
+    if (out && home >= 3) return `${well ? 'They have' : 'You have'} ${checkers(out)} on the bar, and ${well ? 'you' : 'they'} hold ${number(home)} of the six points where ${out === 1 ? 'it' : 'they'} could enter.`;
+    if (length >= 4 && theirsBehind(a, from)) return `${well ? 'Your' : 'Their'} ${number(length)} points in a row are holding ${well ? 'their' : 'your'} back checkers in.`;
+    return helps && Math.abs(lead) >= 8 ? `You are ${by} in the race.` : '';
+  }
+
+  // Should the player on turn double? j: from cube.js. odds: their chances. holder: true if the
+  // lantern is already theirs. them: what to call the other side. Returns { title, text }.
+  function offer({ j, odds, position, stake, holder, them }) {
+    const win = `You win ${games(odds.win)} from here.`, why = standing(position, odds.win >= .5), join = (...s) => s.filter(Boolean).join(' '), Them = them[0].toUpperCase() + them.slice(1);
+    if (j.double) {
+      return j.take ? { title: 'Yes, double', text: join(win, why, `${Them} should still take it, so expect to play on for ${points(stake * 2)}. Wait, and one good roll may put you so far ahead that they would give up instead.`) }
+        : { title: 'Yes, double', text: join(win, why, `${Them} would do better to give up, and then you win ${points(stake)} at once.`) };
+    }
+    if (j.tooGood) return { title: 'No, play on', text: join(win, `${games(odds.win_gammon)[0].toUpperCase()}${games(odds.win_gammon).slice(1)} are gammons, which count double. If you double, ${them} should give up, and you lose the chance of those.`) };
+    if (!j.take) return { title: 'Either will do', text: join(win, `If you double, ${them} should give up. If you play on, you win just as surely.`) };
+    if (odds.win < .5) return { title: 'No, not now', text: join(win, why, 'Doubling is for when you are ahead.') };
+    return { title: 'No, not yet', text: join(win, why, holder ? `Only you can double while the lantern is yours. That is worth keeping until you are further ahead.`
+      : `If you double now, ${them} will gladly take it, and then only they can double.`) };
+  }
+
+  // Should the player who was offered a double take it? odds and position as the player who doubled sees them.
+  function answer({ j, odds, position, stake }) {
+    const win = `You still win ${games(1 - odds.win)} from here.`, why = standing(R.flip(position), odds.win < .5), join = (...s) => s.filter(Boolean).join(' ');
+    const gammons = odds.win_gammon >= .2 ? `You would also lose a gammon in ${games(odds.win_gammon)}, and those count double.` : '';
+    return j.take ? { title: 'Take it', text: join(win, why, `Giving up loses ${points(stake)} for certain. Playing on for ${points(stake * 2)} loses less than that on average, and the lantern becomes yours.`) }
+      : { title: 'Give this one up', text: join(win.replace(' still', ''), why, gammons, `Playing on for ${points(stake * 2)} would lose more on average than the ${points(stake)} you give up now.`) };
+  }
+
+  // How a choice about doubling compares with the best one. choice: 'double', 'wait', 'take' or 'drop'
+  function judged(choice, loss, about) {
+    const grade = gradeOf(loss), ok = loss < .05, asked = choice === 'double' || choice === 'wait';
+    const { text } = asked ? offer(about) : answer(about);
+    const early = !about.j.tooGood;
+    const title = { double: ok ? 'A good time to double' : early ? 'Too early to double' : 'Better to play on', wait: ok ? 'Right to wait' : 'You could have doubled', take: ok ? 'Right to take it' : 'Better to give up', drop: ok ? 'Right to give up' : 'You could have taken it' }[choice];
+    const close = ok && (asked ? about.j.double !== (choice === 'double') : about.j.take !== (choice === 'take'));
+    return { grade, title: close ? 'A close choice' : title, text: close ? 'There is almost nothing between the two choices here.' : text };
+  }
+
+  return { points, offer, answer, judged, standing, shots, features, explain, compare, trouble, gradeOf, LABELS };
 })();
 
 if (typeof module !== 'undefined') module.exports = { coach };

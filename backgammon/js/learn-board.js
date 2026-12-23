@@ -48,7 +48,7 @@ const stage = {
       position, off: s.tray ? [checkersOff(position), opponentOff(position)] : [0, 0],
       dice: all.map(n => { const k = left.indexOf(n); if (k >= 0) left.splice(k, 1); return { n, used: k < 0 }; }), diceMine: true,
       sources: [...new Set(options.map(o => o.from))], selected: this.selected,
-      targets: options.filter(o => o.from === this.selected).map(o => o.to), hint: s.arrows,
+      targets: options.filter(o => o.from === this.selected).map(o => o.to), hint: s.arrows, cube: s.lantern || null,
     });
     if (s.tap) $('board').querySelectorAll('.hit').forEach(el => {
       if (el.dataset.i % 25) for (const [k, v] of [['role', 'button'], ['tabindex', 0], ['aria-label', `The ${el.dataset.i}-point`]]) el.setAttribute(k, v);

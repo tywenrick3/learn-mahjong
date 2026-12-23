@@ -221,5 +221,36 @@ const played = vm.runInContext(`(() => {
 const [inPage, restored] = JSON.parse(played);
 assert(inPage.record.length === 6 && eq(inPage, restored), 'and it plays, saves and restores there');
 
+// --- The doubling cube ---
+const off = newGame(6, 1, 2, 1);
+playTurn(off, () => 0);
+assert(!off.canDouble() && !off.double() && !('doubles' in off.toJSON()) && !('doubles' in off.pack()), 'without the cube nobody can double, and saves are as before');
+const cubeAt = (...answers) => { // a game where each side doubles as soon as it may
+  const g = new BackgammonGame({ random: seeded(5), cubed: true });
+  for (const taken of answers) { playTurn(g, seeded(1)); while (!g.canDouble()) playTurn(g, seeded(1)); g.double(); if (taken !== null) g.answer(taken); }
+  return g;
+};
+const first = new BackgammonGame({ random: rolls(6, 1), cubed: true });
+assert(!first.canDouble() && first.stake === 1 && first.holder === null, 'the cube starts in the middle, and the opening roll comes before any double');
+const offered = cubeAt(null);
+assert(offered.phase === 'offer' && offered.stake === 1 && !offered.roll() && !offered.double() && !offered.options().length, 'nothing else can happen until the double is answered');
+const tookIt = cubeAt(true);
+assert(tookIt.phase === 'roll' && tookIt.stake === 2 && tookIt.holder === 1 - tookIt.turn && !tookIt.canDouble(), 'a double that is taken: the taker has the cube, and the doubler rolls');
+playTurn(tookIt, seeded(1));
+assert(tookIt.canDouble(), 'the holder may double back');
+const dropped = cubeAt(true, false);
+assert(dropped.phase === 'over' && dropped.result.winner === dropped.turn && dropped.points() === 2 && dropped.stake === 2, 'giving up costs the stake before the double');
+const most = cubeAt(true, true, true, true, true, true);
+playTurn(most, seeded(1));
+assert(most.stake === 64 && !most.canDouble(), 'the cube stops at 64');
+for (const [name, g] of Object.entries({ offered, tookIt, dropped, most })) {
+  assert(eq(BackgammonGame.fromJSON(clone(g)), g) && eq(BackgammonGame.unpack(clone(g.pack())), g), `saved, sent and restored: ${name}`);
+}
+const forged = change => { const d = clone(tookIt); change(d); return BackgammonGame.fromJSON(d); };
+assert(!forged(d => { d.doubles[0].player = 1 - d.doubles[0].player; }) && !forged(d => { d.doubles.push({ ...d.doubles[0] }); }) && !forged(d => { d.doubles[0].taken = false; })
+  && !forged(d => { d.doubles = 'x'; }) && !forged(d => { d.doubles[0].at = 0; }), 'a double that was not allowed is refused');
+const sent = change => { const d = clone(tookIt.pack()); change(d); return BackgammonGame.unpack(d); };
+assert(!sent(d => { d.doubles.push([999, true]); }) && !sent(d => { d.doubles = [null]; }) && !sent(d => { d.doubles[0][1] = 'yes'; }) && !sent(d => { d.doubles = {}; }), 'and so is one sent by a friend');
+
 console.log(failures ? `\n${failures} FAILED` : '\nALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

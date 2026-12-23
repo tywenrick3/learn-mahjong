@@ -23,12 +23,17 @@ const engine = {
   },
 
   // Every legal turn, best first: [{ position, equity, probabilities, ... }]
-  analyze(position, dice) {
+  analyze(position, dice) { return this.ask({ type: 'analyze', position, dice }).then(r => r.moves); },
+
+  // The chances of the player about to roll: { equity, phase, probabilities }
+  evaluate(position) { return this.ask({ type: 'evaluate', position }); },
+
+  ask(question) {
     if (!this.worker) this.start();
     return new Promise((done, fail) => {
       const id = ++this.nextId;
-      this.waiting.set(id, { done: r => done(r.moves), fail });
-      this.worker.postMessage({ id, type: 'analyze', position, dice });
+      this.waiting.set(id, { done, fail });
+      this.worker.postMessage({ id, ...question });
     });
   },
 };
