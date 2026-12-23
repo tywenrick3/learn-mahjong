@@ -17,7 +17,7 @@
   // Each scene is 320 by 620 with the waterline at 380
   const SCENES = {
     mahjong: () => {
-      const sail = (x, y, k) => at(x, y, `<g class="hm-boat">${p('M0-112Q48-82 42-22L0-16Z', 'snow')}${p('M-6-96Q-40-66-36-20L-6-16Z', 'snow')}${p('M-46-8H52L38 14H-32Z', 'near')}${line('M0-90L43-58M0-52L46-36M-6-74L-32-54M-6-42L-37-34', 'near', 2.5)}</g>`, ` scale(${k})`);
+      const sail = (x, y, k) => at(x, y, `<g class="hm-boat">${p('M0-112Q48-82 42-22L0-16Z', 'snow')}${p('M-6-96Q-40-66-36-20L-6-16Z', 'snow')}${p('M-46-8H52L38 14H-32Z', 'near')}${line('M0-90L43-58M0-52L46-36M-6-74L-32-54M-6-42L-37-34', 'near', 2.5)}${lake.lantern(45, -15)}</g>`, ` scale(${k})`);
       const tile = (x, inner) => at(x, 458, moves('hm-tile', paper(46, 62, inner)));
       return `${p('M0 318Q90 276 190 306T320 300V380H0Z', 'far')}${p('M0 382V318Q34 306 70 326T150 382Z', 'near')}
         ${sail(202, 372, 1.35)}${sail(96, 378, .5)}${sail(286, 376, .34)}
@@ -37,7 +37,7 @@
       const holes = Array.from({ length: 8 }, (_, i) => [0, 1].map(r => `<circle cx="${44 + i * 33}" cy="${441 + r * 24}" r="4" style="fill:var(--ink)"/>`).join('')).join('');
       const peg = (x, y, c, rim) => `<path d="M${x - 5} ${y + 5}L${x - 8} ${y - 42}H${x + 8}L${x + 5} ${y + 5}Z" style="fill:var(--${c});stroke:var(--${rim})" stroke-width="2.5" stroke-linejoin="round"/>`;
       return `${p('M0 304Q80 330 170 316T320 334V380H0Z', 'far')}${p('M126 382Q176 318 244 316T340 340V382Z', 'near')}
-        ${moves('hm-beam', p('M239 176L-30 122V214ZM239 176L350 154V192Z', 'sun'))}${p('M216 318L223 200H255L262 318Z', 'snow')}${p('M221 238H257L259 268H219Z', 'near')}${p('M218 200V188H260V200ZM226 188V164H252V188ZM222 164L239 146L256 164Z', 'near')}<rect x="231" y="168" width="16" height="16" style="fill:var(--sun)"/>
+        ${moves('hm-beam', p('M239 176L-30 122V214ZM239 176L350 154V192Z', 'sun'))}${p('M216 318L223 200H255L262 318Z', 'snow')}${p('M221 238H257L259 268H219Z', 'near')}${p('M218 200V188H260V200ZM226 188V164H252V188ZM222 164L239 146L256 164Z', 'near')}<rect x="231" y="168" width="16" height="16" style="fill:var(--lamp)"/>
         ${[34, 122, 210, 298].map(x => `<rect x="${x - 7}" y="478" width="14" height="40" style="fill:var(--near)"/>`).join('')}
         <rect x="-10" y="420" width="318" height="66" rx="4" style="fill:var(--paper);stroke:var(--ink)" stroke-width="2.5"/>${holes}
         ${peg(209, 441, 'ink', 'paper')}${moves('hm-peg', moves('hm-hop', peg(110, 441, 'ink', 'paper')))}${peg(77, 465, 'paper', 'ink')}${peg(143, 465, 'paper', 'ink')}`;
@@ -99,7 +99,7 @@
   document.getElementById('games').innerHTML = GAMES.map(g => `<article class="hm-panel">
     <svg viewBox="0 48 320 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs><linearGradient id="sky-${g.id}" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>
-      <rect x="-200" width="720" height="382" fill="url(#sky-${g.id})"/><rect x="-200" y="-900" width="720" height="901" style="fill:var(--sky1)"/><rect x="-200" y="380" width="720" height="900" style="fill:var(--water)"/>${SCENES[g.id]()}</svg>
+      <rect x="-200" width="720" height="382" fill="url(#sky-${g.id})"/><rect x="-200" y="-900" width="720" height="901" style="fill:var(--sky1)"/><rect x="-200" y="380" width="720" height="900" style="fill:var(--water)"/>${lake.stars(46, 320, -150, 470)}${SCENES[g.id]()}</svg>
     <div class="hm-words"><h2>${g.name}</h2><p>${g.about}</p><p class="hm-players">${g.players}</p>
       <div class="hm-go"><a class="lk-btn primary" href="${g.play}" aria-label="Play ${g.name}">Play</a><a class="lk-btn" href="${g.learn}" aria-label="Learn ${g.name}">Learn</a></div></div>
   </article>`).join('');

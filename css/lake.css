@@ -21,31 +21,36 @@
 :root, [data-light=morning] {
   color-scheme: light;
   --page: #e9e6df; --text: #22304a; --muted: #4f5b70; --line: rgba(34, 48, 74, .25);
-  --sky1: #a9c4cf; --sky2: #f3cfae; --far: #b9b3c2; --near: #5e7590; --snow: #fbf1e2; --sun: #e8825c; --sun-y: 92px;
+  --sky1: #a9c4cf; --sky2: #f3cfae; --far: #b9b3c2; --near: #5e7590; --snow: #fbf1e2; --sun: #e8825c; --sun-y: 92px; --lamp: var(--sun);
   --water: #b7cdd0; --p1: #8fb0b8; --p2: #d3dcd6; --on-water: #22304a;
 }
 [data-light=noon] {
   color-scheme: light;
   --page: #dfeaea; --text: #1c3444; --muted: #456072; --line: rgba(28, 52, 68, .25);
-  --sky1: #5d9dbd; --sky2: #cfe3e2; --far: #8fb3bd; --near: #3f6f70; --snow: #ffffff; --sun: #fff6dc; --sun-y: 52px;
+  --sky1: #5d9dbd; --sky2: #cfe3e2; --far: #8fb3bd; --near: #3f6f70; --snow: #ffffff; --sun: #fff6dc; --sun-y: 52px; --lamp: var(--sun);
   --water: #8fbfc2; --p1: #65a0a7; --p2: #b9dad7; --on-water: #12303c;
 }
 [data-light=dusk] {
   color-scheme: dark;
   --page: #4a4563; --text: #f7e8d6; --muted: #d5c6cd; --line: rgba(247, 232, 214, .3);
-  --sky1: #5c5a86; --sky2: #f0a07c; --far: #8d6d8c; --near: #3a3a5c; --snow: #f6c4ac; --sun: #f7d9a0; --sun-y: 112px;
+  --sky1: #5c5a86; --sky2: #f0a07c; --far: #8d6d8c; --near: #3a3a5c; --snow: #f6c4ac; --sun: #f7d9a0; --sun-y: 112px; --lamp: var(--sun);
   --water: #726b90; --p1: #5e587f; --p2: #9a8dac; --on-water: #fff8ec;
 }
 [data-light=night] {
   color-scheme: dark;
   --ink: #101a2e;
   --page: #17233a; --text: #e9e4d4; --muted: #b3bdca; --line: rgba(233, 228, 212, .28);
-  --sky1: #142036; --sky2: #3d5a78; --far: #2f4763; --near: #111b2e; --snow: #a9bccb; --sun: #f5eedf; --sun-y: 58px;
+  --sky1: #121d33; --sky2: #456488; --far: #263c58; --near: #0f182a; --snow: #a9bccb; --sun: #f5eedf; --sun-y: 46px; --lamp: #f3c26b;
   --water: #4a6a86; --p1: #3a5873; --p2: #6485a0; --on-water: #ffffff;
 }
 
 .lk-scene { display: block; width: 100%; height: 100%; }
-.lk-scene * { transition: fill .6s, stop-color .6s, cy .6s; }
+.lk-scene * { transition: fill .6s, stop-color .6s, cy .6s, r .6s; }
+/* night: the moon is smaller than the sun and rides higher, stars come out and windows are lit */
+svg .lk-night { opacity: 0; transition: opacity .6s; }
+[data-light=night] .lk-night { opacity: var(--night, 1); }
+[data-light=night] .lk-lamp { fill: var(--lamp) !important; }
+[data-light=night] .lk-scene .lk-sun { r: 14px; }
 
 .lk-show { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; } /* what drifts by at the end of a game, see js/ending.js */
 .lk-ripple { position: absolute; z-index: -1; box-sizing: border-box; border: 1.5px solid var(--on-water); pointer-events: none; }
@@ -106,7 +111,7 @@ input[type=checkbox]:checked::before { content: ''; width: 5px; height: 10px; ma
   .lk-brand { font-size: 1.2rem; }
   .lk-tabs a, .lk-tabs button { min-height: 32px; padding: 4px 14px; }
 }
-@media (prefers-reduced-motion: reduce) { .lk-scene * { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lk-scene *, svg .lk-night { transition: none; } }
 
 /* a question before something is lost */
 .lk-ask { margin: auto; width: min(400px, calc(100vw - 32px)); border: 3px solid #22304a; padding: 26px 28px; }
