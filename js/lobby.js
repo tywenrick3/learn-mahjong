@@ -6,6 +6,7 @@
 
 const BOT_NAMES = ['Mei', 'Kenji', 'Hana'];
 const CLAIM_SECONDS = 20; // how long players get to answer "do you want that discard?"
+const READY_SECONDS = 60; // and to read a result, once someone is ready for the next round
 const ROUNDS = 4;         // everyone deals once
 
 // What this browser remembers: your round against the computer, and, for this
@@ -13,7 +14,7 @@ const ROUNDS = 4;         // everyone deals once
 const kept = {
   read(where, key) { try { return JSON.parse(where().getItem(key)); } catch (err) { return null; } },
   write(where, key, v) { try { if (v) where().setItem(key, JSON.stringify(v)); else where().removeItem(key); } catch (err) { /* full or off */ } },
-  solo() { const s = this.read(() => localStorage, 'ts-mahjong-game'); return s && MahjongEngine.usable(s) && !(s.roundOver && s.roundNum >= s.rounds) ? s : null; },
+  solo(done) { const s = this.read(() => localStorage, 'ts-mahjong-game'); return s && MahjongEngine.usable(s) && (done || !(s.roundOver && s.roundNum >= s.rounds)) ? s : null; }, // done: a finished game too
   keepSolo(engine) { this.write(() => localStorage, 'ts-mahjong-game', engine); },
   table() { const t = this.read(() => sessionStorage, 'ts-mahjong-table'); return t && /^[A-Z]{5}$/.test(t.code) ? t : null; },
   keepTable(t) { net.keep('ts-mahjong-table', t); },
@@ -57,7 +58,7 @@ const mp = {
         });
         return;
       }
-      if (kept.solo()) { this.solo(); return; }
+      if (kept.solo(ending.back())) { this.solo(false, ending.back()); return; }
       this.render();
     }
   },
@@ -76,6 +77,7 @@ const mp = {
     this.view.classList.toggle('in-lobby', !on);
     if (!on) lake.along(null);
     document.body.classList.toggle('with-friend', this.mode !== 'solo');
+    ui.company(this.mode !== 'solo');
   },
 
   setNote(text) {
@@ -86,14 +88,14 @@ const mp = {
   },
 
   // ---- buttons ----
-  // Alone: carry on where you left off, or start afresh
-  solo(fresh = false) {
+  // Alone: carry on where you left off, or start afresh. done: go back to the result of a finished game
+  solo(fresh = false, done = false) {
     this.myName();
     net.leave();
     this.mode = 'solo';
     this.setNote('');
     this.showTable(true);
-    ui.startGame({ rounds: ROUNDS, saved: fresh === true ? null : kept.solo(), keep: engine => { kept.keepSolo(engine); this.count(engine, 'solo'); } });
+    ui.startGame({ rounds: ROUNDS, saved: fresh === true ? null : kept.solo(done === true), keep: engine => { kept.keepSolo(engine); this.count(engine, 'solo'); } });
   },
   // For the owner's page: a game begins with your first discard
   count(engine, how, id) {
@@ -241,6 +243,7 @@ const mp = {
       keep: engine => { kept.keepTable({ code: this.code, name: this.name, seats: this.seats, game: engine }); this.count(engine, 'friend', this.code); },
       seats: this.seats.map(s => ({ name: s.name, human: !!s.cid && !s.away })),
       claimTimeoutMs: CLAIM_SECONDS * 1000,
+      readyMs: READY_SECONDS * 1000,
       onState: view => this.eachGuest((cid, i) => net.send(cid, { type: 'state', view: this.viewFor(view, i) })),
       onLogEntry: entry => this.eachGuest((cid, i) => {
         const text = entry.seat === i ? entry.you : entry.other;

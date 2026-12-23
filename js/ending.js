@@ -7,6 +7,8 @@
 //   show.add(el, host)               put in something that is gone afterwards
 //   show.end(ms, last)               the card may come at ms; all is cleared by last
 //   show.over                        resolves when the card may come
+//   ending.back()                    the page was reloaded or gone back to, so a result
+//                                    you were reading should still be there
 
 const ending = (() => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -35,6 +37,7 @@ const ending = (() => {
     };
     return now = show;
   }
+  const back = () => { const [n] = performance.getEntriesByType('navigation'); return Boolean(n) && n.type !== 'navigate'; };
   const stop = () => { if (now) now.skip(); };
 
   // A press ends it, and does nothing else
@@ -69,5 +72,5 @@ const ending = (() => {
       show.move(leaf, Array.from({ length: 13 }, (_, k) => ({ transform: down(k / 12) })), { duration: any(2300, 3300), delay: any(0, 900), fill: 'both' });
     }
   }
-  return { begin, stop, sheet, drift };
+  return { begin, back, stop, sheet, drift };
 })();

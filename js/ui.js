@@ -15,7 +15,8 @@ const ui = {
   remote: null,   // set when the game runs in someone else's browser: sends them our actions
   inited: false,
   logEl: null,
-  shared: false,  // other people are at this table
+  shared: false,  // other people are at this table, and the game runs here
+  friends: false, // the same, wherever the game runs: the coach then waits to be asked
   asked: { key: '', step: 0 }, // how far you have gone with hints this turn
   keys: null,     // your place in the hand, when you play with the keyboard
   said: null,     // the coach's comment on your last discard: { kind, text, back, turn }
@@ -57,6 +58,14 @@ const ui = {
     });
   },
 
+  // With friends, the coach marks no tiles unless you ask. Your own choice is kept for when you play alone.
+  company(on) {
+    this.friends = on;
+    const help = document.getElementById('help'), marks = help.querySelector('[value="guided"]');
+    marks.hidden = marks.disabled = on;
+    help.value = on && coach.prefs.help === 'guided' ? 'quiet' : coach.prefs.help;
+  },
+
   // Run a game in this browser. opts: { seats, claimTimeoutMs, rounds, saved, keep(engine), onState(view), onLogEntry(entry) }
   // saved carries on with a table from before; keep is told after every change.
   // The last two let a host pass everything on to the other players.
@@ -74,6 +83,7 @@ const ui = {
       saved: opts.saved,
       seats: opts.seats,
       claimTimeoutMs: opts.claimTimeoutMs,
+      readyMs: opts.readyMs,
       dealMs: motion.DEAL_MS,
       onRender: engine => {
         const v = engine.view();
@@ -88,7 +98,7 @@ const ui = {
       },
     });
     if (opts.saved) {
-      this.addLog({ seat: null, other: `You are back in round ${this.engine.roundNum}.` });
+      if (!this.engine.gameOver) this.addLog({ seat: null, other: `You are back in round ${this.engine.roundNum}.` });
       this.engine.resume();
     }
   },
@@ -124,7 +134,7 @@ const ui = {
   // Your choices this turn, best first. Worked out once per hand.
   choices(v) {
     const you = v.players[this.seat], key = [v.roundNum, v.wallLeft, you.discards.length, you.melds.length, ...you.hand].join();
-    if (this.asked.key !== key) this.asked = { key, step: coach.opening(), list: coach.judge(you.hand, t => this.unseen(v, t), you.seatWind, this.around(v)) };
+    if (this.asked.key !== key) this.asked = { key, step: this.friends ? 0 : coach.opening(), list: coach.judge(you.hand, t => this.unseen(v, t), you.seatWind, this.around(v)) };
     return this.asked.list;
   },
 
@@ -137,7 +147,7 @@ const ui = {
     let said = coach.review(list, tile, you.hand, t => this.unseen(v, t), this.around(v));
     if (said && said.kind === 'good' && step > 2) said = null; // no praise for taking the answer
     const fine = list[0].score - mine.score < 40;
-    if (coach.learned(step, fine)) {
+    if (!this.friends && coach.learned(step, fine)) {
       document.getElementById('help').value = 'quiet';
       if (!said || said.kind === 'good') said = { kind: 'good', text: 'You are finding these yourself now, so I will stop marking tiles. Ask for a hint whenever you want one.' };
     }
@@ -291,6 +301,7 @@ const ui = {
       claim ? `You can take it${claim.options.ron ? ' and win' : ''}, or pass.` : canTsumo ? 'The tile you drew completes your hand.' : myTurn && `Your turn.${drawn ? ` You drew ${tileName(drawn)}.` : ''}`].filter(Boolean).join(' '), says = document.getElementById('turn-says');
     if (says && heard && says.textContent !== heard) says.textContent = heard;
 
+    const reading = board.querySelector('.result:not(.waiting) .result-card'), at = reading && reading.scrollTop; // leave a result in place while others get ready
     const w0 = this.windOf(you);
     lake.along((engine.roundNum - (engine.roundOver ? 0 : Number(engine.wallLeft) / 70)) / engine.rounds);
     lake.keep(board, () => { board.innerHTML = `
@@ -324,6 +335,7 @@ const ui = {
     this.renderCoach(engine, { canTsumo, list, step, claim });
     const wait = motion.after(engine);
     this.refocus();
+    if (engine.roundOver && reading) { const card = board.querySelector('.result'); card.classList.add('read'); card.firstElementChild.scrollTop = at; }
     if (engine.roundOver) this.showResult(wait);
   },
 
@@ -346,7 +358,7 @@ const ui = {
     if (wait) this.resultAt = now + wait;
     const left = Math.max(0, (this.resultAt || 0) - now), card = document.querySelector('#board .result');
     if (left) card.classList.add('waiting');
-    setTimeout(() => { if (card.isConnected && (!left || card.classList.contains('waiting'))) { card.classList.remove('waiting'); card.querySelector('[data-act="next"]').focus({ preventScroll: true }); } }, left);
+    setTimeout(() => { if (card.isConnected && (!left || card.classList.contains('waiting'))) { card.classList.remove('waiting'); card.querySelector('[data-act="next"], .ready').focus({ preventScroll: true }); } }, left);
   },
 
   // A press ended the last moment early
@@ -386,8 +398,19 @@ const ui = {
     return `<div class="result" role="dialog" aria-label="Round result">
       <div class="result-card lk-paper">${body}
 ${engine.gameOver ? this.renderFinal(engine) : ''}
-        <button class="lk-btn primary" data-act="next">${engine.gameOver ? 'Play again' : 'Deal the next round'}</button>
+        ${this.renderReady(engine)}
       </div></div>`;
+  },
+
+  // Friends each say when they have read the result, and nobody deals before that
+  renderReady(engine) {
+    const ready = Array.isArray(engine.ready) ? engine.ready : [], over = engine.gameOver;
+    const others = said => engine.players.filter((p, i) => i !== this.seat && p.human && Boolean(ready[i]) === said).map(p => p.name);
+    const list = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0], are = names => names.length > 1 ? 'are' : 'is';
+    const slow = others(false), quick = others(true);
+    if (ready[this.seat]) return `<p class="ready" tabindex="-1" role="status">Waiting for ${list(slow) || 'the others'}.${over ? '' : ' The next round is dealt when everyone is ready, or within a minute.'}</p>`;
+    const note = !quick.length ? '' : `<span>${list(quick)} ${over ? 'would like to play again.' : `${are(quick)} ready. The next round is dealt within a minute.`}</span>`;
+    return `<div class="next"><button class="lk-btn primary" data-act="next">${over ? 'Play again' : slow.length || quick.length ? 'Ready for the next round' : 'Deal the next round'}</button>${note}</div>`;
   },
 
   // After the last round: who came where
@@ -429,7 +452,7 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
       text = `<p><strong>Your hand is complete:</strong> four sets and a pair.</p>`;
     } else if (claim) {
       const key = `claim ${engine.roundNum} ${engine.wallLeft} ${claim.from} ${claim.tile}`;
-      if (this.asked.key !== key) this.asked = { key, step: coach.prefs.help === 'guided' ? 1 : 0 };
+      if (this.asked.key !== key) this.asked = { key, step: coach.prefs.help === 'guided' && !this.friends ? 1 : 0 };
       const three = you.hand.filter(t => t === claim.tile).length > 2;
       text = `<p>${three ? 'You already have this set in your hand. A kan shows it as a set of four and lets you draw an extra tile, but it still counts as one set.' : you.melds.length ? 'Taking it gives you another finished set. Your hand is already open, so calling again costs no han.' : 'Taking it gives you a finished set, but everyone sees it, and a concealed hand scores one han more.'}</p>` + (this.asked.step
         ? `<p><strong>${coach.claimAdvice(you.hand, claim.tile, t => this.unseen(engine, t), you.seatWind, this.around(engine))}</strong></p>`

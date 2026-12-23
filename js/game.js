@@ -21,14 +21,17 @@ const DEFAULT_SEATS = [
 
 class MahjongEngine {
   // opts: { seats: [{ name, human }] x4, onRender(engine), onLog(entry), claimTimeoutMs, dealMs,
-  //   rounds (0 = play on for ever), saved (from toJSON; call resume() once you are ready to draw) }
+  //   readyMs (how long the others get to read a result once someone is ready for the next round,
+  //   0 = as long as they like), rounds (0 = play on for ever), saved (from toJSON; call resume() once you are ready to draw) }
   constructor(opts = {}) {
     this.onRender = opts.onRender || null;
     this.onLog = opts.onLog || null;
     this.seats = (opts.seats || DEFAULT_SEATS).map(s => ({ name: s.name, human: !!s.human }));
     this.claimTimeoutMs = opts.claimTimeoutMs || 0; // 0 = wait for humans forever
     this.dealMs = opts.dealMs || 0; // how long the table spends on the deal before a computer player starts
+    this.readyMs = opts.readyMs || 0;
     this.rounds = opts.rounds || 0;
+    this.ready = []; // seats that have finished reading the result
     this.roundNum = 1;
     this.scores = [START_SCORE, START_SCORE, START_SCORE, START_SCORE];
     this.gen = 0;  // bumps every round so timers from an old round are ignored
@@ -76,6 +79,7 @@ class MahjongEngine {
 
   newRound() {
     this.gen++;
+    this.ready = [];
     this.dealer = (this.roundNum - 1) % 4; // the deal passes around the table each round
     this.wall = shuffle(buildTileSet());
     this.deadWall = 14; // tiles reserved, drawn from the back for kan replacements
@@ -132,6 +136,7 @@ class MahjongEngine {
       claim: this.claim,
       roundOver: this.roundOver,
       winner: this.winner,
+      ready: [0, 1, 2, 3].map(i => Boolean(this.ready[i])),
       wallLeft: this.wallLeft(),
       players: this.players.map(p => ({
         name: p.name, human: p.human, seatWind: p.seatWind,
@@ -170,6 +175,10 @@ class MahjongEngine {
   setHuman(seat, human, name) {
     this.seats[seat].human = this.players[seat].human = !!human;
     if (name) this.seats[seat].name = this.players[seat].name = name;
+    if (this.roundOver && !human) {
+      this.ready[seat] = false;
+      if (this.ready.includes(true) && this.allReady()) { this.dealOn(); return; } // nobody left to wait for
+    }
     this.render();
     if (!human) this.nudge(seat);
   }
@@ -203,9 +212,13 @@ class MahjongEngine {
 
     if (type === 'next') {
       if (!this.roundOver) return false;
-      if (this.gameOver) { this.roundNum = 1; this.scores = this.scores.map(() => START_SCORE); }
-      else this.roundNum++;
-      this.newRound();
+      if (this.ready[seat]) return false;
+      const first = !this.ready.includes(true);
+      this.ready[seat] = true;
+      if (this.allReady()) { this.dealOn(); return true; }
+      // a new game waits for everyone; a round does not wait for ever
+      if (first && this.readyMs && !this.gameOver) this.later(() => this.dealOn(), this.readyMs);
+      this.render();
       return true;
     }
     if (this.roundOver) return false;
@@ -232,6 +245,14 @@ class MahjongEngine {
       return true;
     }
     return false;
+  }
+
+  // The next round is dealt once every person at the table has read the result
+  allReady() { return this.players.every((p, i) => !p.human || this.ready[i]); }
+  dealOn() {
+    if (this.gameOver) { this.roundNum = 1; this.scores = this.scores.map(() => START_SCORE); }
+    else this.roundNum++;
+    this.newRound();
   }
 
   // ---- turns ----

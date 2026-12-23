@@ -211,7 +211,7 @@ function simulate(label, seats, rounds) {
   let draws = 0, stuck = 0, badTotals = 0, badCounts = 0;
   const engine = new MahjongEngine({ seats });
   for (let r = 0; r < rounds; r++) {
-    if (r > 0) engine.act(0, 'next');
+    if (r > 0) [0, 1, 2, 3].forEach(i => engine.act(i, 'next'));
     playRound(engine);
     if (!engine.roundResult) { stuck++; continue; }
     if (!engine.winner) draws++; else wins[engine.winner.idx]++;
@@ -247,6 +247,26 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
   assert(e.winner === null || e.roundOver, 'next round starts fresh');
 }
 
+// --- With friends, nobody deals before the others have read the result ---
+{
+  const over = opts => { const e = new MahjongEngine({ seats: [H('A'), H('B'), H('C'), B('D')], ...opts }); e.endRound(null, 'draw'); return e; };
+  let e = over({ rounds: 4 });
+  assert(e.act(1, 'next') && e.roundOver && e.view().ready[1], 'one person being ready does not deal');
+  assert(e.act(1, 'next') === false && e.roundOver, 'pressing twice counts once');
+  e.act(0, 'next');
+  assert(e.roundOver && e.act(2, 'next') && e.roundNum === 2 && !e.roundOver && !e.view().ready.includes(true), 'the last one ready deals the round');
+  e = over({ rounds: 4 });
+  e.act(0, 'next'); e.act(1, 'next'); e.setHuman(2, false);
+  assert(e.roundNum === 2, 'nobody waits for someone who has left');
+  e = over({ rounds: 4 });
+  e.setHuman(2, false);
+  assert(e.roundOver, 'someone leaving does not deal by itself');
+  const slow = over({ rounds: 4, readyMs: 20 }), last = over({ rounds: 1, readyMs: 20 });
+  slow.act(0, 'next'); last.act(0, 'next');
+  assert(slow.roundNum === 2, 'a round is dealt in the end, even if someone never answers');
+  assert(last.gameOver, 'a new game is not');
+}
+
 // --- A game of four rounds, then everyone starts level again ---
 {
   const e = new MahjongEngine({ seats: [B('A'), B('B'), B('C'), B('D')], rounds: 4 });
@@ -258,7 +278,8 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
   e.scores = [100, 200, 300, 400];
   const fresh = new MahjongEngine({ seats: ALL_HUMAN, rounds: 4 });
   Object.assign(fresh, { roundNum: 4, roundOver: true, phase: 'over', scores: [100, 200, 300, 400] });
-  fresh.act(0, 'next');
+  assert(fresh.act(0, 'next') && fresh.gameOver && fresh.view().ready.join() === 'true,false,false,false', 'a new game waits until everyone wants one');
+  [1, 2, 3].forEach(i => fresh.act(i, 'next'));
   assert(fresh.roundNum === 1 && fresh.scores.every(s => s === 25000) && !fresh.gameOver, 'playing again resets the round and the scores');
 }
 

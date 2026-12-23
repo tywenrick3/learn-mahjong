@@ -69,17 +69,17 @@ const ui = {
     // out of sight nothing is drawn, so do not wait for a throw to finish
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.rolling) dice.clear(); });
     if (friends.arrive()) return; // came by a friend's link
-    this.solo();
+    this.solo(ending.back());
   },
 
-  // Back to the game against the computer, where you left it
-  solo() {
+  // Back to the game against the computer, where you left it. again: a finished one too, to go on reading its result
+  solo(again) {
     Object.assign(this, { table: null, me: 0, hold: false });
     document.body.classList.remove('with-friend', 'inviting');
     if (!engine.worker) engine.start(); // it is a big file: begin at once
     const saved = store.get('ts-bg-game');
     const game = saved && BackgammonGame.fromJSON(saved);
-    if (game && game.phase !== 'over') this.open(game, store.get('ts-bg-opening') === true && !game.record.length && !game.steps.length);
+    if (game && (again || game.phase !== 'over')) this.open(game, store.get('ts-bg-opening') === true && !game.record.length && !game.steps.length);
     else this.newGame();
   },
 
