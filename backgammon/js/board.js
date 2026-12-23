@@ -37,13 +37,14 @@ const board = (() => {
   // Where die i of count lies: on the right for the person, on the left for the other side
   const dieSpot = (mine, i, count) => ({ x: (mine ? barX + BARW / 2 : SIDE) + 3 * PW + (i - (count - 1) / 2) * 66, y: H / 2 });
 
-  // The coach's arrow: from the edge of the checker that moves to the edge of a
-  // ring where it lands, red on a pale rim so it shows in any light. It bows
+  // An arrow, the coach's in red or in ink for a move that was played: from the edge
+  // of the checker that moves to the edge of a ring where it lands, on a pale rim so
+  // that it shows in any light. It bows
   // toward the middle of the board. When several go the same way, it says how many.
   const LAND = R - 6, HEAD = 21;
-  function arrow(a, b, n) {
-    const reach = Math.hypot(b.x - a.x, b.y - a.y), across = (a.y > H / 2) !== (b.y > H / 2);
-    const bow = across ? Math.min(50, reach * .14) : Math.max(66, Math.min(190, reach * .42)), side = a.y > H / 2 ? -1 : 1;
+  function arrow(a, b, n, colour = 'var(--coach)') {
+    const reach = Math.hypot(b.x - a.x, b.y - a.y), up = a.y > H / 2 ? -1 : 1, across = up !== (b.y > H / 2 ? -1 : 1) || (b.y - a.y) * up > Math.abs(b.x - a.x); // or steeply up a stack
+    const bow = across ? Math.min(50, reach * .14) : Math.max(66, Math.min(190, reach * .42)), side = up;
     const mid = across ? { x: (a.x + b.x) / 2 - (b.y - a.y) / reach * bow, y: (a.y + b.y) / 2 + (b.x - a.x) / reach * bow } : { x: (a.x + b.x) / 2, y: (side < 0 ? Math.min(a.y, b.y) : Math.max(a.y, b.y)) + side * bow };
     const on = t => ({ x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * mid.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * mid.y + t * t * b.y });
     const when = (from, step, c, far) => { let t = from; while (t > 0 && t < 1 && Math.hypot(on(t).x - c.x, on(t).y - c.y) < far) t += step; return t; };
@@ -51,10 +52,10 @@ const board = (() => {
     const xy = q => `${q.x.toFixed(1)} ${q.y.toFixed(1)}`, tip = on(end), turn = Math.atan2(b.y - tip.y, b.x - tip.x), ux = Math.cos(turn), uy = Math.sin(turn); // the head points into the ring
     const wing = k => xy({ x: tip.x - ux * HEAD - uy * 13 * k, y: tip.y - uy * HEAD + ux * 13 * k });
     const line = `M${Array.from({ length: 25 }, (_, i) => xy(on(start + (Math.max(start, neck) - start) * i / 24))).join('L')}L${xy({ x: tip.x - ux * HEAD * .7, y: tip.y - uy * HEAD * .7 })}`, head = `M${xy(tip)}L${wing(1)}L${wing(-1)}Z`, top = on((start + neck) / 2);
-    const red = 'stroke:var(--coach)', pale = 'stroke:var(--coach-halo)', ring = `<circle cx="${b.x}" cy="${b.y}" r="${LAND}"`;
+    const red = `stroke:${colour}`, pale = 'stroke:var(--coach-halo)', ring = `<circle cx="${b.x}" cy="${b.y}" r="${LAND}"`;
     return [`${ring} style="${pale}" stroke-width="9"/><path d="${line}" style="${pale}" stroke-width="13"/><path d="${head}" style="${pale};fill:var(--coach-halo)" stroke-width="7"/>`,
-      `${ring} style="${red}" stroke-width="4.5"/><path d="${line}" style="${red}" stroke-width="7"/><path d="${head}" style="${red};fill:var(--coach)" stroke-width="1"/>${
-        n > 1 ? at(top, `<circle r="20" style="fill:var(--coach);${pale}" stroke-width="3"/><text y="7" text-anchor="middle" style="fill:var(--coach-halo);font:700 21px var(--body)">×${n}</text>`) : ''}`];
+      `${ring} style="${red}" stroke-width="4.5"/><path d="${line}" style="${red}" stroke-width="7"/><path d="${head}" style="${red};fill:${colour}" stroke-width="1"/>${
+        n > 1 ? at(top, `<circle r="20" style="fill:${colour};${pale}" stroke-width="3"/><text y="7" text-anchor="middle" style="fill:var(--coach-halo);font:700 21px var(--body)">×${n}</text>`) : ''}`];
   }
 
   // Marks for where the chosen checker can go
@@ -68,9 +69,25 @@ const board = (() => {
     }).join('');
   }
 
+  // The arrows for a move, one for all the checkers that go the same way
+  function ways(pos, steps, colour) {
+    const now = [...pos], out = new Map(); // follow the steps so that later ones start and land on the right spot
+    for (const { from, to: end } of steps) {
+      const to = end === 'off' ? 0 : end, a = spot(placeOf(from), Math.max(0, now[from] - 1), Math.max(1, now[from]));
+      now[from]--;
+      if (now[to] < 0 && to > 0) now[to] = 0;
+      const b = to === 0 ? { x: trayX, y: H * .75 } : spot(to, now[to], now[to] + 1);
+      if (to > 0) now[to]++;
+      const way = out.get(`${from}-${to}`);
+      if (way) way.n++; else out.set(`${from}-${to}`, { a, b, n: 1 });
+    }
+    return [...out.values()].map(w => arrow(w.a, w.b, w.n, colour));
+  }
+
   // table: { position, off: [mine, theirs], dice: [{ n, used }], diceMine,
   //   sources: [index], selected: index|null, targets: [index] (0 = bear off),
-  //   last: [{ from, to }] in this viewer's numbering, lastMine, hint: [{ from, to }] }
+  //   last: [{ from, to }] in this viewer's numbering, lastMine, hint: [{ from, to }],
+  //   played: [{ from, to }], a move to show in ink beside the hint }
   function draw(t) {
     const pos = t.position;
     let s = '';
@@ -112,21 +129,8 @@ const board = (() => {
 
     (t.dice || []).forEach(({ n, used }, i) => { s += die(n, dieSpot(t.diceMine, i, t.dice.length).x, t.diceMine, used); });
 
-    if (t.hint) {
-      const now = [...pos]; // follow the steps so that later ones start and land on the right spot
-      const ways = new Map(); // one arrow for all that go the same way
-      for (const { from, to } of t.hint) {
-        const a = spot(placeOf(from), Math.max(0, now[from] - 1), Math.max(1, now[from]));
-        now[from]--;
-        if (now[to] < 0 && to > 0) now[to] = 0;
-        const b = to === 0 ? { x: trayX, y: H * .75 } : spot(to, now[to], now[to] + 1);
-        if (to > 0) now[to]++;
-        const way = ways.get(`${from}-${to}`);
-        if (way) way.n++; else ways.set(`${from}-${to}`, { a, b, n: 1 });
-      }
-      const drawn = [...ways.values()].map(w => arrow(w.a, w.b, w.n)), h = [0, 1].map(k => drawn.map(d => d[k]).join('')).join(''); // every rim lies under every arrow
-      s += `<g fill="none" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">${h}</g>`;
-    }
+    const drawn = [...ways(pos, t.played || [], 'var(--ink)'), ...ways(pos, t.hint || [])];
+    if (drawn.length) s += `<g class="arrows" fill="none" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">${[0, 1].map(k => drawn.map(d => d[k]).join('')).join('')}</g>`; // every rim lies under every arrow
 
     // clear areas on top that take the taps: a whole half-column per point
     const hit = (i, x, y, w, h, name) => {

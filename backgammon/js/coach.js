@@ -319,6 +319,18 @@ const coach = (() => {
     return out.join(' ') || 'The two moves are nearly equal. The better one leaves your checkers slightly better placed for the next roll.';
   }
 
+  // What was wrong with a move, without giving the better one away
+  function trouble(before, best, played, odds) {
+    const b = features(before, best), p = features(before, played), out = [];
+    if (p.costlyAfter - b.costlyAfter >= 3) out.push(`This leaves ${rolls(p.costlyAfter)} that ${p.costlyAfter === p.shotsAfter ? 'can hit you' : costly}.`);
+    const lost = byWorth(p.pointsBroken.filter(i => best[i] >= 2));
+    if (lost.length && p.contactAfter) out.push(`This gives up ${pointName(lost[0])}.`);
+    if (out.length) return out.join(' ');
+    const [from, to] = odds.map(o => Math.round(o.win * 100));
+    if (from > to) return `This loses about ${number(from - to)} more ${from - to === 1 ? 'game' : 'games'} in 100 than the better move.`;
+    return 'The chance of winning hardly changes. The cost is in gammons, the wins that count double.';
+  }
+
   // What the better move had over the played one, most important first.
   function differences(b, p, best, played) {
     const out = [];
@@ -351,7 +363,7 @@ const coach = (() => {
     return texts.map((t, i) => i && texts[0].startsWith('The better move') ? t.replace(/^The better move/, 'The better move also') : t);
   }
 
-  return { shots, features, explain, compare, gradeOf, LABELS };
+  return { shots, features, explain, compare, trouble, gradeOf, LABELS };
 })();
 
 if (typeof module !== 'undefined') module.exports = { coach };

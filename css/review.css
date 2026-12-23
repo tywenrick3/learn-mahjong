@@ -3,10 +3,9 @@
 #graph { height: clamp(120px, 17vw, 180px); cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 #graph svg { display: block; width: 100%; height: 100%; }
 #graph .tag { font: 700 13px var(--body); fill: #22304a; text-anchor: middle; }
-.rv-main .bg-foot { min-height: 76px; }
 
 #panel p + p { margin-top: 8px; }
-#panel .bg-buttons, #panel .dl-buttons { margin-top: 14px; }
+#panel .dl-buttons { margin-top: 14px; }
 #panel h3 { font: 700 1.05rem/1.3 var(--body); margin: 18px 0 6px; }
 .rv-verdict { display: inline-block; min-width: 1.6em; margin-right: 8px; padding: 0 6px; text-align: center; font: 700 1rem/1.6 var(--body); color: var(--paper); background: #22304a; border-radius: var(--round); }
 
@@ -28,21 +27,13 @@
 .rv-path dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 #pick[hidden] { display: none; }
 
-/* a phone held sideways: the ridge, the buttons and the verdict share the right side */
-@media (max-height: 480px) and (min-width: 561px) {
-  .bg-main.rv-main { grid-template-rows: auto auto 1fr; }
-  .rv-main .bg-stage { grid-area: 1 / 1 / 4; }
-  .rv-main #graph { height: 76px; } .rv-main #graph, .rv-main .bg-foot, .rv-main .bg-side { grid-column: 2; }
-  .rv-main .bg-foot { min-height: 0; }
-}
-
 /* no games yet */
 .rv-empty #graph { cursor: default; pointer-events: none; }
-.rv-empty :is(.dl-settings, .bg-settings) { display: none; }
+.rv-empty .dl-settings { display: none; }
 .rv-empty #panel .dl-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-@media (max-width: 980px) and (min-height: 481px) { .rv-empty :is(.dl-side, .bg-side) { order: -1; } .rv-empty :is(.dl-main, .bg-main) { padding-top: 14px; } }
+@media (max-width: 980px) and (min-height: 481px) { .rv-empty .dl-side { order: -1; } .rv-empty .dl-main { padding-top: 14px; } }
 
-/* the card in chess and Go (js/card.js). Its parts never move, so that the next mistake is always one press away */
+/* the card (js/card.js). Its parts never move, so that the next mistake is always one press away */
 .rv-top { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
 .rv-top h2 { flex: 1; min-width: 0; margin: 0; }
 .rv-top small { display: block; font: 400 1rem/1.35 var(--body); color: var(--muted); }
@@ -91,8 +82,30 @@ a.rv-done { display: none; }
   body:not(.rv-empty) :is(.lk-tabs, .rv-back) { display: none; }
   body:not(.rv-empty) .rv-done { display: inline-block; order: 1; margin-left: auto; min-height: 40px; padding: 8px 12px; }
   body:not(.rv-empty) .rv-done + .lk-light { margin-left: 0; }
+  body:not(.rv-empty) .lk-bar { flex-wrap: nowrap; gap: 8px; }
   .rv-cards #panel { padding: 10px 14px 12px; line-height: 1.4; }
   .rv-chess #table { padding-bottom: 9px; } .rv-chess { --under: calc(317px + clamp(60px, 9svh, 110px)); }
   .rv-top { margin-bottom: 8px; } .rv-two { margin-bottom: 8px; } .rv-two button { min-height: 76px; padding: 4px 10px; line-height: 1.25; }
   .rv-cards .dl-foot { padding: 14px; } .rv-cards .dl-settings { padding: 0 14px 14px; }
 }
+
+/* backgammon: the board is wide, so the width follows the height that is left */
+.rv-bg #table { padding: 0; }
+.rv-bg #carry { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.rv-bg .rv-two b { align-items: flex-start; font-size: 1.05rem; line-height: 1.25; } .rv-bg .rv-two b svg { margin-top: 6px; }
+.rv-bg #panel :is(i, u) { font-style: normal; text-decoration: none; } .rv-bg #panel u, .rv-bg .rv-worst .cost { white-space: nowrap; }
+.rv-sum { display: grid; } .rv-bg .rv-sum p { margin: 0; } .rv-bg .rv-sum .rv-note { margin-top: 12px; }
+.rv-note { font-size: .95rem; color: var(--muted); margin-top: 12px; }
+@media (min-width: 981px) and (min-height: 481px) { .rv-bg.dl-main { grid-template-columns: minmax(0, max(560px, calc((100svh - 245px) * 1.21))) 320px; justify-content: center; } }
+@media (max-width: 980px) and (min-height: 481px) {
+  .rv-bg #table { padding: 0; }
+  .rv-bg .bg-stage { width: min(100%, max(320px, (100svh - var(--under)) * 1.5)); margin-inline: auto; }
+  .rv-bg { --under: calc(330px + clamp(60px, 9svh, 110px)); }
+}
+@media (max-height: 480px) and (min-width: 561px) {
+  .rv-bg.dl-main { grid-template-columns: min((100svh - 42px) * 1.5, 66vw) minmax(0, 1fr); }
+  .rv-bg #table { overflow: hidden; } .rv-bg .rv-two b { font-size: .92rem; } .rv-bg .rv-two b svg { margin-top: 4px; }
+}
+@media (max-width: 600px), (max-height: 480px) { .rv-sum :is(.rv-bars, .rv-note) { order: 1; } } /* on a phone the way in comes first */
+@media (max-width: 380px) { body:not(.rv-empty):has(.rv-cards) .lk-brand { font-size: 1.2rem; } }
+@media (max-width: 340px) { body:not(.rv-empty):has(.rv-cards) .lk-game { display: none; } }

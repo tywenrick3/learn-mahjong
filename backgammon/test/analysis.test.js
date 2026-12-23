@@ -44,7 +44,7 @@ function play() {
     for (const me of [0, 1]) {
       const s = analysis.summary(turns, me), won = g.result.winner === me;
       if (!near(s.dice + s.play, (won ? 1 : -1) * g.result.value)) sums = false;
-      if (s.worst.some(i => g.record[i].player !== me) || s.worst.length > 3 || s.worst.some((i, k) => k && turns[i].cost > turns[s.worst[k - 1]].cost)) worst = false;
+      if (s.worst.some(i => g.record[i].player !== me) || s.worst.length > 6 || s.worst.some((i, k) => k && i <= s.worst[k - 1]) || turns.some((t, i) => t.player === me && analysis.bad(t) && !s.worst.includes(i) && s.worst.some(w => turns[w].cost < t.cost))) worst = false;
       if (!analysis.headline(s, won, 'Sam')) said = false;
     }
     const a = analysis.summary(turns, 0), b = analysis.summary(turns, 1);
@@ -57,7 +57,7 @@ function play() {
   assert(sums, 'dice and moves together add up to the result, for either player');
   assert(sides, 'the two players see the same game from opposite sides');
   assert(graded, 'forced turns are not graded, and each turn starts where the last one ended');
-  assert(worst, 'the costliest moves are your own, dearest first, three at most');
+  assert(worst, 'the costliest moves are your own, in the order they were played, six at most');
   assert(packed, 'answers can arrive in any order, and kept answers give the same review');
   assert(said, 'every game gets a headline');
 

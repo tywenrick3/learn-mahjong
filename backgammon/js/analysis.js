@@ -48,6 +48,8 @@ const analysis = (() => {
     return out;
   }
 
+  const bad = t => t.grade === 'mistake' || t.grade === 'blunder';
+
   // The game as a whole, for the person called `me`
   function summary(list, me) {
     const side = who => {
@@ -57,8 +59,8 @@ const analysis = (() => {
     };
     const mine = side(me), theirs = side(1 - me);
     return { mine, theirs, dice: mine.luck - theirs.luck, play: theirs.cost - mine.cost,
-      worst: list.map((t, i) => ({ ...t, i })).filter(t => t.player === me && (t.grade === 'mistake' || t.grade === 'blunder'))
-        .sort((a, b) => b.cost - a.cost).slice(0, 3).map(t => t.i) };
+      worst: list.map((t, i) => ({ ...t, i })).filter(t => t.player === me && bad(t))
+        .sort((a, b) => b.cost - a.cost).slice(0, 6).map(t => t.i).sort((a, b) => a - b) }; // the six that cost most, in the order they were played
   }
 
   // What decided it, in one line. dice + play is always at least 1 for the winner.
@@ -76,7 +78,7 @@ const analysis = (() => {
     return dice >= -small ? `${Them} won it with better moves` : `${Them} played better, and had the better dice`;
   }
 
-  return { weigh, weighAll, turns, summary, headline };
+  return { weigh, weighAll, turns, summary, headline, bad };
 })();
 
 if (typeof module !== 'undefined') module.exports = { analysis };
