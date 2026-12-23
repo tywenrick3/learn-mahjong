@@ -39,10 +39,12 @@ class Party extends Duel {
   get playing() { return Boolean(this.hosting ? this.t && this.t.s : this.seen && this.people); }
   // Everyone at the table: { name, is: 'host', 'here', 'away', 'left' or 'computer' }
   get everyone() {
-    if (!this.hosting) return this.people || [];
-    return this.t ? this.t.seats.map((p, i) => ({ name: p.name, is: !i ? 'host' : !p.cid ? 'computer' : p.gone ? 'left' : p.away ? 'away' : 'here' })) : [];
+    if (!this.hosting) return (this.people || []).map(p => ({ ...p, name: this.known(p.cid, p.name) }));
+    return this.t ? this.t.seats.map((p, i) => ({ name: this.known(p.cid, p.name), cid: p.cid, is: !i ? 'host' : !p.cid ? 'computer' : p.gone ? 'left' : p.away ? 'away' : 'here' })) : [];
   }
   get teams() { return this.hosting ? Boolean(this.t.opts.teams) : this.told.teams; }
+  get others() { return this.everyone.map((p, i) => ({ i, cid: p.cid })).filter(p => p.cid && p.i !== this.me); }
+  get round() { return this.hosting ? this.t.g : this.seen.g; }
   nameOf(seat) { const p = this.everyone[seat]; return p ? p.name : 'Computer'; }
   // With two this is the other person. With more it is the host, whom a guest cannot play without
   get them() { return this.hosting ? this.many ? '' : this.nameOf(1) : this.nameOf(0); }
@@ -272,7 +274,7 @@ class Party extends Duel {
       if (![2, 3, 4].includes(n) || !all(l, p => p && typeof p.name === 'string' && ['host', 'here', 'away', 'left', 'computer'].includes(p.is))) return;
       if (!Number.isInteger(data.seat) || data.seat < 1 || data.seat >= n || !all(data.tally, x => Number.isInteger(x) && x >= 0) || !all(data.again, x => typeof x === 'boolean')) return;
       this.full = this.waiting = this.closed = false;
-      this.people = l.map(p => ({ name: cleanName(p.name) || 'Player', is: p.is }));
+      this.people = l.map(p => ({ name: cleanName(p.name) || 'Player', cid: typeof p.cid === 'string' ? p.cid : null, is: p.is }));
       this.told = { tally: data.tally, again: data.again, teams: data.teams === true };
       this.seat = data.seat;
       this.keep(null, from); // the game is theirs to keep; remember who has it

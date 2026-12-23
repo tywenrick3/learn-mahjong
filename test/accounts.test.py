@@ -1,5 +1,5 @@
 # Signing in, profiles, limits and leaving.  Run:  python3 test/accounts.test.py
-import json, os, re, signal, socket, stat, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import json, os, queue, re, signal, socket, stat, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, ROOT)
 sys.dont_write_bytecode = True
@@ -260,8 +260,8 @@ with tempfile.TemporaryDirectory() as d:
     ok(b.ask('/api/me/sync', {'id': 'x', 'rev': 0, 'put': []}) == (409, {'error': 'other'}) and Browser(port).ask('/api/me/sync', {'id': me['id'], 'rev': 0, 'put': ['x' * 300000]}) == (401, {'error': 'out'}), 'not for another account, nor for nobody')
     ok([b.ask('/api/me/sync', m)[0] for m in ({'id': me['id']}, {'id': me['id'], 'rev': '0', 'put': []}, {'id': me['id'], 'rev': -1, 'put': []}, {'id': me['id'], 'rev': 0, 'put': {}}, [])] == [400] * 5 and b.ask('/api/me/sync', {'id': me['id'], 'rev': 0, 'put': []}, Sec_Fetch_Site='cross-site')[0] == 403 and b.ask('/api/me/sync')[0] == 404, 'broken requests, and other sites')
     n = Browser(port)
-    ok(all(n.ask(f'/api/me/{w}', {'username': 'ana42', 'yes': True})[0] == 401 for w in ('find', 'here', 'ask', 'answer', 'befriend', 'unfriend', 'block', 'unblock', 'set', 'link')) and n.ask('/api/me/friends')[0] == 401, 'friends are for those signed in')
-    r = b.ask('/api/me/friends'); ok(r[0] == 200 and n.ask('/api/me/find', {'link': r[1]['link']})[1]['person']['name'] == 'Anna' and b.ask('/api/me/here', {'game': 'go', 'page': 'play'}) == (200, {'waiting': 0, 'friends': False}), 'but a friend link opens for anyone')
+    ok(all(n.ask(f'/api/me/{w}', {'username': 'ana42', 'yes': True})[0] == 401 for w in ('find', 'here', 'ask', 'answer', 'befriend', 'unfriend', 'block', 'unblock', 'set', 'link', 'invite', 'decline', 'uninvite', 'result')) and n.ask('/api/me/friends')[0] == 401, 'friends are for those signed in')
+    r = b.ask('/api/me/friends'); ok(r[0] == 200 and n.ask('/api/me/find', {'link': r[1]['link']})[1]['person']['name'] == 'Anna' and b.ask('/api/me/here', {'game': 'go', 'page': 'play'}) == (200, {'waiting': 0, 'friends': False, 'invites': []}), 'but a friend link opens for anyone')
     ok(b.ask('/api/me/set', {'online': False})[1]['online'] is False and b.ask('/api/me/link', {})[1]['link'] != r[1]['link'] and b.ask('/api/me/ask', {'username': 'ana42'}) == (409, {'error': 'yourself'}) and b.ask('/api/me/ask', {'username': 'ana42'}, Sec_Fetch_Site='cross-site')[0] == 403 and b.ask('/api/me/here')[0] == 404, 'choices, a new link, and only from our pages')
     js = open(os.path.join(ROOT, 'js', 'sync.js')).read(); names = lambda k: set(re.findall(r"'([\w-]+)'", re.search(rf'const {k} = \[(.*?)\]', js)[1]))
     ok(names('FINISHED') == T.FINISHED and names('SETTINGS') == T.SETTINGS and names('SOLVED') == T.SOLVED and T.PLAYED == {'played'} and f"'played'" in js, 'the browser and the server keep the same things')
@@ -286,6 +286,97 @@ with tempfile.TemporaryDirectory() as d:
     open(os.path.join(d, 'resend.key'), 'w').write('re_test_1234567890'); open(os.path.join(d, 'accounts.db'), 'w').write('not a database at all, sadly' * 50)
     p, port = serve(d); b = Browser(port)
     ok(b.ask('/api/me/')[0] == 503 and b.ask('/')[0] == 200, 'a damaged file stops accounts and nothing else')
+    p.terminate(); p.wait(10)
+
+# playing friends: invitations, who is at the table, and results. Cy is a stranger, Di and Ana have fallen out
+class Seats(T.NoTables):
+    now, ever = {}, {}  # table -> {browser: account}
+    def at(self, room, person): return person in self.now.get(room, {}).values()
+    def who(self, room, peer, person): return self.ever.get(room, {}).get(peer)
+    def sit(self, room, **who): self.now[room] = who; self.ever.setdefault(room, {}).update(who)
+with tempfile.TemporaryDirectory() as d:
+    now = [1798000000.0]; a = T.Accounts(d, lambda *_: None, lambda: now[0]); t = a.tables = Seats()
+    with a.db:
+        for i, n in enumerate(('ana', 'bo', 'cy', 'di'), 1):
+            a.db.execute("INSERT INTO people (mail, username, handle, name, picture, since) VALUES (?, ?, ?, ?, 'boat', '2026-12')", (n, n, n, n.title()))
+        a.db.executemany('INSERT INTO friends VALUES (?, ?)', [(1, 2), (2, 1), (1, 4), (4, 1)])
+    ana, bo, cy, di = 1, 2, 3, 4
+    got = lambda who: [(i['username'], i['game'], i['room']) for i in a.here(who, {})['invites']]
+    inv = lambda who, to, game='go', room='AAAAA': a.invite(who, 'invite', {'username': to, 'game': game, 'room': room})
+    ok(why(inv, ana, 'bo') == 'table', 'only to a table you are at')
+    t.sit('AAAAA', a=ana)
+    ok([why(inv, ana, 'cy'), why(inv, ana, 'nobody1'), why(inv, ana, 'ana'), why(inv, ana, 'bo', '<b>'), why(inv, ana, 'bo', 'go', '../..'), why(inv, ana, 'bo', ['go']), why(inv, ana, None)] == ['nobody', 'nobody', 'nobody', 'table', 'table', 'table', 'nobody'], 'only friends, and only our games and tables')
+    inv(ana, 'bo'); ok(got(bo) == [('ana', 'go', 'AAAAA')] and got(di) == got(cy) == got(ana) == [] and a.company(ana)['friends'][0]['invited'] == 'yes', 'the friend is told, and nobody else')
+    t.now['AAAAA'] = {}; ok(got(bo) == [], 'not while the table is empty'); t.sit('AAAAA', a=ana); ok(len(got(bo)) == 1, 'and again after a reload')
+    a.invite(bo, 'decline', {'username': 'ana'}); a.invite(ana, 'uninvite', {}); inv(ana, 'bo'); ok(got(bo) == [] and a.company(ana)['friends'][0]['invited'] == 'no', 'after a no they are left alone, and the other sees it')
+    now[0] += 601; inv(ana, 'bo'); ok(len(got(bo)) == 1, 'for ten minutes'); now[0] += 601; ok(got(bo) == [], 'an invitation runs out')
+    inv(ana, 'bo'); a.invite(ana, 'uninvite', {}); ok(got(bo) == [], 'taken back')
+    inv(ana, 'bo'); t.sit('AAAAA', a=ana, b=bo); ok(got(bo) == [], 'done with once you are at the table'); t.sit('AAAAA', a=ana)
+    inv(ana, 'bo'); inv(ana, 'di'); a.befriend(di, 'block', {'username': 'ana'}); ok(got(di) == [] and got(bo) and why(inv, ana, 'di') == 'nobody', 'blocking ends it')
+    now[0] += 700; ok([why(inv, ana, 'bo') for _ in range(21)][-1] == 'slow', 'twenty in ten minutes')
+    # who is who
+    t.sit('BBBBB', a=ana, b=bo, c=cy, d=di)
+    f = a.faces({'a': ana, 'b': bo, 'c': cy, 'd': di, 'x': None, 'z': 99})
+    ok(f['a'] == {'b': {'name': 'Bo', 'picture': 'boat', 'how': 'friend', 'username': 'bo'}, 'c': {'name': 'Cy', 'picture': 'boat', 'how': 'none'}}, 'friends by username, others by name, and somebody who has blocked you like anyone without an account')
+    ok('a' not in f['d'] and set(f['x']) == set(f['z']) == {'a', 'b', 'c', 'd'} and all(set(c) == {'name', 'picture'} for c in f['x'].values()), 'and without an account you see name and picture')
+    peer = lambda who, what, p, room='BBBBB', **k: a.befriend(who, what, {'room': room, 'peer': p, **k})
+    a.choose(cy, {'findable': False}); peer(ana, 'ask', 'c')
+    ok(a.faces({'a': ana, 'c': cy}) == {'a': {'c': {'name': 'Cy', 'picture': 'boat', 'how': 'asked'}}, 'c': {'a': {'name': 'Ana', 'picture': 'boat', 'how': 'asks'}}}, 'ask somebody at the table')
+    ok(a.company(ana)['asked'] == [{'username': '', 'name': 'Cy', 'picture': 'boat'}] and 'cy' not in json.dumps(a.data(ana)['people']) and why(peer, bo, 'block', 'c') == 'nobody', 'without learning a username they keep to themselves')
+    peer(cy, 'answer', 'a', yes=True); ok(a.faces({'a': ana, 'c': cy})['a']['c'] == {'name': 'Cy', 'picture': 'boat', 'how': 'friend', 'username': 'cy'}, 'and they say yes')
+    ok([why(peer, bo, 'ask', p, r) for p, r in (('q', 'BBBBB'), ('c', 'AAAAA'), (None, 'BBBBB'), ('c', None), (['c'], 'BBBBB'), ('b', 'BBBBB'))] == ['nobody'] * 5 + ['yourself'] and why(peer, ana, 'ask', 'd') == 'nobody', 'nobody else that way')
+    # results
+    said = lambda who, p, won, i='1', room='BBBBB', game='go': a.result(who, {'room': room, 'game': game, 'id': i, 'with': [[p, won]]})
+    both = lambda who, u: next(f['together'] for f in a.company(who)['friends'] if f['username'] == u)
+    said(ana, 'b', 'me'); ok(both(ana, 'bo') == [], 'one report is not enough'); said(ana, 'b', 'me'); ok(both(ana, 'bo') == [], 'nor the same one twice')
+    said(bo, 'a', 'them'); ok(both(ana, 'bo') == [{'game': 'go', 'won': 1, 'lost': 0, 'neither': 0}] and both(bo, 'ana') == [{'game': 'go', 'won': 0, 'lost': 1, 'neither': 0}], 'both say so, and it is kept')
+    said(ana, 'b', 'me'); said(bo, 'a', 'them'); ok(both(ana, 'bo')[0]['won'] == 1, 'once')
+    said(ana, 'b', 'me', '2'); said(bo, 'a', 'me', '2'); said(ana, 'b', 'me', '3'); now[0] += 601; said(bo, 'a', 'them', '3'); ok(both(ana, 'bo')[0]['won'] == 1, 'not if they disagree, or much later')
+    said(ana, 'b', '', '4'); said(bo, 'a', '', '4'); said(bo, 'a', 'me', '5', game='chess'); said(ana, 'b', 'them', '5', game='chess'); ok(both(ana, 'bo') == [{'game': 'go', 'won': 1, 'lost': 0, 'neither': 1}, {'game': 'chess', 'won': 0, 'lost': 1, 'neither': 0}], 'draws, and each game by itself')
+    said(bo, 'c', 'me', '6'); said(cy, 'b', 'them', '6'); ok(a.one('SELECT COUNT(*) FROM together')[0] == 3, 'only between friends')
+    t.now['BBBBB'] = {'b': bo}; said(ana, 'b', 'me', '7'); said(bo, 'a', 'them', '7'); ok(both(ana, 'bo')[0]['won'] == 1, 'only from the table')
+    ok([why(a.result, ana, m) for m in ({}, {'room': 'BBBBB', 'game': 'go', 'id': '1', 'with': [['b']]}, {'room': 'BBBBB', 'game': 'go', 'id': 1, 'with': []}, {'room': 'BBBBB', 'game': 'x', 'id': '1', 'with': []}, {'room': 'BBBBB', 'game': 'go', 'id': '1', 'with': [['b', 'us']]}, {'room': 'BBBBB', 'game': 'go', 'id': '1', 'with': [['b', 'me']] * 4})] == ['bad message'] * 6, 'nonsense')
+    ok([(g['with'], g['game'], g['won by']) for g in a.data(bo)['games with friends']].count(('ana', 'chess', 'you')) == 1 and len(a.data(bo)['games with friends']) == 3, 'the download')
+    a.befriend(bo, 'unfriend', {'username': 'ana'}); ok(a.one('SELECT COUNT(*) FROM together')[0] == 0, 'gone with the friendship')
+
+# two browsers and a real table
+with tempfile.TemporaryDirectory() as d:
+    p, port = serve(d, '--show-codes'); lines = queue.Queue(); threading.Thread(target=lambda: [lines.put(l) for l in p.stdout], daemon=True).start()
+    def code():
+        while not (m := re.search(r'code: (\d{6})', lines.get(timeout=5))): pass
+        return m[1]
+    def join(name):
+        b = Browser(port); b.ask('/api/me/code', {'email': f'{name}@example.com'}); b.ask('/api/me/in', {'code': code()}); b.ask('/api/me/new', {'name': name.title(), 'username': name, 'picture': 'boat', 'age': True}); return b
+    def sit(b, room, key, **h):
+        r = urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{room}/events?key={key * 28}', headers={'Cookie': '; '.join(f'{k}={v}' for k, v in b.jar.items()), 'Sec-Fetch-Site': 'same-origin', **h})
+        s = urllib.request.urlopen(r, timeout=5); heard = []
+        threading.Thread(target=lambda: [heard.append(json.loads(l[6:])) for l in s if l.startswith(b'data: ')], daemon=True).start()
+        return heard
+    ana, bo = join('ana'), join('bob'); link = ana.ask('/api/me/friends')[1]['link']
+    A = sit(ana, 'CCCCC', 'a'); B = sit(bo, 'CCCCC', 'b'); time.sleep(.4)
+    ida, idb = A[0]['you'], B[0]['you']
+    ok([m for m in A if 'who' in m][-1] == {'who': {idb: {'name': 'Bob', 'picture': 'boat', 'how': 'none'}}}, 'the server says who sits opposite')
+    ok(bo.ask('/api/me/ask', {'room': 'CCCCC', 'peer': ida})[0] == 200, 'asked from the table'); time.sleep(.2); ok(A[-1]['who'][idb]['how'] == 'asks' and B[-1]['who'][ida]['how'] == 'asked', 'both see it at once')
+    ana.ask('/api/me/answer', {'room': 'CCCCC', 'peer': idb, 'yes': True}); time.sleep(.2); ok(A[-1]['who'][idb].get('username') == 'bob', 'and the answer')
+    X = sit(ana, 'DDDDD', 'x', **{'Sec-Fetch-Site': 'same-site'}); Y = sit(Browser(port), 'DDDDD', 'y'); time.sleep(.3); ok(not any('who' in m for m in X + Y), 'nobody is named by a page that is not ours')
+    X = sit(ana, 'EEEEE', 'p'); time.sleep(.2); ok(ana.ask('/api/me/invite', {'username': 'bob', 'game': 'chess', 'room': 'EEEEE'})[0] == 200 and bo.ask('/api/me/here', {})[1]['invites'] == [{'username': 'ana', 'name': 'Ana', 'picture': 'boat', 'game': 'chess', 'room': 'EEEEE'}], 'an invitation to a real table')
+    for b, o, w in ((ana, idb, 'me'), (bo, ida, 'them')): b.ask('/api/me/result', {'room': 'CCCCC', 'game': 'chess', 'id': '0', 'with': [[o, w]]})
+    ok(ana.ask('/api/me/friends')[1]['friends'][0]['together'] == [{'game': 'chess', 'won': 1, 'lost': 0, 'neither': 0}], 'and a result')
+    def gone(b, room, key):
+        r = urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{room}/events?key={key * 28}', headers={'Cookie': '; '.join(f'{k}={v}' for k, v in b.jar.items()), 'Sec-Fetch-Site': 'same-origin'})
+        s = urllib.request.urlopen(r, timeout=5); y = [json.loads(s.readline()[6:]), s.readline()][0]; urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{room}/leave?key={key * 28}&stream={y["stream"]}', b'')); return y['you']
+    H = sit(Browser(port), 'HHHHH', 'h'); time.sleep(.2); left = gone(bo, 'HHHHH', 'i'); time.sleep(2.4); N = sit(ana, 'HHHHH', 'j'); time.sleep(.3)
+    ok(left not in H[-1]['who'] or H[-1]['who'][left]['name'] == 'Bob', 'whoever was there with them may still know them'); ok(left not in N[1]['peers'] and N[-1]['who'] == {} and ana.ask('/api/me/ask', {'room': 'HHHHH', 'peer': left})[0] == 404, 'but not somebody who came later')
+    # many people at once, and nothing gets stuck
+    done = []
+    def busy(b, room, key):
+        for i in range(12):
+            try: sit(b, room, key)
+            except urllib.error.HTTPError: pass  # told to slow down
+            b.ask('/api/me/here', {}); b.ask('/api/me/friends')
+        done.append(1)
+    th = [threading.Thread(target=busy, args=(b, r, k)) for b, r, k in ((ana, 'FFFFF', 'a'), (bo, 'FFFFF', 'b'), (ana, 'GGGGG', 'c'), (bo, 'GGGGG', 'd'))]
+    [x.start() for x in th]; [x.join(20) for x in th]; ok(len(done) == 4, 'nothing waits for ever')
     p.terminate(); p.wait(10)
 
 # what Resend is sent, without sending anything

@@ -53,11 +53,13 @@ const mp = {
       if (saved) { this.code = code; this.join(cleanName(saved.name) || 'Player'); return; } // back after a reload, or from another page
       if (code) {
         this.code = code;
+        if (net.joining(code)) { this.join(net.account().name); return; }
         net.back('ts-mahjong-table', code).then(old => {
           if (old) { kept.keepTable(old); this.join(cleanName(old.name) || 'Player'); } else { this.linked = true; this.mode = 'join'; this.render(); }
         });
         return;
       }
+      if (net.meeting()) { this.create(); return; }
       if (kept.solo(ending.back())) { this.solo(false, ending.back()); return; }
       this.render();
     }
@@ -65,7 +67,7 @@ const mp = {
 
   myName() {
     const input = document.getElementById('mp-name');
-    const name = cleanName(input ? input.value : kept.name()) || 'Player';
+    const name = cleanName(input ? input.value : net.account() ? net.account().name : kept.name()) || 'Player';
     if (input) kept.keepName(name);
     return name;
   },
@@ -81,6 +83,7 @@ const mp = {
   },
 
   setNote(text) {
+    this.panel();
     this.note = text || '';
     const el = document.getElementById('net-note');
     el.textContent = this.note;
@@ -138,10 +141,23 @@ const mp = {
     net.join(this.code, {
       onOpen: () => { this.needHello = true; },
       onRoster: () => this.onRoster(),
+      onWho: () => { this.render(); this.panel(); if (this.mode === 'playing' && ui.state && ui.state.gameOver) ui.renderBoard(ui.state); },
       onMessage: (from, data) => this.onMessage(from, data),
     }, was);
   },
 
+  // Tell the server how the game ended. Every browser has the same scores, so they name the game
+  report(v) {
+    if (this.mode !== 'playing') return;
+    const s = v.scores, me = ui.seat;
+    net.friends('result', s.join(' '), this.seats.map((p, i) => [i === me || p.away ? null : p.cid, s[me] === s[i] ? '' : s[me] > s[i] ? 'me' : 'them']).filter(([cid]) => cid));
+  },
+  // Who is at the table with you, under the coach, and Add friend at the end
+  panel() {
+    const el = document.getElementById('at-table'), on = this.mode === 'playing' && net.account();
+    const html = !on ? '' : this.seats.filter(s => s.cid && s.cid !== net.id).map(s => `<li><span>${esc(net.called(s.cid, s.name))}</span>${net.friends('face', s.cid)}</li>`).join('');
+    if (el.dataset.now !== html) { el.innerHTML = html && `<h3>At the table</h3><ul>${html}</ul>`; el.dataset.now = html; }
+  },
   async leave() {
     if (this.mode === 'playing' && !this.closed && !(ui.state && ui.state.gameOver)) {
       const text = this.hosting ? 'You opened this table, so the game ends for everyone.' : 'The computer will play your tiles from here.';
@@ -236,6 +252,7 @@ const mp = {
     this.started = true;
     this.mode = 'playing';
     this.tellLobby();
+    net.friends('over');
     this.showTable(true);
     ui.startGame({
       rounds: ROUNDS,
@@ -353,6 +370,7 @@ const mp = {
 
   // ---- drawing the start screen and the lobby ----
   nameField() {
+    if (net.account()) return '';
     const saved = esc(kept.name());
     return `<label class="field">Your name
       <input id="mp-name" maxlength="16" autocomplete="nickname" value="${saved}" placeholder="Player"></label>`;
@@ -375,7 +393,7 @@ const mp = {
     } else if (this.mode === 'join') {
       html = `<form class="lobby-card lk-paper">
         <h1>Join table ${this.code}</h1>
-        <p>A friend has invited you to their table. Pick a name and take a seat.</p>
+        <p>A friend has invited you to their table. ${net.account() ? 'T' : 'Pick a name and t'}ake a seat.</p>
         ${this.nameField()}
         <div class="lobby-actions">
           <button type="submit" class="lk-btn primary">Join the table</button>
@@ -386,13 +404,14 @@ const mp = {
       const hostSeat = this.seats.find(s => s.cid && s.cid === net.host);
       const seats = this.seats.map(s => {
         const tag = !s.cid ? 'computer' : s.cid === net.id ? 'you' : s.away ? 'away' : s.cid === net.host ? 'host' : '';
-        return `<li class="${s.cid ? 'person' : 'bot'}"><span>${esc(s.name)}</span>${tag ? `<small>${tag}</small>` : ''}</li>`;
+        return `<li class="${s.cid ? 'person' : 'bot'}"><span>${esc(net.called(s.cid, s.name))}${s.cid === net.id ? '' : net.friends('mark', s.cid)}</span>${tag ? `<small>${tag}</small>` : ''}</li>`;
       }).join('');
       const body = !this.seats.length
         ? `<p>${net.peers.length ? 'Waiting for the host to come back to the table…' : 'Connecting…'}</p>
              <div class="lobby-actions"><button type="button" class="lk-btn" data-mp="leave">Leave the table</button></div>`
         : `<ul class="seat-list">${seats}</ul>` + (this.hosting
-          ? `${this.linked && this.seats.filter(s => s.cid).length < 2 ? '<p class="hint">Nobody else is here yet. If your friend has closed the table, ask them for a new link.</p>' : ''}<p class="hint">Send this link to your friends. They take a seat as soon as they open it.</p>
+          ? `${this.linked && this.seats.filter(s => s.cid).length < 2 ? '<p class="hint">Nobody else is here yet. If your friend has closed the table, ask them for a new link.</p>' : ''}<p class="hint">${net.account() ? 'Invite friends who are here, or send them this link' : 'Send this link to your friends'}. They take a seat as soon as they open it.</p>
+             <div data-friends></div>
              <div class="share"><input readonly value="${esc(this.link())}" aria-label="Link to this table" onfocus="this.select()">
                <button type="button" class="lk-btn" data-mp="copy">Copy link</button></div>
              <p class="hint">The game runs in this tab, so keep it open and in front while you play.</p>
@@ -406,6 +425,9 @@ const mp = {
     } else {
       html = '';
     }
+    if (this.html === html) { net.friends('fill'); return; } // leave it alone while someone is using it
+    this.html = html;
     this.el.innerHTML = html;
+    net.friends('fill');
   },
 };

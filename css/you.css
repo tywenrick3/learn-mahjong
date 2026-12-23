@@ -93,3 +93,5 @@ fieldset.yo-field { border: 0; padding: 0; min-width: 0; }
 }
 @media (max-height: 480px) and (min-width: 561px) { .yo-scene { height: 60px; } .yo-sign { min-height: 0; } }
 @media (prefers-reduced-motion: reduce) { body, .yo-top { transition: none; } }
+.yo-card ul { list-style: none; padding: 0; margin: 4px 0 0; line-height: 1.5; }
+.yo-which form { display: grid; grid-template-columns: 1fr 1fr; }

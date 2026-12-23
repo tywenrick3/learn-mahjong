@@ -10,7 +10,7 @@ const friends = {
   link() { return `${location.origin}${location.pathname}?room=${this.code}`; },
   myName() { return store.get('ts-name') || ''; },
   other() { const t = this.table; return t && t.t && t.me >= 0 ? t.t.seats[1 - t.me] : null; },
-  name() { const s = this.other(); return s ? s.name : 'Your friend'; },
+  name() { const s = this.other(); return s ? net.called(s.cid, s.name) : 'Your friend'; },
 
   // Opened by a link? Then the invitation comes first, or the table itself after a reload
   // or a look at another page.
@@ -20,6 +20,7 @@ const friends = {
     this.code = code;
     ui.backdrop();
     if (saved) this.sit(saved.name, saved.table);
+    else if (net.joining(code)) this.sit(net.account().name);
     else net.back('ts-bg-table', code).then(old => { if (old) this.sit(old.name, old.table); else { this.linked = true; this.show('join'); } });
     return true;
   },
@@ -60,6 +61,7 @@ const friends = {
     if (t !== this.table) return;
     if (this.table) this.table.stop();
     net.leave();
+    net.wanted = null;
     this.table = this.code = null;
     net.keep('ts-bg-table', null);
     history.replaceState(null, '', location.pathname);
@@ -73,30 +75,32 @@ const friends = {
   show(card) {
     const el = $('invite'), t = this.table;
     this.card = card;
-    const name = `<label>Your name <input id="friend-name" maxlength="16" autocomplete="nickname" placeholder="Player"></label>`;
+    const name = net.account() ? '' : `<label>Your name <input id="friend-name" maxlength="16" autocomplete="nickname" placeholder="Player"></label>`;
     const cancel = label => `<button type="button" class="lk-btn" data-do="leaveTable">${label}</button>`;
     let html = '';
     if (card === 'invite') html = `<h2>Play a friend</h2><p>Open a table and send your friend the link. Your game against the computer is kept for later.</p>
       <form>${name}<label class="tick"><input type="checkbox" id="friend-cube"> Play for points, with the doubling cube</label><div class="bg-buttons"><button class="lk-btn primary">Open a table</button>${cancel('Cancel')}</div></form>`;
-    if (card === 'join') html = `<h2>A friend has invited you</h2><p>Pick a name and take your place at the board.</p>
+    if (card === 'join') html = `<h2>A friend has invited you</h2><p>${net.account() ? 'T' : 'Pick a name and t'}ake your place at the board.</p>
       <form>${name}<div class="bg-buttons"><button class="lk-btn primary">Join the game</button>${cancel('Play the computer')}</div></form>`;
     if (card === 'wait') html = t.full ? `<h2>This table is full</h2><p>Two people are already playing here. Ask your friend for a new link, or open a table of your own.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
       : t.knocking ? `<h2>Asking to join…</h2><p>A game is under way and one player has dropped out. The other player can let you take their place.</p><div class="bg-buttons">${cancel('Cancel')}</div>`
       : t.t && !t.down && this.linked ? `<h2>Nobody else is here yet</h2><p>The game starts when your friend is back at the table. If they have closed it, ask them for a new link.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
-      : t.t && !t.down ? `<h2>Waiting for your friend</h2><p>Send them this link. The game starts as soon as they join.</p>
+      : t.t && !t.down ? `<h2>Waiting for your friend</h2><p>${net.account() ? 'Invite a friend who is here, or send them this link' : 'Send them this link'}. The game starts as soon as they join.</p><div data-friends></div>
         <label>Link to this table <input readonly value="${this.link()}"></label>
         <div class="bg-buttons"><button type="button" class="lk-btn primary" data-copy>Copy link</button>${cancel('Cancel')}</div>`
         : `<h2>Finding the table…</h2><p>This takes a moment.</p><div class="bg-buttons">${cancel('Cancel')}</div>`;
-    if (html === this.html) return; // leave it alone while someone is using it
+    if (!card) net.friends('over');
+    if (html === this.html) { net.friends('fill'); return; } // leave it alone while someone is using it
     this.html = html;
     el.innerHTML = html && `<div class="lk-paper" role="dialog" aria-label="Play a friend">${html}</div>`;
+    net.friends('fill');
     const input = $('friend-name'), form = el.querySelector('form'), copy = el.querySelector('[data-copy]');
     if (input) { input.value = this.myName(); input.focus({ preventScroll: true }); }
     if ($('friend-cube')) $('friend-cube').checked = $('cube').checked; // as you play the computer
     if (form) form.addEventListener('submit', e => {
       e.preventDefault();
-      const mine = input.value.trim() || 'Player';
-      store.set('ts-name', mine);
+      const mine = input ? input.value.trim() || 'Player' : net.account().name;
+      if (input) store.set('ts-name', mine);
       const cubed = card === 'invite' && $('friend-cube').checked;
       if (card === 'invite') {
         const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -126,13 +130,13 @@ const friends = {
       ? `<p><strong>${them} offers to double.</strong> Take it, and you play on for ${coach.points(g.stake * 2)}. The cube becomes yours, so only you can double next. Give up, and you lose ${coach.points(g.stake)} now.</p>` : '';
     const score = mine + theirs ? `${t.t.cubed ? 'Points' : 'Games won'}: you ${mine}, ${them} ${theirs}.` : 'First game.';
     const rule = t.t.cubed && !asked ? ' You are playing with the doubling cube. It shows what this game is worth, and you can offer to double before you roll.' : '';
-    return `<h2>Playing ${them}</h2>${knock || place}${asked}<p>${score}${rule} There is no coach when you play a friend.</p>`;
+    return `<h2>Playing ${them}</h2>${net.friends('face', this.other().cid)}${knock || place}${asked}<p>${score}${rule} There is no coach when you play a friend.</p>`;
   },
 
   again() {
     const t = this.table, [mine, theirs] = [t.t.again[t.me], t.t.again[1 - t.me]];
     return { note: mine ? `<p>Waiting for ${this.name()} to say yes…</p>` : theirs ? `<p><strong>${this.name()} wants to play again.</strong></p>` : '',
-      button: mine ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>' };
+      button: `${mine ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>'}${net.friends('after', [this.other().cid])}` };
   },
 };
 

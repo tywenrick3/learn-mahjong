@@ -35,16 +35,18 @@ const people = {
 
   // Your games on every device, and your friends, once you are signed in
   more() {
-    for (const name of ['sync', 'company']) {
+    for (const name of ['sync', 'company', 'invites']) {
       if (document.querySelector(`script[src*="js/${name}.js"]`)) continue;
       const s = document.createElement('script');
       s.src = `${this.root}js/${name}.js${this.version}`;
+      s.async = false; // in this order
       document.head.append(s);
     }
   },
 
   // A dot on the button while friend requests wait for an answer
   waiting: 0,
+  invites: [], // friends who want to play now, as the server last said
   mark() {
     const a = document.querySelector('.lk-you'), n = this.me ? this.waiting : 0;
     if (!a) return;

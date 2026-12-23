@@ -68,6 +68,7 @@ const ui = {
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.rolling) dice.clear(); });
     if (friends.arrive()) return; // came by a friend's link
     this.solo(ending.back());
+    if (net.meeting()) friends.invite();
   },
 
   // Back to the game against the computer, where you left it. again: a finished one too, to go on reading its result
@@ -560,6 +561,7 @@ const ui = {
     if (this.game.phase !== 'over') return;
     this.due = true;
     counting.played();
+    if (this.table) net.friends('result', this.table.t.id, [[friends.other().cid, this.game.result.winner === this.me ? 'me' : 'them']]);
     if (!this.table) counting.ended('solo');
     if (this.game.cubed && !this.table) { // points add up from game to game
       const score = this.score();

@@ -54,14 +54,16 @@
   const day = d => { const then = new Date(`${d}T12:00`), n = Math.round((new Date().setHours(12, 0, 0, 0) - then) / 864e5); return n < 1 ? 'today' : n === 1 ? 'yesterday' : `on ${then.toLocaleDateString('en', { day: 'numeric', month: 'long' })}`; };
   const doing = f => (f.here ? (GAMES[f.game] ? `${f.page === 'learn' ? 'Learning' : 'Playing'} ${GAMES[f.game].toLowerCase().replace(/^go$/, 'Go')}` : 'On the site now') : f.last ? `Last here ${day(f.last)}` : `@${f.username}`);
   const most = l => (l || []).filter(g => GAMES[g.game]).map(g => GAMES[g.game]).join(', ');
+  const tally = f => (f.together || []).filter(g => GAMES[g.game]).map(g => `${GAMES[g.game]}: ${[g.won && `you won ${g.won}`, g.lost && `${f.name} won ${g.lost}`, g.neither && `${g.neither} ${g.game === 'mahjong' || g.game === 'durak' ? 'with neither ahead' : 'drawn'}`].filter(Boolean).join(', ')}`);
+  const invite = f => (f.here ? `<button type="button" class="lk-btn" data-do="play" data-who="${clean(f.username)}" aria-label="Invite ${clean(f.name)}">Invite</button>` : '');
   const person = (f, line, more = '') => `<li><span class="${f.here ? 'here' : ''}">${pictures.draw(f.picture)}</span><button type="button" class="name" data-do="open" data-who="${clean(f.username)}"><strong>${clean(f.name)}</strong><span>${clean(line)}</span></button>${more}</li>`;
   const answers = f => `<span class="yo-buttons"><button type="button" class="lk-btn primary" data-do="yes" data-who="${clean(f.username)}">Yes</button><button type="button" class="lk-btn" data-do="no" data-who="${clean(f.username)}">No</button></span>`;
   const company_ = () => {
     const { me } = page;
     if (!me.friends) return page.alone ? `<section><h2>Friends</h2><p>${OFFLINE}</p></section>` : '';
     return `${me.asks.length ? `<section><h2>Friend requests</h2><ul class="yo-list">${me.asks.map(f => person(f, `@${f.username} would like to be friends`, answers(f))).join('')}</ul></section>` : ''}
-      <section><h2>Friends</h2>${me.friends.length ? `<ul class="yo-list">${me.friends.map(f => person(f, doing(f))).join('')}</ul>` : '<p>You have not added anyone yet. Send someone your friend link, or look them up by username.</p>'}
-      ${me.asked.length ? `<p class="yo-asked">Waiting for an answer from ${me.asked.map(f => `${clean(f.name)} (@${clean(f.username)})`).join(', ')}.</p>` : ''}</section>`;
+      <section><h2>Friends</h2>${me.friends.length ? `<ul class="yo-list">${me.friends.map(f => person(f, doing(f), invite(f))).join('')}</ul>` : '<p>You have not added anyone yet. Send someone your friend link, or look them up by username.</p>'}
+      ${me.asked.length ? `<p class="yo-asked">Waiting for an answer from ${me.asked.map(f => `${clean(f.name)}${f.username ? ` (@${clean(f.username)})` : ''}`).join(', ')}.</p>` : ''}</section>`;
   };
   // Only what has changed is drawn again, so that nothing moves under your finger
   function redraw() {
@@ -92,13 +94,13 @@
   const change = async (what, m) => { know(await people.ask(what, m)); if (what !== 'answer') render(); };
 
   // Somebody's card, with things to do. Resolves to what was pressed, or '' if it was closed
-  function card(f, line, buttons) {
+  function card(f, line, buttons, look = '') {
     return new Promise(done => {
       const d = document.createElement('dialog');
-      d.className = 'lk-ask lk-paper yo-card';
+      d.className = `lk-ask lk-paper yo-card ${look}`;
       d.setAttribute('aria-label', f.name);
-      d.innerHTML = `<div class="yo-face">${pictures.draw(f.picture)}<div><h2>${clean(f.name)}</h2><p>@${clean(f.username)}</p></div></div>${line.filter(Boolean).map(l => `<p>${clean(l)}</p>`).join('')}
-        <form method="dialog">${buttons.map(([value, label], i) => `<button class="lk-btn ${i ? '' : 'primary'}" value="${value}">${label}</button>`).join('')}</form>`;
+      d.innerHTML = `<div class="yo-face">${pictures.draw(f.picture)}<div><h2>${clean(f.name)}</h2><p>@${clean(f.username)}</p></div></div>${line.filter(l => l && l.length).map(l => (Array.isArray(l) ? `<ul>${l.map(x => `<li>${clean(x)}</li>`).join('')}</ul>` : `<p>${clean(l)}</p>`)).join('')}
+        <form method="dialog">${buttons.filter(Boolean).map(([value, label], i) => `<button class="lk-btn ${i || look ? '' : 'primary'}" value="${value}">${label}</button>`).join('')}</form>`;
       d.addEventListener('close', () => { d.remove(); done(d.returnValue); });
       document.body.append(d);
       d.showModal();
@@ -111,13 +113,14 @@
   // how: what you are to each other, as the server says
   async function show(f, how) {
     const CARD = {
-      friend: [[doing(f) !== `@${f.username}` && doing(f), most(f.favourites) && `Plays most: ${most(f.favourites)}`], [['', 'Close'], ['unfriend', 'Remove friend'], ['block', 'Block']]],
+      friend: [[doing(f) !== `@${f.username}` && doing(f), most(f.favourites) && `Plays most: ${most(f.favourites)}`, tally(f).length && 'Games you two have finished', tally(f)], [f.here ? ['play', 'Invite to a game'] : null, ['', 'Close'], ['unfriend', 'Remove friend'], ['block', 'Block']]],
       asks: [['They would like to be friends.'], [['yes', 'Yes, be friends'], ['no', 'No'], ['block', 'Block']]],
       asked: [['You have asked to be friends. They have not answered yet.'], [['', 'Close']]],
       none: [[], [['ask', 'Ask to be friends'], ['', 'Close'], ['block', 'Block']]],
       blocked: [['You have blocked them.'], [['unblock', 'Unblock'], ['', 'Close']]],
       you: [['This is you.'], [['', 'Close']]],
     }[how], what = await card(f, ...CARD);
+    if (what === 'play') { await DO.play(null, f.username); return; }
     if (!what || (sure[what] && !await sure[what](f))) return;
     if (what === 'yes' || what === 'no') await change('answer', { username: f.username, yes: what === 'yes' });
     else await change(what, { username: f.username });
@@ -217,6 +220,13 @@
     edit: () => { page.editing = true; page.wrong = ''; render('#name'); },
     keep: () => { page.editing = false; render('[data-do=edit]'); },
     open: (_, who) => { const { me } = page, f = me.friends.find(g => g.username === who); return f ? show(f, 'friend') : show(me.asks.find(g => g.username === who), 'asks'); },
+    // Open a table of the game chosen, and invite them from there
+    play: async (_, who) => {
+      const f = page.me.friends.find(g => g.username === who), game = f && await card(f, ['Which game would you like to play?'], Object.entries(GAMES), 'yo-which');
+      if (!game) return;
+      try { sessionStorage.setItem('ts-pressed', JSON.stringify({ meet: f.username })); } catch (err) { /* they press Play a friend there */ }
+      location.href = `${people.root}${game}/`;
+    },
     yes: (_, who) => change('answer', { username: who, yes: true }),
     no: (_, who) => change('answer', { username: who, yes: false }),
     unblock: (_, who) => change('unblock', { username: who }),

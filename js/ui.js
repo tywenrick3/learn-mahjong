@@ -226,7 +226,7 @@ const ui = {
     motion.before();
     const focus = document.activeElement;
     this.whereKeys(board);
-    if (this.state && !this.state.gameOver && engine.gameOver) counting.played();
+    if (this.state && !this.state.gameOver && engine.gameOver) { counting.played(); mp.report(engine); }
     this.state = engine;
     engine.players.forEach(p => { p.name = cleanName(p.name) || 'Player'; });
     const me = this.seat;
@@ -404,7 +404,7 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
     const slow = others(false), quick = others(true);
     if (ready[this.seat]) return `<p class="ready" tabindex="-1" role="status">Waiting for ${list(slow) || 'the others'}.${over ? '' : ' The next round is dealt when everyone is ready, or within a minute.'}</p>`;
     const note = !quick.length ? '' : `<span>${list(quick)} ${over ? 'would like to play again.' : `${are(quick)} ready. The next round is dealt within a minute.`}</span>`;
-    return `<div class="next"><button class="lk-btn primary" data-act="next">${over ? 'Play again' : slow.length || quick.length ? 'Ready for the next round' : 'Deal the next round'}</button>${note}</div>`;
+    return `<div class="next"><button class="lk-btn primary" data-act="next">${over ? 'Play again' : slow.length || quick.length ? 'Ready for the next round' : 'Deal the next round'}</button>${over && this.friends ? net.friends('after', mp.seats.map(s => s.cid).filter(c => c && c !== net.id)) : ''}${note}</div>`;
   },
 
   // After the last round: who came where

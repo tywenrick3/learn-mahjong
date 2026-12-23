@@ -290,6 +290,9 @@ button.tile { cursor: pointer; }
 #coach p:last-child { margin-bottom: 0; }
 #coach-says .lk-btn { min-height: 44px; }
 #coach-more[hidden] { display: none; }
+#at-table { padding: 16px 20px; } #at-table:empty { display: none; } /* friends beside the table; on a small screen the start of the game says who they are */
+#at-table h3 { font: 700 1.1rem/1.25 var(--head); margin-bottom: 6px; } #at-table ul { list-style: none; } #at-table li > span { font-weight: 700; } #at-table .lk-face { margin: 2px 0 8px; }
+@media (max-width: 1120px), (max-height: 480px) { #at-table { display: none; } }
 @media (min-width: 1121px) and (min-height: 481px) { #coach { min-height: 270px; } } /* room for a comment and the tiles you wait for, so that what is below stays put */
 .said { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .said:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }

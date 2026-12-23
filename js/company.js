@@ -14,6 +14,7 @@ const company = (() => {
     try {
       const r = await people.ask('here', { game: page && game, page });
       people.waiting = r.waiting;
+      people.invites = r.invites || [];
       people.mark();
       every = r.friends ? 15000 : 60000; // nobody is looking out for you yet
     } catch (err) { if (err.code === 401) people.check().catch(() => {}); }

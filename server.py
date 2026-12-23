@@ -64,8 +64,9 @@ LEAVE_SECONDS = 2      # a page that says goodbye may only be reloading: wait th
 KEY_RE = re.compile(r'^[A-Za-z0-9]{20,64}$')
 ID_RE = re.compile(r'^[0-9a-f]{16}$')
 
-rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}, 'joins': [window_start, n], 'reconnects': {id: [window_start, n]}}
-lock = threading.Lock()
+rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}, 'joins': [window_start, n], 'reconnects': {id: [window_start, n]}, 'accounts': {id: account}, 'met': {id: those it was here with}}
+lock = threading.Lock()     # may be taken while the accounts are locked, so never ask them anything while holding it
+who_lock = threading.Lock()  # one table at a time is told who is there. Never taken while holding another
 stats = None                # where visits are counted, if they are
 desk = None                 # where people sign in, if they can
 home = None                 # the connection whose visits are not counted: our own
@@ -127,6 +128,40 @@ def push(peer, text):
         peer.drop()
 
 
+class Tables(tablesense_accounts.NoTables):
+    def at(self, room, person):
+        with lock:
+            r = rooms.get(room)
+            return bool(r) and any(r['accounts'].get(p) == person for p in r['peers'])
+
+    def who(self, room, peer, person):
+        with lock:
+            r = rooms.get(room)
+            together = r and any(r['accounts'].get(p) == person for p in r['met'].get(peer, ()))
+            return r['accounts'].get(peer) if together else None
+
+
+def introduce(code):
+    """Tell everyone at a table which of the others are signed in, and as whom."""
+    if not desk:
+        return
+    with who_lock:
+        with lock:
+            room = rooms.get(code)
+            ids = {**dict.fromkeys(room['peers']), **room['accounts']} if room and room['accounts'] else None
+            met = {p: set(m) for p, m in room['met'].items()} if ids else None
+        if not ids:
+            return
+        try:
+            told = desk.accounts.faces(ids, met)
+        except sqlite3.Error:
+            return  # they play on as they would without accounts
+        with lock:
+            for pid, peer in list(rooms.get(code, {}).get('peers', {}).items()):
+                if pid in told:
+                    push(peer, json.dumps({'who': told[pid]}))
+
+
 prints = {}  # file -> (size, time changed, fingerprint)
 
 
@@ -162,6 +197,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     keeps = private = False
+    table = None         # the table that a request about friends came from
 
     def send_head(self):
         # The engines are big. Their addresses have a fingerprint (?h=), and next to each .wasm is a
@@ -228,6 +264,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             status, answer, cookies, headers = desk.answer(self, what, lambda: desk.manage(self, what, key)) if desk and self.command == 'POST' else (404, {'error': 'not found'}, [], {})
         else:
             status, answer, cookies, headers = desk.answer(self, what) if desk else (503, {'error': 'off'}, [], {})
+            if status == 200 and what in ('ask', 'answer') and self.table:
+                introduce(self.table)  # both see at once what has become of it
         body = json.dumps(answer, ensure_ascii=False, indent=2 if headers else None).encode('utf-8', 'replace')
         self.send_response(status)
         self.send_header('Content-Type', 'application/json')
@@ -367,6 +405,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         mine = Peer(self.connection)
         q = mine.q
         q.put_nowait(json.dumps({'you': me, 'stream': mine.name}))  # tell the browser its public id
+        person = None
+        if desk:
+            try:
+                person = desk.person(self) if desk.ours(self) else None
+            except sqlite3.Error:
+                pass
         asked = parse_qs(urlparse(self.path).query)
         host = asked.get('host', [''])[0]  # a guest back before the host
         if 'answers' in asked:
@@ -376,7 +420,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if room is None:
                 if len(rooms) >= MAX_ROOMS:
                     return self.reply(503, {'error': 'too many tables'})
-                room = rooms[code] = {'peers': {}, 'host': host if ID_RE.match(host) else me, 'rate': {}, 'joins': [0.0, 0], 'reconnects': {}}
+                room = rooms[code] = {'peers': {}, 'host': host if ID_RE.match(host) else me, 'rate': {}, 'joins': [0.0, 0], 'reconnects': {}, 'accounts': {}, 'met': {}}
             old = room['peers'].get(me)
             if old is None and len(room['peers']) >= MAX_PEERS:
                 return self.reply(403, {'error': 'table full'})
@@ -398,11 +442,25 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if old is not None:
                 old.drop()  # same browser reconnected: close its earlier stream
             room['peers'][me] = mine
+            if person:
+                room['accounts'].pop(me, None)
+                room['accounts'][me] = person
+                for gone in [p for p in room['accounts'] if p not in room['peers']][:-MAX_PEERS]:
+                    del room['accounts'][gone]  # left long ago
+            else:
+                room['accounts'].pop(me, None)
+            known = {*room['peers'], *room['accounts']}
+            room['met'] = {p: m & known for p, m in room['met'].items() if p in known}
+            for pid in room['peers']:
+                if pid != me:
+                    room['met'].setdefault(me, set()).add(pid)
+                    room['met'].setdefault(pid, set()).add(me)
             text = roster(room)
             # a reconnect changes nothing for the others, so only the newcomer is told
             for other in ([mine] if old is not None else list(room['peers'].values())):
                 push(other, text)
             open_now = len(rooms)
+        introduce(code)
         try:
             if stats and not self.ours():
                 stats.tables(open_now)
@@ -458,6 +516,8 @@ def main():
     if args.show_codes and args.host != '127.0.0.1':
         ap.error('--show-codes is only for this computer')
     desk = tablesense_accounts.open_desk(args.accounts, args.show_codes)
+    if desk:
+        desk.accounts.tables = Tables()
     stats = tablesense_stats.open_stats(args.stats)
     if stats and args.host == '0.0.0.0':  # the real site, not a copy on somebody's computer
         home = tablesense_stats.Home(tablesense_accounts.connection).watch()

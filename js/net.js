@@ -10,6 +10,8 @@ const net = {
   id: null,       // public id the server derives from the key; others see this
   host: null,     // id of the browser running the game
   peers: [],      // ids of everyone connected, including us
+  who: Object.create(null),        // id -> { name, picture, how, username }: the others who are signed in, as the server says
+  wanted: null,   // username of the friend this table is for, if you chose one before opening it
   es: null,
   stream: null,   // names our current connection, for saying goodbye to that one only
   handlers: null,
@@ -45,6 +47,27 @@ const net = {
     return { code: saved && saved.code, saved };
   },
 
+  // ---- people with an account. All of this does nothing for those without ----
+  // Who is signed in here
+  account() { return typeof people === 'undefined' ? null : people.me; },
+  // The name to show for somebody: that of their account, so that nobody can pose as your friend
+  called(id, name) {
+    const f = this.who[id];
+    return f && name !== f.name && !String(name).startsWith(`${f.name} `) ? f.name : name; // a second Ana is called Ana 2
+  },
+  friends(what, ...args) { return typeof invites === 'undefined' ? '' : invites[what](...args); },
+  // What you pressed on the page before this one, { join: code } or { meet: username }. Kept in this
+  // tab and used once: an address alone, from anywhere, must not seat you or invite anybody
+  pressed: null,
+  // Came from an invitation on the site: take your place at once
+  joining(code) { return Boolean(this.account() && this.pressed && this.pressed.join === code); },
+  // Came from the You page to play one friend
+  meeting() {
+    if (!this.account() || !this.pressed || !this.pressed.meet) return false;
+    this.wanted = this.pressed.meet;
+    return true;
+  },
+
   // What the game keeps about the table, or null to forget it. The browser has a copy too,
   // so that the same link still leads back to your place after the tab was closed.
   keep(key, data) {
@@ -65,7 +88,7 @@ const net = {
     return last.data;
   },
 
-  // handlers: { onOpen(), onRoster(), onMessage(from, data), onDown() }
+  // handlers: { onOpen(), onRoster(), onMessage(from, data), onDown(), onWho() }
   // was: who ran the game when we were last here. If everyone left, the table waits for them.
   join(code, handlers, was = null) {
     this.leave();
@@ -105,6 +128,9 @@ const net = {
         this.peers = m.peers;
         this.host = m.host;
         handlers.onRoster && handlers.onRoster();
+      } else if (m.who) {
+        this.who = Object.assign(Object.create(null), m.who); // looked up by ids that other browsers send
+        if (handlers.onWho) handlers.onWho();
       } else if (m.from) {
         handlers.onMessage && handlers.onMessage(m.from, m.data);
       }
@@ -138,6 +164,7 @@ const net = {
     this.es = null;
     this.outbox = [];
     this.peers = [];
+    this.who = Object.create(null);
     this.host = null;
   },
 
@@ -170,6 +197,7 @@ const net = {
 };
 
 if (typeof window !== 'undefined') {
+  try { net.pressed = JSON.parse(sessionStorage.getItem('ts-pressed')); sessionStorage.removeItem('ts-pressed'); } catch (err) { /* off */ }
   window.addEventListener('pagehide', () => net.bye());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) net.check(); });
   setInterval(() => net.check(), 4000);

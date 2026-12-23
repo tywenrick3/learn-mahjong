@@ -43,6 +43,7 @@
         onOpen: () => { this.greet = true; },
         onDown: () => { this.down = true; this.view.refresh(); },
         onRoster: () => this.roster(),
+        onWho: () => { if (!this.gone) this.view.refresh(); },
         onMessage: (from, m) => { if (m && m.type === 'bg') this.queue = this.queue.then(() => this.hear(from, m)).catch(err => console.error(err)); },
       };
     }

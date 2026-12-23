@@ -17,6 +17,7 @@ const game = {
     bots: coach.PEOPLE,
     first: o => o.teams ? [2, 1, 3] : [1, 2, 3], // the first friend to come is your partner
     side: (v, i) => v.teams && i !== v.me && i % 2 === v.me % 2 ? 'partner' : '',
+    beat: (v, i) => v.fool === null || (v.teams && i % 2 === v.me % 2) ? null : v.teams ? !durak.together(v, v.fool, v.me) : v.fool === i ? true : v.fool === v.me ? false : null,
     tallied(v, tally, name) {
       if (!tally.some(Boolean)) return 'First game.';
       if (v.teams) return `Games won: your team ${tally[v.me]}, the other team ${tally[(v.me + 1) % 4]}.`;

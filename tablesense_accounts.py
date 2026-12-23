@@ -17,6 +17,11 @@ kept, only a keyed fingerprint of it, enough to know it when it is typed again.
   POST /api/me/answer    {"username", "yes"}                   answer a request
   POST /api/me/befriend  {"link"}                              say yes to somebody's friend link
   POST /api/me/unfriend  {"username"}      block, unblock      the same
+                         ask and answer also take {"room", "peer"}: somebody at the same table
+  POST /api/me/invite    {"username", "game", "room"}          invite a friend to the table you are at
+  POST /api/me/decline   {"username"}                          say no to their invitation
+  POST /api/me/uninvite  {}                                    take back the invitations you sent
+  POST /api/me/result    {"room", "game", "id", "with"}        a game with friends is over; with: [[peer, "me", "them" or ""]], who won
   POST /api/me/set       {"findable", "online"}
   POST /api/me/link      {}                                    a new friend link; the old one stops working
   POST /api/me/out       {}                                     sign out in this browser
@@ -70,10 +75,16 @@ MAX_ASKED = 20               # requests of yours that wait for an answer
 MAX_ASKS = 100               # requests waiting for you
 ASK_DAYS = 30                # then a request is forgotten; a refused one cannot be repeated until then
 HERE_SECONDS = 45            # without a sign of life, and you are no longer here
+INVITE_SECONDS = 10 * MINUTE
+INVITES = ((20, 10 * MINUTE),)
+RESULTS = ((60, HOUR),)
+AGREE_SECONDS = 10 * MINUTE  # for both players to report the same result
+MAX_TOGETHER = 5000          # games kept for two friends
 PLAYED_KEPT = 500            # finished games that count for the games you play most
 MAX_COUNTED = 20000          # addresses and connections whose requests are being counted
 
 EMAIL_RE = re.compile(r"^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*$")
+ROOM_RE = re.compile(r'^[A-Z]{5}$')
 USERNAME_RE = re.compile(r'^[A-Za-z0-9]{3,20}$')
 
 # What follows people from one device to another: what the browser keeps under the same
@@ -101,6 +112,9 @@ CREATE INDEX IF NOT EXISTS asks_whom ON asks (whom);
 CREATE TABLE IF NOT EXISTS blocks (person INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, whom INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, PRIMARY KEY (person, whom)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS blocks_whom ON blocks (whom);
 CREATE TABLE IF NOT EXISTS social (person INTEGER PRIMARY KEY REFERENCES people ON DELETE CASCADE, link TEXT UNIQUE NOT NULL, findable INTEGER NOT NULL DEFAULT 1, online INTEGER NOT NULL DEFAULT 1, last TEXT);
+CREATE TABLE IF NOT EXISTS together (one INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, two INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, ref TEXT NOT NULL,
+  game TEXT NOT NULL, won INTEGER NOT NULL, day TEXT NOT NULL, PRIMARY KEY (one, two, ref)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS together_two ON together (two);
 CREATE TABLE IF NOT EXISTS revs (person INTEGER PRIMARY KEY REFERENCES people ON DELETE CASCADE, rev INTEGER NOT NULL);
 '''
 
@@ -199,12 +213,27 @@ def clean_name(name):
     return name
 
 
+class NoTables:
+    """Who is at which table. server.py knows, and puts its own answers here.
+    These may be asked while the accounts are locked, so they must never wait for them."""
+    def at(self, room, person):
+        """Is this account at that table now?"""
+        return False
+
+    def who(self, room, peer, person):
+        """The account of one browser at that table, also after it has left, or None. Only if this person was there with it."""
+        return None
+
+
 class Accounts:
     def __init__(self, folder, send, clock=time.time):
         self.clock, self.send = clock, send
         self.lock = threading.Lock()
         self.tickets = {}      # digest of a browser's ticket -> its code, while it is signing in
         self.limits = Limits(clock)
+        self.tables = NoTables()
+        self.invites = {}      # (from, to) -> {'game', 'room', 'until', 'no'}
+        self.said = {}         # (room, game, id, two accounts) -> (who reported it, who won, until)
         self.near = {}         # account -> (when it was last heard from, what it was doing)
         path = os.path.join(folder, 'accounts.db')
         os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))  # for the owner's eyes only, from the first moment
@@ -443,6 +472,7 @@ class Accounts:
         with self.lock, self.db:
             self.db.execute('DELETE FROM people WHERE id = ?', (person,))  # the rest goes with it
             self.near.pop(person, None)
+            self.invites = {k: v for k, v in self.invites.items() if person not in k}
             self.add('left')
 
     # ---- friends ----
@@ -525,6 +555,9 @@ class Accounts:
 
     def part(self, a, b):
         self.q('DELETE FROM friends WHERE (person = ? AND friend = ?) OR (person = ? AND friend = ?)', a, b, b, a)
+        self.q('DELETE FROM together WHERE one = ? AND two = ?', min(a, b), max(a, b))
+        self.invites.pop((a, b), None)
+        self.invites.pop((b, a), None)
 
     def befriend(self, me, what, m):
         """Everything that changes something between two people."""
@@ -546,11 +579,11 @@ class Accounts:
                     if other:
                         self.q('DELETE FROM blocks WHERE person = ? AND whom = ?', me, other[0])
                     return
-                other = self.seek(me, m.get('username'))
+                other = self.beside(me, m) if 'peer' in m and what in ('ask', 'answer') else self.seek(me, m.get('username'))
                 how = self.between(me, other)
                 if how == 'you':
                     raise Refused('yourself', 409)
-                if how == 'none' and not self.social_findable(other):  # blocking would show their name and picture
+                if how == 'none' and not (what == 'ask' and 'peer' in m) and not self.social_findable(other):  # blocking would show their name and picture
                     raise Refused('nobody', 404)
                 if what == 'ask':
                     if how == 'asks':
@@ -572,6 +605,100 @@ class Accounts:
                     self.part(me, other)
                     self.q('DELETE FROM asks WHERE (person = ? AND whom = ?) OR (person = ? AND whom = ?)', me, other, other, me)
                     self.q('INSERT OR IGNORE INTO blocks VALUES (?, ?)', me, other)
+
+    # ---- at a table together ----
+    def beside(self, me, m):
+        """The account of somebody at the same table."""
+        room, peer = m.get('room'), m.get('peer')
+        other = isinstance(room, str) and isinstance(peer, str) and self.tables.at(room, me) and self.tables.who(room, peer, me)
+        if not other or not self.one('SELECT 1 FROM people WHERE id = ?', other) or self.one('SELECT 1 FROM blocks WHERE person = ? AND whom = ?', other, me):
+            raise Refused('nobody', 404)
+        return other
+
+    def faces(self, ids, met=None):
+        """What each browser at a table may know of the others. ids: browser -> account or None.
+        met: browser -> those it was there with, if not all."""
+        told = {}
+        with self.lock:
+            cards = {p: self.card(p) for p in set(ids.values()) if p and self.one('SELECT 1 FROM people WHERE id = ?', p)}
+            for viewer, me in ids.items():
+                seen = told[viewer] = {}
+                for peer, p in ids.items():
+                    if peer == viewer or p not in cards or (met is not None and peer not in met.get(viewer, ())):
+                        continue
+                    f = {k: cards[p][k] for k in ('name', 'picture')}
+                    if me in cards:
+                        if self.one('SELECT 1 FROM blocks WHERE (person = ? AND whom = ?) OR (person = ? AND whom = ?)', me, p, p, me):
+                            continue
+                        f['how'] = self.between(me, p)
+                        if f['how'] == 'friend':
+                            f['username'] = cards[p]['username']
+                    seen[peer] = f
+        return told
+
+    def invitation(self, a, b):
+        """The invitation from a to b, if it still stands: a is still at the table."""
+        i = self.invites.get((a, b))
+        if not i:
+            return None
+        if i['until'] <= self.clock():
+            del self.invites[a, b]
+            return None
+        return i if self.tables.at(i['room'], a) else None
+
+    def invite(self, me, what, m):
+        with self.lock:
+            if what == 'uninvite':
+                self.invites = {k: v for k, v in self.invites.items() if k[0] != me or v['no']}  # a no still stands
+                return
+            if what == 'decline':
+                row = isinstance(m.get('username'), str) and self.one('SELECT id FROM people WHERE handle = ?', m['username'].lower())
+                if row and (row[0], me) in self.invites:
+                    self.invites[row[0], me]['no'] = True
+                return
+            other = self.seek(me, m.get('username'))
+            if self.between(me, other) != 'friend':
+                raise Refused('nobody', 404)
+            game, room = m.get('game'), m.get('room')
+            if game not in GAMES or not isinstance(room, str) or not ROOM_RE.fullmatch(room) or not self.tables.at(room, me):
+                raise Refused('table', 409)
+            now, old = self.clock(), self.invites.get((me, other))
+            if old and old['no'] and old['until'] > now:
+                return  # they have said no: leave them alone for a while
+            if not self.limits.ok(f'invite {me}', INVITES):
+                raise Refused('slow', 429)
+            self.invites = {k: v for k, v in self.invites.items() if v['until'] > now}
+            self.invites[me, other] = {'game': game, 'room': room, 'until': now + INVITE_SECONDS, 'no': False}
+
+    def result(self, me, m):
+        """Kept once both friends have reported the same."""
+        room, game, ident, others = m.get('room'), m.get('game'), m.get('id'), m.get('with')
+        if not isinstance(room, str) or game not in GAMES or not isinstance(ident, str) or not 0 < len(ident) <= 60 or not isinstance(others, list) or len(others) > 3:
+            raise Refused('bad message')
+        with self.lock:
+            if not self.limits.ok(f'result {me}', RESULTS):
+                raise Refused('slow', 429)
+            now = self.clock()
+            self.said = {k: v for k, v in self.said.items() if v[2] > now}
+            for one in others:
+                if not isinstance(one, list) or len(one) != 2 or not isinstance(one[0], str) or one[1] not in ('me', 'them', ''):
+                    raise Refused('bad message')
+                other = self.tables.at(room, me) and self.tables.who(room, one[0], me)
+                if not other or self.between(me, other) != 'friend':
+                    continue
+                pair, won = (min(me, other), max(me, other)), {'me': me, 'them': other, '': 0}[one[1]]
+                key = room, game, ident, pair
+                before = self.said.pop(key, None)
+                if not before or before[0] == me:
+                    self.said[key] = me, won, now + AGREE_SECONDS
+                elif before[1] == won and self.one('SELECT COUNT(*) FROM together WHERE one = ? AND two = ?', *pair)[0] < MAX_TOGETHER:
+                    with self.db:
+                        self.q('INSERT OR IGNORE INTO together VALUES (?, ?, ?, ?, ?, ?)', *pair, digest(f'{room} {game} {ident}')[:16], game, won, self.day())
+
+    def together(self, me, other):
+        """The games these two friends have finished against each other."""
+        rows = self.q('SELECT game, SUM(won = ?), SUM(won = ?), SUM(won = 0) FROM together WHERE one = ? AND two = ? GROUP BY game ORDER BY COUNT(*) DESC, game', me, other, min(me, other), max(me, other))
+        return [dict(zip(('game', 'won', 'lost', 'neither'), r)) for r in rows]
 
     def social_findable(self, person):
         row = self.one('SELECT findable FROM social WHERE person = ?', person)
@@ -607,7 +734,9 @@ class Accounts:
                 with self.db:
                     self.q('UPDATE social SET last = ? WHERE person = ?', day, me)
             return {'waiting': self.one('SELECT COUNT(*) FROM asks WHERE whom = ? AND NOT refused AND day > ?', me, self.today() - ASK_DAYS)[0],
-                    'friends': bool(self.one('SELECT 1 FROM friends WHERE person = ? LIMIT 1', me))}
+                    'friends': bool(self.one('SELECT 1 FROM friends WHERE person = ? LIMIT 1', me)),
+                    'invites': [{**self.card(a), 'game': i['game'], 'room': i['room']} for a, b in list(self.invites) if b == me
+                                for i in [self.invitation(a, me)] if i and not i['no'] and not self.tables.at(i['room'], me)]}
 
     def favourites(self, person):
         """The games somebody has finished most of, and how many."""
@@ -623,7 +752,10 @@ class Accounts:
             link, findable, online, _ = self.social(me)
             now, since, friends = self.clock(), self.today() - ASK_DAYS, []
             for (p,) in self.q('SELECT friend FROM friends WHERE person = ?', me).fetchall():
-                f = {**self.card(p), 'favourites': self.favourites(p)}
+                f = {**self.card(p), 'favourites': self.favourites(p), 'together': self.together(me, p)}
+                sent = self.invitation(me, p)
+                if sent:
+                    f['invited'] = 'no' if sent['no'] else 'yes'
                 _, _, shown, last = self.social(p)
                 if shown:
                     at, doing = self.near.get(p, (0, None))
@@ -635,7 +767,8 @@ class Accounts:
             cards = lambda sql, *a: [self.card(p) for (p,) in self.q(sql, *a).fetchall()]
             return {'friends': sorted(friends, key=lambda f: (not f.get('here'), f['name'].lower())),
                     'asks': cards('SELECT person FROM asks WHERE whom = ? AND NOT refused AND day > ? ORDER BY day', me, since),
-                    'asked': cards('SELECT whom FROM asks WHERE person = ? AND day > ? ORDER BY day', me, since),
+                    # asked at a table, without knowing the username of somebody who does not want to be found by it
+                    'asked': [c if self.social_findable(p) else {**c, 'username': ''} for (p,) in self.q('SELECT whom FROM asks WHERE person = ? AND day > ? ORDER BY day', me, since).fetchall() for c in [self.card(p)]],
                     'blocked': cards('SELECT whom FROM blocks WHERE person = ?', me),
                     'link': link, 'findable': bool(findable), 'online': bool(online), 'favourites': self.favourites(me)}
 
@@ -706,13 +839,15 @@ class Accounts:
                     kept.setdefault(what, []).append(json.loads(body))
                 else:
                     kept[what] = json.loads(body)
+            games = [{'with': u, 'game': g, 'won by': 'you' if w == person else 'them' if w else 'neither', 'day': d} for u, g, w, d in self.db.execute(
+                'SELECT p.username, t.game, t.won, t.day FROM together t JOIN people p ON p.id = t.one + t.two - ? WHERE t.one = ? OR t.two = ? ORDER BY t.day', (person, person, person))]
         profile = self.me(person)
         del profile['id']
         c = self.company(person)
         names = lambda k: [p['username'] for p in c[k]]
-        people = {'friends': names('friends'), 'requests to you': names('asks'), 'requests from you': names('asked'), 'blocked': names('blocked'), 'friend link': c['link'],
+        people = {'friends': names('friends'), 'requests to you': names('asks'), 'requests from you': [p['username'] or p['name'] for p in c['asked']], 'blocked': names('blocked'), 'friend link': c['link'],
                   'can be found by username': c['findable'], 'friends see when you are here': c['online']}
-        return {'profile': profile, 'games, lessons and settings': kept, 'people': people, 'devices': [{'last visit': time.strftime('%Y-%m-%d', time.gmtime(s))} for s in seen],
+        return {'profile': profile, 'games, lessons and settings': kept, 'people': people, 'games with friends': games, 'devices': [{'last visit': time.strftime('%Y-%m-%d', time.gmtime(s))} for s in seen],
                 'email': 'Not kept. We only have a scrambled form of it, which recognises you when you sign in.'}
 
 
@@ -852,7 +987,7 @@ class Desk:
         if what == 'out':
             a.leave(token)
             return {}, gone, {}
-        if what not in ('change', 'delete', 'here', 'ask', 'answer', 'befriend', 'unfriend', 'block', 'unblock', 'set', 'link'):
+        if what not in ('change', 'delete', 'here', 'ask', 'answer', 'befriend', 'unfriend', 'block', 'unblock', 'set', 'link', 'invite', 'decline', 'uninvite', 'result'):
             raise Refused('not found', 404)
         person, _ = a.who(token, False)
         if not person:
@@ -862,6 +997,12 @@ class Desk:
             return {}, gone, {}
         if what == 'here':
             return a.here(person, m), [], {}
+        if what in ('invite', 'decline', 'uninvite'):
+            a.invite(person, what, m)
+            return {}, [], {}
+        if what == 'result':
+            a.result(person, m)
+            return {}, [], {}
         if what != 'change':
             if what == 'set':
                 a.choose(person, m)
@@ -869,6 +1010,8 @@ class Desk:
                 a.relink(person)
             else:
                 a.befriend(person, what, m)
+                if 'peer' in m:
+                    h.table = m['room']
             return a.company(person), [], {}
         a.change(person, m)
         return {'me': a.me(person)}, [], {}

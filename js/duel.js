@@ -22,7 +22,7 @@ class Duel {
     else this.saved = saved;
   }
 
-  fresh(cid, other) { return { s: this.begin(), cid, other, wins: [0, 0], again: [false, false], n: 0 }; }
+  fresh(cid, other) { return { s: this.begin(), cid, other, wins: [0, 0], again: [false, false], n: 0, g: 0 }; }
   begin(first) { return this.rules.start(this.random, first, this.options()); }
   usable(t) {
     try { return t && t.s && this.rules.check(this.rules.view(t.s, 0)) && Array.isArray(t.wins) && Array.isArray(t.again) ? t : null; } catch (err) { return null; }
@@ -32,7 +32,12 @@ class Duel {
   get me() { return this.hosting ? 0 : 1; }
   get playing() { return Boolean(this.hosting ? this.t && this.t.s : this.seen); }
   get view() { return this.hosting ? this.rules.view(this.t.s, 0) : this.seen.view; }
-  get them() { return this.hosting ? this.t.other : this.seen.other; }
+  get them() { return this.known(this.hosting ? this.t.cid : this.net.host, this.hosting ? this.t.other : this.seen.other); }
+  known(cid, name) { return this.net && this.net.called ? this.net.called(cid, name) : name; }
+  // The browsers of the others at the table, by seat
+  get others() { const cid = this.net && (this.hosting ? this.t && this.t.cid : this.net.host); return cid ? [{ i: 1 - this.me, cid }] : []; }
+  // Which game at this table it is, the same number for everyone
+  get round() { return this.hosting ? this.t.g || 0 : this.seen.g; }
   get wins() { return this.hosting ? this.t.wins : this.seen.wins; }
   get again() { return this.hosting ? this.t.again : this.seen.again; }
   get here() { return !this.net || this.net.peers.includes(this.hosting ? this.t && this.t.cid : this.net.host); }
@@ -66,6 +71,7 @@ class Duel {
       const first = rules.deals ? rules.deals(t.s) : rules.winner(t.s) === null ? null : 1 - rules.winner(t.s); // the loser gets the better seat
       t.s = this.begin(first === null ? undefined : first);
       t.again = [false, false];
+      t.g = (t.g || 0) + 1;
       emit({ type: 'deal', seat: t.s.dealer });
     } else {
       const before = rules.over(t.s);
@@ -85,7 +91,7 @@ class Duel {
   }
   inform(frames) {
     const { t } = this;
-    this.tell(t.cid, { do: 'table', n: t.n, other: this.name, wins: [t.wins[1], t.wins[0]], again: [t.again[1], t.again[0]],
+    this.tell(t.cid, { do: 'table', n: t.n, g: t.g || 0, other: this.name, wins: [t.wins[1], t.wins[0]], again: [t.again[1], t.again[0]],
       frames: frames && frames.length ? frames : [{ e: null, v: this.rules.view(t.s, 1) }], first: !frames });
   }
 
@@ -96,6 +102,7 @@ class Duel {
       onOpen: () => { this.down = this.asked = false; this.change(); },
       onDown: () => { this.down = true; this.change(); },
       onRoster: () => this.roster(),
+      onWho: () => { if (!this.stopped) this.change(); },
       onMessage: (from, data) => { if (data && data.type === 'duel' && data.game === this.id && !this.stopped) this.hear(from, data); },
     };
   }
@@ -109,7 +116,7 @@ class Duel {
       if (!this.t) {
         this.seen = null;
         const old = this.saved && this.usable(this.saved);
-        this.t = old || { s: null, cid: null, other: '', wins: [0, 0], again: [false, false], n: 0 };
+        this.t = old || { s: null, cid: null, other: '', wins: [0, 0], again: [false, false], n: 0, g: 0 };
         this.tell(null, { do: 'who' }); // anyone already here: say hello again
         if (old) this.show([{ e: null, v: this.view }]);
       }
@@ -151,7 +158,7 @@ class Duel {
     const quiet = this.seen && this.seen.n !== data.n - 1 && !data.first;
     this.full = this.waiting = this.left = false;
     this.keep(null, from); // the game is theirs to keep; remember who has it
-    this.seen = { n: data.n, other: cleanName(data.other) || 'Your friend', wins: data.wins, again: data.again, view: data.frames[data.frames.length - 1].v };
+    this.seen = { n: data.n, g: Number.isInteger(data.g) ? data.g : 0, other: cleanName(data.other) || 'Your friend', wins: data.wins, again: data.again, view: data.frames[data.frames.length - 1].v };
     // wins and again are numbered from our side; seats in the view are the host's
     this.show(quiet ? data.frames.slice(-1) : data.frames);
   }
