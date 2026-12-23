@@ -78,6 +78,8 @@ for (const [roll, title, ...steps] of [
   const e = said(start, ...steps);
   assert(e.title === title, `opening ${roll}: ${e.title}`);
 }
+const nudge = (p, ...steps) => coach.hint(p, play(p, ...steps));
+assert(nudge(start, [8, 5], [6, 5]).title === 'Look for a new point' && nudge(start, [24, 18], [18, 13]).title === 'Look at your back checkers', 'a hint names the idea and not the move');
 const f31 = coach.features(start, play(start, [8, 5], [6, 5]));
 assert(f31.pointsMade.join() === '5' && !f31.pointsBroken.length && f31.shotsAfter === 0, '3-1 makes one point, breaks none, risks nothing');
 assert(said(start, [13, 7], [8, 7]).text.includes('three points in a row'), '6-1 mentions the three points in a row');
@@ -137,6 +139,20 @@ const wrongClaims = (before, after, { title, text }) => {
     after.slice(i, i + ['', '', '', 'three', 'four', 'five', 'six', '7', '8'].indexOf(row[1])).every(n => n >= 2))) out.push('row');
   return out;
 };
+// A hint leaves the move to be found, and what it says of the board is true
+const wrongHint = (before, after, { title, text }) => {
+  const out = [], all = `${title} ${text}`, theirs = before.filter((n, i) => i > 0 && i < 25 && n === -1).length, f = coach.features(before, after);
+  if (!title || !text || /undefined|NaN|null|!|\u2014|\[object/.test(all)) out.push('hint wording');
+  if (/-point/.test(all) || /\d/.test(all.replace(/\d+ of 36 rolls|10 steps/g, ''))) out.push('hint gives the move away');
+  if (/checkers (is|are) alone/.test(title) && !(theirs && title.startsWith(theirs === 1 ? 'One of' : 'Some of'))) out.push('hint alone');
+  const risk = text.match(/(\d+) of 36 rolls can (hit|send)/);
+  if (risk && Number(risk[1]) !== coach.shots(before, risk[2] === 'hit' ? 24 : 15)) out.push('hint risk');
+  if (/have to enter/.test(title) && !before[25]) out.push('hint bar');
+  if (/new point/.test(title) && !f.pointsMade.length) out.push('hint point');
+  if (/pure race/.test(title) && f.contactBefore) out.push('hint race');
+  if (/take checkers off/.test(title) && !f.borneOff) out.push('hint off');
+  return out;
+};
 // The same for a review of `played` against `best`.
 const wrongReview = (before, best, played, text) => {
   const out = [];
@@ -162,6 +178,7 @@ for (const until = Date.now() + 9000; Date.now() < until && moves < 6000;) {
     coach.shots(next);
     slowest = Math.max(slowest, performance.now() - t0);
     const problems = wrongClaims(pos, next, coach.explain(pos, next));
+    problems.push(...wrongHint(pos, next, coach.hint(pos, next)));
     const c = coach.compare(pos, next, other, random() * .15);
     problems.push(...wrongReview(pos, next, other, c.text));
     const odds = coach.compare(pos, next, other, .15, [{ win: .6, win_gammon: .2, lose_gammon: .1 }, { win: .5, win_gammon: .2, lose_gammon: .1 }]).text;

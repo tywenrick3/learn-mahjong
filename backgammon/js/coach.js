@@ -176,7 +176,7 @@ const coach = (() => {
   // Everything worth saying about the move: { score, title, text }, best first.
   function reasons(f, before, after) {
     const out = [];
-    const add = (score, title, text) => out.push({ score, title, text });
+    const add = (score, title, text, ...nudge) => out.push({ score, title, text, nudge }); // nudge: a title and a question that leave the move for you to find
     const made = byWorth(f.pointsMade), top = made[0];
     const theirLone = before.filter((n, i) => i >= 1 && i <= 24 && n === -1).length;
 
@@ -185,18 +185,21 @@ const coach = (() => {
       const title = on.length ? `Hit and make ${pointName(byWorth(on)[0])}`
         : f.hits > 1 ? `Hit ${number(f.hits)} lone checkers`
         : theirLone === 1 ? 'Hit the lone checker' : 'Hit a lone checker';
-      add(100, title, hitReason(f));
+      add(100, title, hitReason(f), theirLone === 1 ? 'One of their checkers is alone' : 'Some of their checkers are alone',
+        on.length ? `Can you hit ${theirLone === 1 ? 'it' : 'one'} and land there with two of your own?` : `Can you reach ${theirLone === 1 ? 'it' : 'one'} with this roll?`);
     }
     if (f.borneOff) {
       const left = 15 - R.checkersOff(after);
       add(90, `Bear off ${checkers(f.borneOff)}`,
-        `That leaves ${left === 1 ? 'one checker' : `${number(left)} checkers`} to take off.`);
+        `That leaves ${left === 1 ? 'one checker' : `${number(left)} checkers`} to take off.`,
+        'Time to take checkers off', 'Look at which of your checkers can leave the board with this roll.');
     }
     if (f.contactBefore && f.race) {
       add(f.lead > 0 ? 88 : 42, f.lead > 0 ? 'Turn it into a race' : 'Get past their checkers',
         f.lead > 0
           ? `The two sides have passed each other, so nobody can be hit, and you have ${f.lead} fewer ${f.lead === 1 ? 'step' : 'steps'} left than they do.`
-          : 'The two sides have passed each other, so nobody can be hit from here on.');
+          : 'The two sides have passed each other, so nobody can be hit from here on.',
+        'Look at the checkers that still have to get past', 'Could this roll bring all of them past the other side?');
     }
     if (top && !f.race) {
       const useful = made.filter(i => WORTH[i] >= 45);
@@ -204,66 +207,80 @@ const coach = (() => {
       const lost = Math.max(0, ...f.pointsBroken.map(i => WORTH[i]));
       let score = theirsBehind(after, top) ? WORTH[top] : 30;
       if (lost >= WORTH[top]) score = Math.min(score, 34); // no better than what it gave up
-      add(score, `Make ${list(names.map(pointName))}`, pointReason(f, after, top));
+      add(score, `Make ${list(names.map(pointName))}`, pointReason(f, after, top),
+        'Look for a new point', 'Two of your checkers can end up together on a point you do not hold yet. Which one would help you most?');
     }
     if (f.backCheckersMoved && !f.race) {
       const n = f.backCheckersMoved, who = n === 1 ? 'a back checker' : `${number(n)} back checkers`;
-      const it = n === 1 ? 'It is' : 'They are';
+      const it = n === 1 ? 'It is' : 'They are', nudge = ['Look at your back checkers', 'Is this a good moment to bring any of them out of their home board?'];
       if (f.entered) {
-        add(64, 'Enter and get moving', `You come in from the bar and have ${n === 1 ? 'one fewer checker' : `${number(n)} fewer checkers`} left to bring out of their home board.`);
+        add(64, 'Enter and get moving', `You come in from the bar and have ${n === 1 ? 'one fewer checker' : `${number(n)} fewer checkers`} left to bring out of their home board.`,
+          'You have to enter first', 'After that, look at your back checkers. Can any of them get out of their home board?');
       } else if (f.shotsAfter === 0) {
-        add(64, `Run ${who} to safety`, `${it} out of their home board, and no roll can hit you next turn.`);
+        add(64, `Run ${who} to safety`, `${it} out of their home board, and no roll can hit you next turn.`, ...nudge);
       } else {
-        add(56, `Run ${who}`, `${it} out of their home board, where back checkers can get trapped.`);
+        add(56, `Run ${who}`, `${it} out of their home board, where back checkers can get trapped.`, ...nudge);
       }
     }
     const rear = before.findLastIndex(n => n > 0);
     if (!f.race && f.shotsAfter === 0 && rear <= 18 && f.pointsBroken.includes(rear) && after[rear] === 0) {
-      add(59, `Clear ${pointName(rear)}`, 'You leave no straggler behind there, and no roll can hit you next turn.');
+      add(59, `Clear ${pointName(rear)}`, 'You leave no straggler behind there, and no roll can hit you next turn.',
+        'Look at your checkers furthest from home', 'Can they move on together, with none left behind?');
     }
     if (!f.shotsAfter && f.shotsBefore >= 4) {
-      add(58, 'Get to safety', `Before this move ${rolls(f.shotsBefore)} could hit you, and now none can.`);
+      add(58, 'Get to safety', `Before this move ${rolls(f.shotsBefore)} could hit you, and now none can.`,
+        'Look for safety', `As things stand, ${rolls(f.shotsBefore)} can hit you. Can you bring that down to none?`);
     } else if (f.shotsAfter && f.costlyBefore - f.costlyAfter >= 4) {
-      add(46, 'Cut down the risk', 'Fewer rolls can send one of your checkers far back.');
+      add(46, 'Cut down the risk', 'Fewer rolls can send one of your checkers far back.',
+        'Think about the risk', `As things stand, ${rolls(f.costlyBefore)} ${costly}. Can you bring that number down?`);
     }
     if (f.entered) {
       add(44, f.entered === 1 ? 'Enter from the bar' : `Enter ${number(f.entered)} checkers from the bar`, f.stillOnBar
         ? `You still have ${checkers(f.stillOnBar)} on the bar, which must enter before you can move anything else.`
-        : 'Nothing else could move until you entered, and now all your checkers are back in play.');
+        : 'Nothing else could move until you entered, and now all your checkers are back in play.',
+        'You have to enter first', 'Nothing else can move until you do. Where can you come in, and what does each way leave you with?');
     }
     if (!f.contactBefore && !f.borneOff) {
       const home = f.outsideBefore - f.outsideAfter;
       if (home) {
         add(40, `Bring ${checkers(home)} home`, f.outsideAfter
           ? `This is a pure race, and you can start taking checkers off once the last ${f.outsideAfter === 1 ? 'one is' : `${number(f.outsideAfter)} are`} home.`
-          : 'All your checkers are home now, so you can start taking them off next turn.');
+          : 'All your checkers are home now, so you can start taking them off next turn.',
+          'This is a pure race', 'Nobody can be hit any more. Which of your checkers still have to come home?');
       } else if (f.outsideAfter) {
-        add(39, 'Head for home', 'This is a pure race, and every checker must reach your home board before you can take any off.');
+        add(39, 'Head for home', 'This is a pure race, and every checker must reach your home board before you can take any off.',
+          'This is a pure race', 'Nobody can be hit any more. Which of your checkers still have to come home?');
       }
     }
     if (f.race && f.gapsFilled.length) {
-      add(20, `Fill ${pointName(f.gapsFilled[f.gapsFilled.length - 1])}`, 'Spreading checkers over more points helps you use more rolls when taking them off.');
+      add(20, `Fill ${pointName(f.gapsFilled[f.gapsFilled.length - 1])}`, 'Spreading checkers over more points helps you use more rolls when taking them off.',
+        'Look at the gaps in your home board', 'Is there an empty point you could fill?');
     }
     if (!f.race) {
       if (f.nearHomeAfter > f.nearHomeBefore && theirsBehind(after, 7)) {
         const n = f.nearHomeAfter - f.nearHomeBefore;
-        add(38, `Bring ${checkers(n)} closer to home`, `${n === 1 ? 'It is' : 'They are'} now within reach of your home board, which can help you make a point there later.`);
+        add(38, `Bring ${checkers(n)} closer to home`, `${n === 1 ? 'It is' : 'They are'} now within reach of your home board, which can help you make a point there later.`,
+          'Think a turn ahead', 'Which of your checkers could come closer to home, ready to make a point there later?');
       }
       // only checkers already in their home board, so entering does not count
       const movedUp = !f.entered && f.backBefore === f.backAfter
         && R.pipCount(before.map((n, i) => i >= 19 ? n : 0)) > R.pipCount(after.map((n, i) => i >= 19 ? n : 0));
-      if (movedUp) add(36, 'Move up in their home board', 'Your back checkers get a little closer to escaping.');
+      if (movedUp) add(36, 'Move up in their home board', 'Your back checkers get a little closer to escaping.',
+        'Look at your back checkers', 'They may not get out this turn. Could they get into a better place to leave from?');
       if (f.outsideAfter < f.outsideBefore) {
         const n = f.outsideBefore - f.outsideAfter;
         add(24, `Bring ${checkers(n)} home`, f.outsideAfter
           ? `You now have ${number(f.outsideAfter)} ${f.outsideAfter === 1 ? 'checker' : 'checkers'} left to bring into your home board.`
-          : 'All your checkers are in your home board now.');
+          : 'All your checkers are in your home board now.',
+          'Look outside your home board', 'Which of your checkers could come in with this roll?');
       }
       if (!f.pointsBroken.length && held(before).length) {
-        add(10, 'Keep your points', 'You keep every point you already held.');
+        add(10, 'Keep your points', 'You keep every point you already held.',
+          'Keep what you have', 'Look for a move that leaves all of your points in place.');
       }
     }
-    add(0, 'Make a quiet move', 'No single reason stands out here, but the engine rates this move highest.');
+    add(0, 'Make a quiet move', 'No single reason stands out here, but the engine rates this move highest.',
+      'Nothing stands out here', 'Compare two or three moves, and ask yourself which one leaves you better placed next turn.');
     return out.sort((a, b) => b.score - a.score);
   }
 
@@ -274,6 +291,15 @@ const coach = (() => {
     if (f.won) return { title: `Bear off ${f.borneOff === 1 ? 'your last checker' : `your last ${number(f.borneOff)} checkers`}`, text: 'That takes everything off the board and wins the game.' };
     const [first] = reasons(f, before, after);
     return { title: first.title, text: [first.text, followUp(f, first)].filter(Boolean).join(' ') };
+  }
+
+  // The same reason as a question, for someone who wants to find the move themselves
+  function hint(before, after) {
+    const f = features(before, after);
+    if (!f.moved) return explain(before, after);
+    if (f.won) return { title: 'You can finish the game', text: 'Everything you have left can come off with this roll.' };
+    const [title, text] = reasons(f, before, after)[0].nudge;
+    return { title, text };
   }
 
   // The second sentence: the risk if there is one, else the next useful fact.
@@ -412,7 +438,7 @@ const coach = (() => {
     return { grade, title: close ? 'A close choice' : title, text: close ? 'There is almost nothing between the two choices here.' : text };
   }
 
-  return { points, offer, answer, judged, standing, shots, features, explain, compare, trouble, gradeOf, LABELS };
+  return { points, offer, answer, judged, standing, shots, features, explain, hint, compare, trouble, gradeOf, LABELS };
 })();
 
 if (typeof module !== 'undefined') module.exports = { coach };

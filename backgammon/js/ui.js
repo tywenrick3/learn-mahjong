@@ -18,6 +18,8 @@ const ui = {
   game: null,
   selected: null,
   hint: null,       // steps the coach is pointing at
+  nudged: null,     // the turn on which the coach has given its first hint
+  asking: false,    // the coach is working on an answer
   last: [],         // the computer's last turn, in the person's numbering
   advice: null,     // { title, text, symbol } on the coach's sheet
   thinking: null,   // the engine's answer for the person's current roll
@@ -109,7 +111,7 @@ const ui = {
     ending.stop();
     dice.clear();
     $('drag-layer').innerHTML = '';
-    Object.assign(this, { game, selected: null, hint: null, last: [], advice: null, thinking: null, passed: false, opening: Boolean(fresh), rolling: false });
+    Object.assign(this, { game, selected: null, hint: null, nudged: null, asking: false, last: [], advice: null, thinking: null, passed: false, opening: Boolean(fresh), rolling: false });
     if (fresh) this.advice = { title: 'Who goes first?', text: 'You each roll one die, and the higher number starts. Pick up the dark die and throw it, or press Roll.' };
     this.save();
     this.render();
@@ -390,21 +392,27 @@ const ui = {
     this.renderCoach();
   },
 
+  // The first time you ask on a turn you get a question, and the second time the move
   async ask() {
     const g = this.game, run = this.run, turns = g.record.length;
-    if (!this.ready() || g.steps.length) return;
+    if (!this.ready() || g.steps.length || this.asking) return;
     this.advice = { title: 'Thinking it over', text: 'Looking at every way to play this roll.' };
+    this.asking = true;
     this.renderCoach();
-    try {
-      const moves = await (this.thinking || engine.analyze(g.start, g.dice));
-      if (run !== this.run || turns !== g.record.length) return;
-      if (g.steps.length) { this.advice = null; this.renderCoach(); return; } // you moved before it had an answer
+    let moves = null;
+    try { moves = await (this.thinking || engine.analyze(g.start, g.dice)); } catch (err) { this.thinking = null; }
+    if (run !== this.run) return;
+    this.asking = false;
+    if (turns !== g.record.length) return;
+    if (!moves) this.advice = { title: 'The coach is not available', text: 'The engine did not load. Check your connection, then ask again. You can keep playing in the meantime.' };
+    else if (g.steps.length) this.advice = null; // you moved before it had an answer
+    else if (this.nudged !== turns && moves.length > 1) {
+      this.nudged = turns;
+      this.advice = coach.hint(g.start, moves[0].position);
+    } else {
       this.hint = this.stepsTo(moves[0].position);
       this.advice = coach.explain(g.start, moves[0].position);
       if ($('board').getBoundingClientRect().top < 0) $('board').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
-    } catch (err) {
-      this.thinking = null;
-      this.advice = { title: 'The coach is not available', text: 'The engine did not load. Check your connection, then ask again. You can keep playing in the meantime.' };
     }
     this.render();
   },
@@ -490,7 +498,7 @@ const ui = {
     $('drag-layer').innerHTML = '';
     document.body.classList.add('with-friend');
     document.body.classList.remove('inviting');
-    Object.assign(this, { game: table.t.game, selected: null, hint: null, last: [], advice: null, thinking: null, passed: false, opening: table.t.opening, rolling: false });
+    Object.assign(this, { game: table.t.game, selected: null, hint: null, nudged: null, asking: false, last: [], advice: null, thinking: null, passed: false, opening: table.t.opening, rolling: false });
     this.render();
   },
 
@@ -660,8 +668,8 @@ const ui = {
     const canAsk = this.ready() && !g.steps.length && g.options().length && !this.hint;
     const taking = g.phase === 'offer' && !this.mine() && !this.hold, askCube = (taking || this.canDouble()) && !(a && a.told);
     $('coach').innerHTML = `<h2>${a && a.symbol ? `<span class="verdict" aria-hidden="true">${a.symbol}</span>` : ''}${a ? a.title : done ? 'Good game' : 'Your coach'}</h2>
-      <p>${a ? a.text : canAsk ? this.why() || 'Try to find a good move yourself first. If you get stuck, I can show you one and explain it.' : done ? 'The review shows which moves mattered most.' : this.canDouble() ? 'Before you roll, think about doubling. Are you clearly ahead, and could one good roll settle it? Once you have rolled, you can ask me for a good move.' : this.why() || 'Once you have rolled, you can ask me for a good move.'}</p>
-      ${canAsk ? '<button type="button" class="lk-btn primary" data-do="ask">Show me a good move</button>' : ''}
+      <p>${a ? a.text : canAsk ? this.why() || 'Try to find a good move yourself first. If you get stuck, ask me for a hint.' : done ? 'The review shows which moves mattered most.' : this.canDouble() ? 'Before you roll, think about doubling. Are you clearly ahead, and could one good roll settle it? Once you have rolled, you can ask me for a hint.' : this.why() || 'Once you have rolled, you can ask me for a hint.'}</p>
+      ${canAsk && !this.asking ? `<button type="button" class="lk-btn" data-do="ask">${this.nudged === g.record.length ? 'Show me' : 'Ask the coach'}</button>` : ''}
       ${askCube ? `<button type="button" class="lk-btn" data-do="askCube">${taking ? 'Should I take it?' : 'Should I double?'}</button>` : ''}`;
   },
 
