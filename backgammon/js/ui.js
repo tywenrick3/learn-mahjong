@@ -562,6 +562,7 @@ const ui = {
   ended() {
     if (this.game.phase !== 'over') return;
     this.due = true;
+    counting.played();
     if (!this.table) counting.ended('solo');
     if (this.game.cubed && !this.table) { // points add up from game to game
       const score = this.score();

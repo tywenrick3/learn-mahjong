@@ -119,6 +119,7 @@ const shell = {
   deal: null,      // cards on their way out, or the end of a game playing out: { over, skip }
   due: false,      // a game has just ended, and its last moment is still to play
   sung: false,     // the sound of winning or losing has been heard
+  noted: false,    // the end of this game has been counted
   skipped: false,  // the press that ended a deal should do nothing else, nor a second one straight after it
   skipAt: 0,
   wished: null,    // something the person may do out of turn, waiting for a pause
@@ -236,8 +237,9 @@ const shell = {
       this.shown = v;
       if (t && t.say !== undefined) this.said = t.say;
       if (!e) this.said = '';
-      if (v.phase !== 'over') this.due = this.sung = false;
+      if (v.phase !== 'over') this.due = this.sung = this.noted = false;
       else if (e && !this.sung) this.due = true;
+      if (e && v.phase === 'over' && !this.noted) { this.noted = true; counting.played(); }
       if (e && v.phase === 'over' && this.game.finished) this.game.finished(v);
       this.render(e);
       if (e && this.game.moved) this.game.moved(e, v);

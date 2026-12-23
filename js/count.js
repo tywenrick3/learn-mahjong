@@ -64,6 +64,13 @@ const counting = (() => {
     // id tells one table of friends from another
     begun(how, id = 'on') { if (!same(how, id)) { keep(how, id); send('begin', how); } },
     ended(how, id = 'on') { if (same(how, id)) { keep(how); send('end', how); } },
+    // a game was finished here, whoever you are: for the games you play most, if you have an account
+    played() {
+      if (typeof people === 'undefined' || !people.me || !game) return;
+      let l = [];
+      try { l = JSON.parse(read('ts-played')) || []; } catch (err) { /* start again */ }
+      write('ts-played', JSON.stringify([...l, { when: Date.now(), game }].slice(-200)));
+    },
     // a new game against the computer, before the first move
     fresh() { if (`${game}-solo` in open) keep('solo'); },
   };

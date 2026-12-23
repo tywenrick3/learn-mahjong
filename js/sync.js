@@ -7,7 +7,7 @@
 //
 // ts-sync is what this browser knows: { id: whose games these are, rev: up to where it has
 // heard, had: { name: mark of the value last agreed on }, sent: { name: [games sent] },
-// apart: true when somebody else's games were put aside under "aside:" }
+// apart: true when the games of another account were put aside under "aside:" }
 
 const sync = (() => {
   const GAMES = { mahjong: 'mahjong', backgammon: 'bg', cribbage: 'cribbage', hanafuda: 'hanafuda', go: 'go', chess: 'chess', durak: 'durak' };
@@ -15,7 +15,8 @@ const sync = (() => {
   const LEARN = Object.keys(GAMES).map(g => `learn-${g}`);
   const SOLVED = ['chess-solved'];
   const SETTINGS = ['bg-prefs', 'bg-score', 'cribbage-prefs', 'hanafuda-prefs', 'go-prefs', 'chess-prefs', 'durak-prefs', 'mj-coach']; // light and sound are about where you are, so each device has its own
-  const YOURS = /^(mj-name|ts-name|ts-learn-\w+|ts-mj-coach|ts-(?!last-)\w+-(finished|prefs|score|solved|game|reviews|opening|table-last))$/; // everything here that is about one person
+  const YOURS = /^(mj-name|ts-name|ts-played|ts-learn-\w+|ts-mj-coach|ts-(?!last-)\w+-(finished|prefs|score|solved|game|reviews|opening|table-last))$/; // everything here that is about one person
+  // ts-played holds games finished, until the account has counted them
   const KEEP = 20, ONCE = 200000; // games of each kind, and letters in one go
 
   const read = key => { try { return localStorage.getItem(key); } catch (err) { return null; } };
@@ -51,6 +52,7 @@ const sync = (() => {
       add(what, SETTINGS.includes(what) ? raw : SOLVED.includes(what) ? list(what) : lesson(parse(raw)), { what, mark: mark(raw) });
     }
     for (const what of FINISHED) for (const g of list(what)) if (!(s.sent[what] || []).includes(g.when)) add(what, g, { what, when: g.when });
+    for (const g of list('played')) add('played', g, { played: g.when });
     return { put, sent, more };
   }
 
@@ -104,7 +106,9 @@ const sync = (() => {
       const now = state();
       if (!now || now.id !== s.id) return false; // signed out, or somebody else, in another tab
       if (r.again) { save({ ...s, rev: 0, had: {}, sent: {} }); continue; }
-      for (const n of sent) if (n.when) s.sent[n.what] = [...(s.sent[n.what] || []), n.when].slice(-200); else s.had[n.what] = n.mark;
+      const counted = new Set(sent.map(n => n.played).filter(Boolean));
+      if (counted.size) write('ts-played', JSON.stringify(list('played').filter(g => !counted.has(g.when))));
+      for (const n of sent) if (n.played) continue; else if (n.when) s.sent[n.what] = [...(s.sent[n.what] || []), n.when].slice(-200); else s.had[n.what] = n.mark;
       if (take(r.rows, s, was, begin)) fresh = true;
       begin = false;
       s.rev = r.rev;
@@ -141,17 +145,22 @@ const sync = (() => {
       return Object.entries(GAMES).map(([game, id]) => ({ game, finished: FINISHED.includes(`${id}-finished`) ? list(`${id}-finished`).length : 0, lessons: lesson(parse(read(`ts-learn-${game}`))).done.length }))
         .filter(g => g.finished || g.lessons);
     },
-    // Whether these games belong to the account signed in; if not, somebody has to say what to do with them
+    // Whether these games belong to the account signed in
     joined: me => { const s = state(); return Boolean(s && s.id === me.id); },
     get apart() { const s = state(); return Boolean(s && s.apart); },
     get failed() { return failed; },
     waiting,
     now: () => run(),
 
-    // Make this browser's games the account's. apart: they are somebody else's, so put them
-    // aside until this account signs out, and start with the account's own
+    // Whatever is in this browser goes to the account that signs in, unless it belongs to another
+    // account already: that one's games are put aside until this one signs out
+    settle() {
+      const { me } = people, s = state();
+      if (!me || !me.id) return Promise.resolve(false);
+      return s && s.id === me.id ? run() : this.join(me, Boolean(s));
+    },
     async join(me, apart = false) {
-      if (apart) move(yours(), k => `aside:${k}`);
+      if (apart) { move(yours(), k => `aside:${k}`); write('aside:ts-sync', read('ts-sync')); }
       save({ id: me.id, rev: null, had: {}, sent: {}, ...(apart && { apart: true }) });
       return run(true);
     },
@@ -163,12 +172,12 @@ const sync = (() => {
       if (s && s.apart) move(aside(), k => k.slice(6));
     },
     // The account is gone, so nothing here belongs to it
-    forget() { this.left(); drop('ts-sync'); },
+    forget() { const { apart } = this; this.left(); if (!apart) drop('ts-sync'); },
   };
 
   if (typeof window !== 'undefined') {
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { touched = true; }, { capture: true, passive: true });
-    const look = every => { if (mine() && (Date.now() - last > every || waiting())) run(); };
+    const look = every => { if (people.me && people.me.id && !mine()) it.settle(); else if (mine() && (Date.now() - last > every || waiting())) run(); };
     const begin = () => setTimeout(() => look(0), 400);
     if (document.readyState === 'complete') begin(); else addEventListener('load', begin);
     setInterval(() => { if (!document.hidden) look(5 * 60000); }, 30000);

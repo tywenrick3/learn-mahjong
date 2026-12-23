@@ -77,6 +77,61 @@ with tempfile.TemporaryDirectory() as d:
     now[0] += 700; ok([why(a.sync, bo, 0, []) for _ in range(301)][-2:] == [None, 'slow'], 'not without end'); now[0] += 700
     u = a.data(me); ok('id' not in u['profile'] and len(u['games, lessons and settings']['go-finished']) > 5 and u['games, lessons and settings']['learn-go']['done'] == [0, 1, 3], 'the download has it all')
 
+    # friends
+    def make(n):
+        now[0] += 400; k = ask(f'{n}@friends.example'); a.enter(k, sent[-1][1]); return a.who(a.create(k, P(username=n, name=n.title())))[0]
+    f1, f2, f3 = make('fay'), make('gus'), make('hal')
+    do = lambda who, what, u, **k: a.befriend(who, what, {'username': u, **k})
+    look = lambda who, u: a.look(who, {'username': u}, '1.1.1.1')['person']['how']
+    names = lambda who, k: [x['username'] for x in a.company(who)[k]]
+    ok(look(f1, 'GUS') == 'none' and look(f1, '@gus') == 'none' and look(f1, 'fay') == 'you' and [why(look, f1, x) for x in ('gu', 'gus ', 'nobody1', '', None, 5, 'g' * 99)] == ['nobody', None, 'nobody', 'nobody', 'nobody', 'nobody', 'nobody'], 'found only by the exact username')
+    do(f1, 'ask', 'gus')
+    ok(look(f1, 'gus') == 'asked' and look(f2, 'fay') == 'asks' and names(f2, 'asks') == ['fay'] and names(f1, 'asked') == ['gus'] and a.here(f2, {})['waiting'] == 1 and names(f1, 'friends') == [], 'a request waits')
+    do(f2, 'answer', 'fay')
+    ok(look(f1, 'gus') == 'asked' and names(f2, 'asks') == [] and look(f2, 'fay') == 'none' and a.here(f2, {})['waiting'] == 0, 'a refusal is not told')
+    do(f1, 'ask', 'gus'); ok(names(f2, 'asks') == [], 'and the request cannot be repeated')
+    now[0] += 31 * 86400; do(f1, 'ask', 'gus'); ok(names(f2, 'asks') == ['fay'], 'until a month has passed')
+    do(f2, 'ask', 'fay'); ok(names(f1, 'friends') == ['gus'] and names(f2, 'friends') == ['fay'] and names(f1, 'asked') == [] and look(f1, 'gus') == 'friend', 'two who ask each other are friends')
+    do(f3, 'answer', 'fay', yes=True); do(f1, 'answer', 'hal', yes=True); ok(names(f3, 'friends') == [], 'no friends without a request')
+    a.here(f2, {'game': 'chess', 'page': 'learn'}); g = a.company(f1)['friends'][0]
+    ok(g['here'] and (g['game'], g['page']) == ('chess', 'learn') and 'last' not in g and not any('id' in g or 'mail' in g for _ in g), 'a friend is here')
+    a.here(f2, {'game': '<b>', 'page': ['x']}); g = a.company(f1)['friends'][0]; ok(g['game'] == g['page'] == '', 'only games there are')
+    now[0] += 46; g = a.company(f1)['friends'][0]; ok('here' not in g and re.fullmatch(r'\d{4}-\d\d-\d\d', g['last']), 'and then was')
+    a.here(f2, {}); a.choose(f2, {'online': False, 'findable': 'no'}); g = a.company(f1)['friends'][0]
+    ok('here' not in g and 'last' not in g and a.company(f2)['findable'] is True, 'unless they would rather not say')
+    a.choose(f2, {'online': True, 'findable': False})
+    ok(why(look, f3, 'gus') == 'nobody' and why(do, f3, 'ask', 'gus') == 'nobody' and look(f1, 'gus') == 'friend', 'not to be found, except by friends')
+    link = a.company(f2)['link']
+    ok(a.look(None, {'link': link}, '1.1.1.1')['person'] == {'username': 'gus', 'name': 'Gus', 'picture': 'crane', 'how': 'none'} and why(a.look, None, {'username': 'fay'}, '1.1.1.1') == 'out', 'a link says whose it is, a username only to those signed in')
+    a.befriend(f3, 'befriend', {'link': link}); a.befriend(f2, 'befriend', {'link': link})
+    ok(names(f3, 'friends') == ['gus'] and sorted(names(f2, 'friends')) == ['fay', 'hal'], 'friends by link, but not with yourself')
+    a.relink(f2); ok([why(a.look, f1, {'link': x}, '1.1.1.1') for x in (link, '', None, 5, 'x')] == ['link'] * 5 and why(a.befriend, f1, 'befriend', {'link': link}) == 'link' and why(a.befriend, f1, 'befriend', {}) == 'link', 'an old link is worth nothing')
+    link = a.company(f2)['link']
+    do(f2, 'block', 'fay')
+    ok(names(f1, 'friends') == [] and names(f2, 'friends') == ['hal'] and names(f2, 'blocked') == ['fay'] and why(look, f1, 'gus') == 'nobody' and look(f2, 'fay') == 'blocked', 'blocking ends it')
+    ok(why(do, f1, 'ask', 'gus') == 'nobody' and why(do, f1, 'block', 'gus') == 'nobody' and why(a.look, f1, {'link': link}, '1.1.1.1') == 'link' and why(a.befriend, f1, 'befriend', {'link': link}) == 'link' and why(do, f1, 'ask', 'nobody1') == 'nobody', 'and the other sees nobody there')
+    do(f2, 'ask', 'fay'); ok(names(f1, 'asks') == [], 'no asking somebody you have blocked')
+    do(f2, 'unblock', 'fay'); a.choose(f2, {'findable': True}); ok(look(f1, 'gus') == 'none' and names(f1, 'friends') == [], 'unblocked, and not friends again by itself')
+    do(f2, 'unfriend', 'hal'); ok(names(f3, 'friends') == [], 'no longer friends')
+    ok(why(do, f1, 'ask', 'fay') == 'yourself' and why(do, f1, 'block', 'fay') == 'yourself', 'nor with yourself')
+    now[0] += 700
+    a.sync(f1, 0, [{'what': 'played', 'body': {'when': i + 1, 'game': 'go' if i % 3 else 'chess', 'x': 1}} for i in range(9)] + [{'what': 'played', 'body': {'when': 50, 'game': 'tennis'}}, G(1), G(2, 'bg-finished')])
+    ok(a.company(f1)['favourites'] == [{'game': 'go', 'n': 6}, {'game': 'chess', 'n': 3}, {'game': 'backgammon', 'n': 1}] and not any(r['what'] == 'played' for r in a.sync(f1, 0, [])['rows']), 'the games played most')
+    with a.db:
+        for i in range(210): a.db.execute("INSERT INTO people (id, mail, username, handle, name, picture, since) VALUES (?, ?, ?, ?, 'N', 'boat', '')", (5000 + i, f'm{i}', f'many{i}', f'many{i}'))
+        a.db.executemany('INSERT INTO asks (person, whom, day) VALUES (?, ?, ?)', [(5000 + i, f3, a.today()) for i in range(100)])
+        a.db.executemany('INSERT INTO friends VALUES (?, ?)', [(f2, 5000 + i) for i in range(200)])
+    ok(why(do, f1, 'ask', 'hal') == 'busy' and why(do, 5000, 'answer', 'gus') is None and why(a.befriend, f1, 'befriend', {'link': a.company(f2)['link']}) == 'many', 'neither too many requests nor friends without end')
+    r = []
+    for i in range(21): now[0] += 61; r.append(why(do, f1, 'ask', f'many{i}'))
+    ok(r == [None] * 20 + ['asked'], 'twenty requests at a time')
+    now[0] += 700; ok([why(do, f1, 'unfriend', 'hal') for _ in range(31)][-2:] == [None, 'slow'] and [why(look, f1, 'hal') for _ in range(31)][-2:] == [None, 'slow'], 'nor changes or looks without end')
+    u = a.data(f1); ok(len(u['people']['requests from you']) == 20 and u['people']['can be found by username'] is True and u['games, lessons and settings']['played'][0] == {'when': 1, 'game': 'chess'}, 'all of it can be downloaded')
+    s0 = time.perf_counter(); a.company(f2); s0 = time.perf_counter() - s0; ok(s0 < .5, f'200 friends in {s0 * 1000:.0f} ms')
+    a.delete(f1); a.delete(f2); a.delete(f3)
+    ok(not any(a.db.execute(f'SELECT 1 FROM {t} WHERE person IN (?, ?, ?)', (f1, f2, f3)).fetchone() for t in ('friends', 'asks', 'blocks', 'social', 'kept', 'revs')), 'a deleted account leaves no friends behind')
+    with a.db: a.db.execute('DELETE FROM people WHERE id >= 5000')
+
     t = ask('ana@example.com'); c = sent[-1][1]; w = wrong()
     ok([why(a.enter, t, x) for x in (w, None, 5, '\ud800', w)] == ['code'] * 4 + ['old'] and why(a.enter, t, c) == 'old', 'five guesses, then the code is dead')
     t = ask('old@example.com'); now[0] += 601
@@ -202,8 +257,12 @@ with tempfile.TemporaryDirectory() as d:
     ok(b.ask('/api/me/data')[0] == 200 and len(b.ask('/api/me/data')[1]['games, lessons and settings']['go-finished']) == 1, 'and downloaded, odd letters and all')
     ok(b.ask('/api/me/sync', {'id': 'x', 'rev': 0, 'put': []}) == (409, {'error': 'other'}) and Browser(port).ask('/api/me/sync', {'id': me['id'], 'rev': 0, 'put': ['x' * 300000]}) == (401, {'error': 'out'}), 'not for another account, nor for nobody')
     ok([b.ask('/api/me/sync', m)[0] for m in ({'id': me['id']}, {'id': me['id'], 'rev': '0', 'put': []}, {'id': me['id'], 'rev': -1, 'put': []}, {'id': me['id'], 'rev': 0, 'put': {}}, [])] == [400] * 5 and b.ask('/api/me/sync', {'id': me['id'], 'rev': 0, 'put': []}, Sec_Fetch_Site='cross-site')[0] == 403 and b.ask('/api/me/sync')[0] == 404, 'broken requests, and other sites')
+    n = Browser(port)
+    ok(all(n.ask(f'/api/me/{w}', {'username': 'ana42', 'yes': True})[0] == 401 for w in ('find', 'here', 'ask', 'answer', 'befriend', 'unfriend', 'block', 'unblock', 'set', 'link')) and n.ask('/api/me/friends')[0] == 401, 'friends are for those signed in')
+    r = b.ask('/api/me/friends'); ok(r[0] == 200 and n.ask('/api/me/find', {'link': r[1]['link']})[1]['person']['name'] == 'Anna' and b.ask('/api/me/here', {'game': 'go', 'page': 'play'}) == (200, {'waiting': 0, 'friends': False}), 'but a friend link opens for anyone')
+    ok(b.ask('/api/me/set', {'online': False})[1]['online'] is False and b.ask('/api/me/link', {})[1]['link'] != r[1]['link'] and b.ask('/api/me/ask', {'username': 'ana42'}) == (409, {'error': 'yourself'}) and b.ask('/api/me/ask', {'username': 'ana42'}, Sec_Fetch_Site='cross-site')[0] == 403 and b.ask('/api/me/here')[0] == 404, 'choices, a new link, and only from our pages')
     js = open(os.path.join(ROOT, 'js', 'sync.js')).read(); names = lambda k: set(re.findall(r"'([\w-]+)'", re.search(rf'const {k} = \[(.*?)\]', js)[1]))
-    ok(names('FINISHED') == T.FINISHED and names('SETTINGS') == T.SETTINGS and names('SOLVED') == T.SOLVED, 'the browser and the server keep the same things')
+    ok(names('FINISHED') == T.FINISHED and names('SETTINGS') == T.SETTINGS and names('SOLVED') == T.SOLVED and T.PLAYED == {'played'} and f"'played'" in js, 'the browser and the server keep the same things')
     old = dict(b.jar)
     b.ask('/api/me/code', {'email': 'ana@example.com'}); c1 = code(); first = dict(b.jar)
     b.ask('/api/me/code', {'email': 'ana@example.com'}); c2 = code()

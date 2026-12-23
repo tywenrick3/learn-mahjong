@@ -51,14 +51,17 @@ const row = (what, v) => ({ what, body: JSON.stringify(v) }), sent = () => asked
   ok(get('ts-go-prefs').level === 'z' && get('ts-sync').rev === 9, 'an answer that comes after somebody else has signed in is left alone');
 
   begin({ 'ts-chess-finished': [{ when: 1 }], 'ts-name': 'Vera', 'mj-name': 'Vera', 'ts-chess-game': { a: 1 }, 'ts-last-game': 'go', 'ts-sound': 1 });
+  S['ts-sync'] = JSON.stringify({ id: 'bo', rev: 3, had: {}, sent: {} });
   const before = JSON.stringify(Object.entries(S).sort());
   answer = m => ({ rev: 1, rows: m.rev ? [] : [row('chess-finished', { when: 8 })] });
-  await sync.join(me, true);
+  await sync.settle();
   ok(get('ts-chess-finished')[0].when === 8 && !('ts-name' in S) && !('ts-chess-game' in S) && get('ts-last-game') === 'go' && !sent().length, 'somebody else’s games are put aside and not sent');
   sync.left();
   ok(JSON.stringify(Object.entries(S).sort()) === before, 'and come back exactly as they were');
+  await sync.settle(); sync.forget();
+  ok(JSON.stringify(Object.entries(S).sort()) === before, 'also when the account is deleted');
   begin({ 'ts-chess-finished': [{ when: 1 }], 'ts-light': 1 });
-  await sync.join(me); sync.left();
+  await sync.settle(); ok(sent().join() === 'chess-finished', 'games that belong to no account go to whoever signs in'); sync.left();
   ok('ts-chess-finished' in S && sync.joined(me), 'signing out leaves your own games');
   sync.left(true);
   ok(Object.keys(S).join() === 'ts-light', 'or clears them');

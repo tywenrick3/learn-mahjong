@@ -33,12 +33,23 @@ const people = {
     if (holder) this.button(holder);
   },
 
-  // Your games on every device, once you are signed in
-  sync() {
-    if (typeof sync !== 'undefined' || document.querySelector('script[src*="js/sync.js"]')) return;
-    const s = document.createElement('script');
-    s.src = `${this.root}js/sync.js${this.version}`;
-    document.head.append(s);
+  // Your games on every device, and your friends, once you are signed in
+  more() {
+    for (const name of ['sync', 'company']) {
+      if (document.querySelector(`script[src*="js/${name}.js"]`)) continue;
+      const s = document.createElement('script');
+      s.src = `${this.root}js/${name}.js${this.version}`;
+      document.head.append(s);
+    }
+  },
+
+  // A dot on the button while friend requests wait for an answer
+  waiting: 0,
+  mark() {
+    const a = document.querySelector('.lk-you'), n = this.me ? this.waiting : 0;
+    if (!a) return;
+    a.classList.toggle('waiting', n > 0);
+    if (this.me) a.setAttribute('aria-label', n ? `Your page, ${n} friend request${n > 1 ? 's' : ''}` : 'Your page'); else a.removeAttribute('aria-label');
   },
 
   // The button after the light picker
@@ -48,10 +59,10 @@ const people = {
     const { me } = this;
     a.className = 'lk-you';
     a.innerHTML = me ? pictures.draw(me.picture) : '<svg class="who" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4.500"/><path d="M3.500 21.500Q4 14.500 12 14.500T20.500 21.500" stroke-linecap="round"/></svg><span class="word">Sign in</span>';
-    if (me) a.setAttribute('aria-label', 'Your page'); else a.removeAttribute('aria-label');
+    this.mark();
     if (location.pathname.endsWith('/you/')) a.setAttribute('aria-current', 'page');
     // now and then make sure that it is still so; this also keeps you signed in
     else if (me && !(me.id && Date.now() - me.asked < 12 * 3600e3)) this.check().catch(() => {});
-    if (me) this.sync();
+    if (me) this.more();
   },
 };

@@ -10,6 +10,15 @@ kept, only a keyed fingerprint of it, enough to know it when it is typed again.
   POST /api/me/new       {"name", "username", "picture", "age"} make the account
   POST /api/me/change    {"name", "username", "picture"}
   POST /api/me/sync      {"id", "rev", "put"}                 finished games, lessons and settings, both ways
+  GET  /api/me/friends   your friends, requests, link and choices
+  POST /api/me/here      {"game", "page"}                      still on the site
+  POST /api/me/find      {"username"} or {"link"}              who that is; a link works signed out too
+  POST /api/me/ask       {"username"}                          ask to be friends
+  POST /api/me/answer    {"username", "yes"}                   answer a request
+  POST /api/me/befriend  {"link"}                              say yes to somebody's friend link
+  POST /api/me/unfriend  {"username"}      block, unblock      the same
+  POST /api/me/set       {"findable", "online"}
+  POST /api/me/link      {}                                    a new friend link; the old one stops working
   POST /api/me/out       {"all": true}                          sign out, here or everywhere
   POST /api/me/delete    {}
   POST /api/owner/...    for the site's owner only: claim, find, rename, remove
@@ -54,6 +63,14 @@ MAX_SYNC = 600000            # bytes in one request to sync
 MAX_GAME = 100000            # letters in one finished game
 MAX_KEPT = 1000000           # letters kept for one person
 GAMES_KEPT = 20              # of each game, as in the browser
+LOOKS = ((30, 10 * MINUTE), (200, DAY))  # people looked up by one account
+LINKS = ((60, HOUR),)        # friend links opened from one connection
+MAX_FRIENDS = 200
+MAX_ASKED = 20               # requests of yours that wait for an answer
+MAX_ASKS = 100               # requests waiting for you
+ASK_DAYS = 30                # then a request is forgotten; a refused one cannot be repeated until then
+HERE_SECONDS = 45            # without a sign of life, and you are no longer here
+PLAYED_KEPT = 500            # finished games that count for the games you play most
 MAX_COUNTED = 20000          # addresses and connections whose requests are being counted
 
 EMAIL_RE = re.compile(r"^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*$")
@@ -64,6 +81,8 @@ USERNAME_RE = re.compile(r'^[A-Za-z0-9]{3,20}$')
 FINISHED = {'bg-finished', 'chess-finished', 'cribbage-finished', 'go-finished'}
 LEARN = {f'learn-{g}' for g in ('mahjong', 'backgammon', 'cribbage', 'hanafuda', 'go', 'chess', 'durak')}
 SOLVED = {'chess-solved'}
+PLAYED = {'played'}          # which game, and when it ended. Only the server uses this
+GAMES = tuple(sorted(g[6:] for g in LEARN))
 SETTINGS = {'bg-prefs', 'bg-score', 'cribbage-prefs', 'hanafuda-prefs', 'go-prefs', 'chess-prefs', 'durak-prefs', 'mj-coach'}
 
 TABLES = '''
@@ -75,6 +94,13 @@ CREATE TABLE IF NOT EXISTS mails (day INTEGER PRIMARY KEY, n INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS counts (day TEXT, what TEXT, n INTEGER NOT NULL, PRIMARY KEY (day, what));
 CREATE TABLE IF NOT EXISTS owner (person INTEGER PRIMARY KEY REFERENCES people ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS kept (person INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, what TEXT NOT NULL, at INTEGER NOT NULL, body TEXT NOT NULL, rev INTEGER NOT NULL, PRIMARY KEY (person, what, at));
+CREATE TABLE IF NOT EXISTS friends (person INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, friend INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, PRIMARY KEY (person, friend)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS friends_friend ON friends (friend);
+CREATE TABLE IF NOT EXISTS asks (person INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, whom INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, day INTEGER NOT NULL, refused INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (person, whom)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS asks_whom ON asks (whom);
+CREATE TABLE IF NOT EXISTS blocks (person INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, whom INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, PRIMARY KEY (person, whom)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS blocks_whom ON blocks (whom);
+CREATE TABLE IF NOT EXISTS social (person INTEGER PRIMARY KEY REFERENCES people ON DELETE CASCADE, link TEXT UNIQUE NOT NULL, findable INTEGER NOT NULL DEFAULT 1, online INTEGER NOT NULL DEFAULT 1, last TEXT);
 CREATE TABLE IF NOT EXISTS revs (person INTEGER PRIMARY KEY REFERENCES people ON DELETE CASCADE, rev INTEGER NOT NULL);
 '''
 
@@ -132,6 +158,10 @@ def tidy(m):
         if not isinstance(v, dict) or not whole(v.get('when'), 2 ** 53) or not v['when']:
             return None
         at, most = v['when'], MAX_GAME
+    elif what in PLAYED:
+        if not isinstance(v, dict) or not whole(v.get('when'), 2 ** 53) or not v['when'] or v.get('game') not in GAMES:
+            return None
+        v, at, most = {'when': v['when'], 'game': v['game']}, v['when'], MAX_BODY
     elif what in LEARN:
         if not isinstance(v, dict) or not isinstance(v.get('done'), list) or len(v['done']) > 100 or not all(whole(i, 99) for i in v['done']) or not whole(v.get('at'), 100):
             return None
@@ -175,6 +205,7 @@ class Accounts:
         self.lock = threading.Lock()
         self.tickets = {}      # digest of a browser's ticket -> its code, while it is signing in
         self.limits = Limits(clock)
+        self.near = {}         # account -> (when it was last heard from, what it was doing)
         path = os.path.join(folder, 'accounts.db')
         os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))  # for the owner's eyes only, from the first moment
         self.db = sqlite3.connect(path, check_same_thread=False)
@@ -376,7 +407,7 @@ class Accounts:
                 now, own = last, set()
                 for what, at, v in put:
                     old = q('SELECT body FROM kept WHERE person = ? AND what = ? AND at = ?', person, what, at).fetchone()
-                    if old and what in FINISHED:
+                    if old and what in FINISHED | PLAYED:
                         continue
                     new = v
                     if old and what in LEARN:
@@ -393,15 +424,15 @@ class Accounts:
                         now = last + 1  # nothing new, but this browser has less than there is
                 if now > last:
                     q('INSERT INTO revs VALUES (?, ?) ON CONFLICT DO UPDATE SET rev = excluded.rev', person, now)
-                    for what in {w for w, _, _ in put} & FINISHED:
-                        q('DELETE FROM kept WHERE person = ? AND what = ? AND at NOT IN (SELECT at FROM kept WHERE person = ? AND what = ? ORDER BY at DESC LIMIT ?)', person, what, person, what, GAMES_KEPT)
+                    for what in {w for w, _, _ in put} & (FINISHED | PLAYED):
+                        q('DELETE FROM kept WHERE person = ? AND what = ? AND at NOT IN (SELECT at FROM kept WHERE person = ? AND what = ? ORDER BY at DESC LIMIT ?)', person, what, person, what, PLAYED_KEPT if what in PLAYED else GAMES_KEPT)
                     size = q('SELECT SUM(LENGTH(body)) FROM kept WHERE person = ?', person).fetchone()[0]
                     for what, at, n in q('SELECT what, at, LENGTH(body) FROM kept WHERE person = ? AND at > 0 ORDER BY at', person).fetchall():
                         if size <= MAX_KEPT:
                             break
                         q('DELETE FROM kept WHERE person = ? AND what = ? AND at = ?', person, what, at)
                         size -= n
-            rows = q('SELECT what, at, body FROM kept WHERE person = ? AND rev > ? ORDER BY what, at', person, rev).fetchall()
+            rows = q("SELECT what, at, body FROM kept WHERE person = ? AND rev > ? AND what != 'played' ORDER BY what, at", person, rev).fetchall()
         return {'rev': now, 'rows': [{'what': w, 'body': b} for w, at, b in rows if (w, at) not in own]}
 
     def leave(self, token, everywhere=False):
@@ -414,7 +445,202 @@ class Accounts:
     def delete(self, person):
         with self.lock, self.db:
             self.db.execute('DELETE FROM people WHERE id = ?', (person,))  # the rest goes with it
+            self.near.pop(person, None)
             self.add('left')
+
+    # ---- friends ----
+    # Somebody who has blocked you looks to you like nobody at all, and a refused request like
+    # one that is still waiting.
+    def q(self, sql, *a):
+        return self.db.execute(sql, a)
+
+    def one(self, sql, *a):
+        return self.db.execute(sql, a).fetchone()
+
+    def today(self):
+        return int(self.clock() // DAY)
+
+    def social(self, person):
+        """(link, findable, online, last)"""
+        row = self.one('SELECT link, findable, online, last FROM social WHERE person = ?', person)
+        if not row:
+            row = secrets.token_urlsafe(16), 1, 1, None
+            with self.db:
+                self.q('INSERT INTO social (person, link) VALUES (?, ?)', person, row[0])
+        return row
+
+    def card(self, person):
+        return dict(zip(('username', 'name', 'picture'), self.one('SELECT username, name, picture FROM people WHERE id = ?', person)))
+
+    def between(self, me, other):
+        if me == other:
+            return 'you'
+        if self.one('SELECT 1 FROM blocks WHERE person = ? AND whom = ?', me, other):
+            return 'blocked'
+        if self.one('SELECT 1 FROM friends WHERE person = ? AND friend = ?', me, other):
+            return 'friend'
+        old = self.today() - ASK_DAYS
+        if self.one('SELECT 1 FROM asks WHERE person = ? AND whom = ? AND NOT refused AND day > ?', other, me, old):
+            return 'asks'
+        if self.one('SELECT 1 FROM asks WHERE person = ? AND whom = ? AND day > ?', me, other, old):
+            return 'asked'
+        return 'none'
+
+    def seek(self, me, username):
+        """The account with exactly this username, as far as this person may know."""
+        row = isinstance(username, str) and len(username) <= 21 and self.one('SELECT id FROM people WHERE handle = ?', username.strip().lstrip('@').lower())
+        if not row or self.one('SELECT 1 FROM blocks WHERE person = ? AND whom = ?', row[0], me):
+            raise Refused('nobody', 404)
+        return row[0]
+
+    def linked(self, link):
+        row = isinstance(link, str) and self.one('SELECT person FROM social WHERE link = ?', link[:100])
+        if not row:
+            raise Refused('link', 404)
+        return row[0]
+
+    def look(self, me, m, ip):
+        """Who a username or a friend link belongs to. A link may be opened by somebody not signed in."""
+        with self.lock:
+            if 'link' in m:
+                if not self.limits.ok('link ' + self.fingerprint(connection(ip)), LINKS):
+                    raise Refused('slow', 429)
+                other = self.linked(m['link'])
+                if me and self.one('SELECT 1 FROM blocks WHERE person = ? AND whom = ?', other, me):
+                    raise Refused('link', 404)
+                return {'person': {**self.card(other), 'how': self.between(me, other) if me else 'none'}}
+            if not me:
+                raise Refused('out', 401)
+            if not self.limits.ok(f'look {me}', LOOKS):
+                raise Refused('slow', 429)
+            other = self.seek(me, m.get('username'))
+            how = self.between(me, other)
+            if how == 'none' and not self.social(other)[1]:
+                raise Refused('nobody', 404)
+            return {'person': {**self.card(other), 'how': how}}
+
+    def join(self, a, b):
+        for p in (a, b):
+            if self.one('SELECT COUNT(*) FROM friends WHERE person = ?', p)[0] >= MAX_FRIENDS:
+                raise Refused('many', 409)
+        self.q('DELETE FROM asks WHERE (person = ? AND whom = ?) OR (person = ? AND whom = ?)', a, b, b, a)
+        self.q('INSERT OR IGNORE INTO friends VALUES (?, ?), (?, ?)', a, b, b, a)
+
+    def part(self, a, b):
+        self.q('DELETE FROM friends WHERE (person = ? AND friend = ?) OR (person = ? AND friend = ?)', a, b, b, a)
+
+    def befriend(self, me, what, m):
+        """Everything that changes something between two people."""
+        with self.lock:
+            if not self.limits.ok(f'write {me}', WRITES):
+                raise Refused('slow', 429)
+            with self.db:
+                self.q('DELETE FROM asks WHERE day <= ?', self.today() - ASK_DAYS)
+                if what == 'befriend':
+                    other = self.linked(m.get('link'))
+                    if self.one('SELECT 1 FROM blocks WHERE person = ? AND whom = ?', other, me):
+                        raise Refused('link', 404)
+                    if other != me:
+                        self.q('DELETE FROM blocks WHERE person = ? AND whom = ?', me, other)
+                        self.join(me, other)
+                    return
+                if what == 'unblock':  # even somebody who has blocked you as well
+                    other = isinstance(m.get('username'), str) and self.one('SELECT id FROM people WHERE handle = ?', m['username'].lower())
+                    if other:
+                        self.q('DELETE FROM blocks WHERE person = ? AND whom = ?', me, other[0])
+                    return
+                other = self.seek(me, m.get('username'))
+                how = self.between(me, other)
+                if how == 'you':
+                    raise Refused('yourself', 409)
+                if what == 'ask':
+                    if how == 'asks':
+                        self.join(me, other)
+                    elif how == 'none':
+                        if not self.social_findable(other):
+                            raise Refused('nobody', 404)
+                        if self.one('SELECT COUNT(*) FROM asks WHERE person = ?', me)[0] >= MAX_ASKED:
+                            raise Refused('asked', 409)
+                        if self.one('SELECT COUNT(*) FROM asks WHERE whom = ? AND NOT refused', other)[0] >= MAX_ASKS:
+                            raise Refused('busy', 409)
+                        self.q('INSERT INTO asks (person, whom, day) VALUES (?, ?, ?)', me, other, self.today())
+                elif what == 'answer' and how == 'asks':
+                    if m.get('yes') is True:
+                        self.join(me, other)
+                    else:
+                        self.q('UPDATE asks SET refused = 1, day = ? WHERE person = ? AND whom = ?', self.today(), other, me)
+                elif what == 'unfriend':
+                    self.part(me, other)
+                elif what == 'block':
+                    self.part(me, other)
+                    self.q('DELETE FROM asks WHERE (person = ? AND whom = ?) OR (person = ? AND whom = ?)', me, other, other, me)
+                    self.q('INSERT OR IGNORE INTO blocks VALUES (?, ?)', me, other)
+
+    def social_findable(self, person):
+        row = self.one('SELECT findable FROM social WHERE person = ?', person)
+        return not row or bool(row[0])
+
+    def choose(self, me, m):
+        with self.lock:
+            if not self.limits.ok(f'write {me}', WRITES):
+                raise Refused('slow', 429)
+            self.social(me)
+            with self.db:
+                for k in ('findable', 'online'):
+                    if isinstance(m.get(k), bool):
+                        self.q(f'UPDATE social SET {k} = ? WHERE person = ?', int(m[k]), me)
+
+    def relink(self, me):
+        with self.lock:
+            if not self.limits.ok(f'write {me}', WRITES):
+                raise Refused('slow', 429)
+            self.social(me)
+            with self.db:
+                self.q('UPDATE social SET link = ? WHERE person = ?', secrets.token_urlsafe(16), me)
+
+    def here(self, me, m):
+        """A sign of life. Returns how many people wait for an answer, and whether you have friends."""
+        game = m.get('game') if m.get('game') in GAMES else ''
+        with self.lock:
+            now, day = self.clock(), self.day()
+            self.near[me] = now, (game, 'learn' if m.get('page') == 'learn' else 'play' if m.get('page') == 'play' else '')
+            if len(self.near) > 1000:
+                self.near = {k: v for k, v in self.near.items() if now - v[0] < HERE_SECONDS}
+            if self.social(me)[3] != day:
+                with self.db:
+                    self.q('UPDATE social SET last = ? WHERE person = ?', day, me)
+            return {'waiting': self.one('SELECT COUNT(*) FROM asks WHERE whom = ? AND NOT refused AND day > ?', me, self.today() - ASK_DAYS)[0],
+                    'friends': bool(self.one('SELECT 1 FROM friends WHERE person = ? LIMIT 1', me))}
+
+    def favourites(self, person):
+        """The games somebody has finished most of, and how many."""
+        n = dict(self.q("SELECT json_extract(body, '$.game'), COUNT(*) FROM kept WHERE person = ? AND what = 'played' GROUP BY 1", person))
+        for what, k in self.q("SELECT what, COUNT(*) FROM kept WHERE person = ? AND at > 0 AND what != 'played' GROUP BY what", person):
+            g = what[:-9].replace('bg', 'backgammon')  # finished before games were counted
+            n[g] = max(n.get(g, 0), k)
+        return [{'game': g, 'n': k} for g, k in sorted(n.items(), key=lambda x: (-x[1], x[0]))[:3]]
+
+    def company(self, me):
+        """All that the page about you says about other people."""
+        with self.lock:
+            link, findable, online, _ = self.social(me)
+            now, since, friends = self.clock(), self.today() - ASK_DAYS, []
+            for (p,) in self.q('SELECT friend FROM friends WHERE person = ?', me).fetchall():
+                f = {**self.card(p), 'favourites': self.favourites(p)}
+                _, _, shown, last = self.social(p)
+                if shown:
+                    at, doing = self.near.get(p, (0, None))
+                    if now - at < HERE_SECONDS:
+                        f.update(here=True, game=doing[0], page=doing[1])
+                    elif last:
+                        f['last'] = last
+                friends.append(f)
+            cards = lambda sql, *a: [self.card(p) for (p,) in self.q(sql, *a).fetchall()]
+            return {'friends': sorted(friends, key=lambda f: (not f.get('here'), f['name'].lower())),
+                    'asks': cards('SELECT person FROM asks WHERE whom = ? AND NOT refused AND day > ? ORDER BY day', me, since),
+                    'asked': cards('SELECT whom FROM asks WHERE person = ? AND day > ? ORDER BY day', me, since),
+                    'blocked': cards('SELECT whom FROM blocks WHERE person = ?', me),
+                    'link': link, 'findable': bool(findable), 'online': bool(online), 'favourites': self.favourites(me)}
 
     # ---- for the owner ----
     def owns(self, person):
@@ -485,7 +711,11 @@ class Accounts:
                     kept[what] = json.loads(body)
         profile = self.me(person)
         del profile['id']
-        return {'profile': profile, 'games, lessons and settings': kept, 'devices': [{'last visit': time.strftime('%Y-%m-%d', time.gmtime(s))} for s in seen],
+        c = self.company(person)
+        names = lambda k: [p['username'] for p in c[k]]
+        people = {'friends': names('friends'), 'requests to you': names('asks'), 'requests from you': names('asked'), 'blocked': names('blocked'), 'friend link': c['link'],
+                  'can be found by username': c['findable'], 'friends see when you are here': c['online']}
+        return {'profile': profile, 'games, lessons and settings': kept, 'people': people, 'devices': [{'last visit': time.strftime('%Y-%m-%d', time.gmtime(s))} for s in seen],
                 'email': 'Not kept. We only have a scrambled form of it, which recognises you when you sign in.'}
 
 
@@ -528,8 +758,10 @@ class Desk:
             if not me:
                 raise Refused('out', 401)
             return self.accounts.data(person), [], {'Content-Disposition': 'attachment; filename="table-sense.json"'}
+        if what == 'friends' and me:
+            return self.accounts.company(person), [], {}
         if what:
-            raise Refused('not found', 404)
+            raise Refused('out' if what == 'friends' else 'not found', 401 if what == 'friends' else 404)
         if me:
             return {'me': me}, [self.cookie('in', token, SESSION_SECONDS)] if due else [], {}
         return ({'new': True} if self.accounts.newcomer(ticket) else {}), [self.cookie('in', '', 0)] if token else [], {}
@@ -617,11 +849,13 @@ class Desk:
             if token:
                 a.leave(token)  # whoever was signed in here before
             return {'me': a.me(a.who(made)[0])}, [self.cookie('in', made, SESSION_SECONDS), self.cookie('code', '', 0)], {}
+        if what == 'find':
+            return a.look(a.who(token, False)[0], m, self.ip(h)), [], {}
         gone = [self.cookie('in', '', 0), self.cookie('code', '', 0)]
         if what == 'out':
             a.leave(token, m.get('all') is True)
             return {}, gone, {}
-        if what not in ('change', 'delete'):
+        if what not in ('change', 'delete', 'here', 'ask', 'answer', 'befriend', 'unfriend', 'block', 'unblock', 'set', 'link'):
             raise Refused('not found', 404)
         person, _ = a.who(token, False)
         if not person:
@@ -629,6 +863,16 @@ class Desk:
         if what == 'delete':
             a.delete(person)
             return {}, gone, {}
+        if what == 'here':
+            return a.here(person, m), [], {}
+        if what != 'change':
+            if what == 'set':
+                a.choose(person, m)
+            elif what == 'link':
+                a.relink(person)
+            else:
+                a.befriend(person, what, m)
+            return a.company(person), [], {}
         a.change(person, m)
         return {'me': a.me(person)}, [], {}
 

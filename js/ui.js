@@ -236,6 +236,7 @@ const ui = {
     motion.before();
     const focus = document.activeElement;
     this.whereKeys(board);
+    if (this.state && !this.state.gameOver && engine.gameOver) counting.played();
     this.state = engine;
     engine.players.forEach(p => { p.name = cleanName(p.name) || 'Player'; });
     const me = this.seat;

@@ -9,6 +9,8 @@ global.matchMedia = () => ({ matches: true });
 global.document = { getElementById: el, hidden: true, body: el(), activeElement: null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
 global.localStorage = { getItem: () => null, setItem() {} };
 global.sfx = { play() {} };
+let played = 0;
+global.counting = { played() { played++; } };
 const { Duel } = require('../js/duel.js');
 global.Duel = Duel;
 const shell = new Function(`${fs.readFileSync(path.join(root, 'js/shell.js'), 'utf8')}\nreturn shell;`)();
