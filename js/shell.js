@@ -164,22 +164,23 @@ const shell = {
       this.backdrop();
       if (saved) this.sit(saved.name, saved.table, saved.host);
       else net.back(`${this.key}-table`, code).then(old => { if (old) this.sit(old.name, old.table, old.host); else { this.linked = true; this.invitation('join'); } });
-    } else this.solo();
+    } else this.solo(false, ending.back());
   },
   pref(name) { const b = document.querySelector(`[data-pref="${name}"]`); return !b ? false : b.type === 'checkbox' ? b.checked : b.value; },
 
   // ---- alone ----
-  solo(fresh = false) {
+  // again: go back to the result of a finished game, after a reload
+  solo(fresh = false, again = false) {
     document.body.classList.remove('with-friend', 'inviting');
     this.hold = false;
-    this.open(new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, saved: fresh ? null : this.saved(), keep: t => { store.set(`${this.key}-game`, t); if (this.game.rules.over(t.s)) counting.ended('solo'); }, show: f => this.take(f), change: () => this.render() }));
+    this.open(new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, saved: fresh ? null : this.saved(again), keep: t => { store.set(`${this.key}-game`, t); if (this.game.rules.over(t.s)) counting.ended('solo'); }, show: f => this.take(f), change: () => this.render() }));
     if (fresh) { this.duel.keep(this.duel.t); counting.fresh(); }
   },
-  // A finished game is not carried on, unless you still have your last cards to count
-  saved() {
+  // Otherwise a finished game is not carried on, unless you still have your last cards to count
+  saved(again) {
     const t = store.get(`${this.key}-game`), { game } = this;
-    if (!t || !t.s || !game.rules.over(t.s)) return t;
-    try { return game.covering && game.covering(game.rules.view(t.s, 0)) ? t : null; } catch (err) { return null; }
+    if (!t || !t.s || again || !game.rules.over(t.s)) return t;
+    try { return game.covering && t.counted !== t.n && game.covering(game.rules.view(t.s, 0)) ? t : null; } catch (err) { return null; }
   },
   async newGame() {
     const { t } = this.duel;
@@ -192,6 +193,8 @@ const shell = {
     if (this.duel) this.duel.stop();
     Object.assign(this, { deal: null, due: false, sung: false, duel, queue: [], busy: false, advice: null, asked: 0, said: '', told: [], shown: null, wished: null, rush: false, hurry: false });
     if (this.game.reset) this.game.reset();
+    if (duel.t && this.game.recall) this.game.recall(duel.t);
+    if (duel.playing) this.sung = duel.view.phase === 'over' && !(this.game.covering && this.game.covering(duel.view)); // heard before the reload
     if (duel.playing) this.take([{ e: null, v: duel.view }]);
   },
   forTwo() { const { options } = this.game; return options && (() => options(true)); },

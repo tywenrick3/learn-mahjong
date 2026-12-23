@@ -22,6 +22,8 @@ const cribbage = {
   },
   mineToCount(v, ui) { return v.show && v.show.seat === v.me && ui.pref('count') && this.counted !== `${v.round}-${v.show.at}`; },
   covering(v) { return this.mineToCount(v, shell); },
+  // After a reload: the last hand of a finished game is not counted twice
+  recall(t) { const { round, show } = crib.view(t.s, 0); if (show && t.counted === t.n) this.counted = `${round}-${show.at}`; },
 
   along: v => Math.max(...v.scores) / 121,
   moved(e) { if (e.type === 'play') lake.ripple(() => document.querySelector(`.cb-pile [data-card="${Number(e.card)}"]`), '#table', 270); },
@@ -88,7 +90,7 @@ const cribbage = {
   check(v) {
     const right = crib.total(v.show.items), n = this.guess || 0;
     this.counted = `${v.round}-${v.show.at}`;
-    if (v.phase === 'over' && !shell.duel.net) store.set('ts-cribbage-game', null); // nothing left to come back to
+    if (v.phase === 'over' && !shell.duel.net) { const { t } = shell.duel; t.counted = t.n; shell.duel.keep(t); }
     const missed = v.show.items.map(i => (KIND[i.kind] || '').toLowerCase());
     shell.advice = n === right ? { symbol: '✓', title: 'You counted it exactly', text: right ? `${points(right)}, all found.` : 'Right, it scores nothing.' }
       : { title: `It is worth ${right}`, text: n < right ? `You found ${n}. Go down the list and tap each line to see its cards: ${list([...new Set(missed)])}. Going in the same order every time, fifteens, then runs, then pairs, stops you missing any.` : !right ? `You counted ${n}, but nothing here makes a score.` : `You counted ${n}. Something was counted twice, or a set does not quite add up. Tap a line to see its cards.` };
