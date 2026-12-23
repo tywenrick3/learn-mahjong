@@ -1,0 +1,37 @@
+/* heron.css — the coach, and where it stands (see js/heron.js) */
+.heron { display: none; line-height: 0; }
+.heron[hidden] { display: none !important; }
+.heron svg { display: block; width: 100%; height: 100%; }
+.heron .leg { fill: none; stroke: #8a6a3a; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.heron .pale { fill: #f5eedf; }
+.heron .rim { display: none; fill: #6f93a6; stroke: #6f93a6; stroke-width: 2; stroke-linejoin: round; } /* by day the page is as pale as its neck */
+.heron .eye { transform-box: fill-box; transform-origin: center; }
+.heron.blink .eye { animation: heron-blink .32s; }
+@keyframes heron-blink { 50% { transform: scaleY(.1); } }
+
+/* a small window with the lake behind it, beside the coach's words */
+.has-heron .heron-face { display: block; float: right; width: 72px; height: 72px; margin: 0 0 6px 12px; border: 2px solid #22304a; border-radius: var(--round); overflow: hidden; background: #a9cdd0; }
+.heron-face svg { transform: scaleX(-1); } /* it faces the table */
+
+/* where there is room it stands on the coach's paper instead */
+@media (min-width: 981px) and (min-height: 700px) {
+  .has-heron .heron-face { display: none; }
+  .has-heron .heron-perch { display: block; justify-self: end; align-self: end; width: 94px; height: 119px; margin: 0 24px -23px auto; transform: scaleX(-1); position: relative; z-index: 1; pointer-events: none; }
+  .heron-perch .rim { display: block; }
+  .heron-perch .pale { fill: #fffaf0; }
+  :is([data-light=dusk], [data-light=night]) .heron-perch .rim { display: none; }
+}
+
+/* on a phone's strip the window comes first, and the bird looks at the words */
+@media (max-width: 560px) {
+  .strip .heron-face { float: none; position: absolute; left: 0; top: 2px; width: 58px; height: 58px; margin: 0; }
+  .has-heron .strip.talking #coach { position: relative; padding-left: 70px; min-height: 62px; }
+  .strip .heron-face svg { transform: none; }
+  .strip .strip-ask { display: inline-flex; align-items: center; gap: 9px; }
+  .strip .strip-ask[hidden] { display: none; }
+  .has-heron .strip:not(.talking) .strip-ask:not(.news) { padding-left: 0; overflow: hidden; }
+  .has-heron .strip:not(.talking) .strip-ask:not(.news) .heron-badge { display: block; width: 42px; height: 40px; margin: -8px 0; border-right: 2px solid #22304a; }
+  .strip:has(#actions .lk-btn:nth-child(2)) .strip-ask:not(.news):not(:only-child) { padding-left: 14px !important; }
+  .strip:has(#actions .lk-btn:nth-child(2)) .heron-badge { display: none !important; } /* two buttons already: no room */
+}
+@media (max-height: 480px) and (min-width: 561px) { .has-heron .heron-face { width: 46px; height: 46px; margin-left: 8px; } } /* a phone held sideways */

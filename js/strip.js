@@ -9,12 +9,14 @@
 //     friend  a table with friends: there is no coach, only news of who is there
 //     away    the strip is not in use now, as after a game: the coach goes back to its place
 //     stay    the coach talks every turn without being asked, until you close it
+//     coach, asked, thinking   for the heron: is there a coach, has it been asked, is it working it out
 const strip = (() => {
   const phone = matchMedia('(max-width: 560px)'), $ = s => document.querySelector(s);
   const coach = $('#coach'), home = document.createComment('the coach');
   coach.before(home);
   const button = (cls, label) => Object.assign(document.createElement('button'), { type: 'button', className: cls, textContent: label });
-  const ask = button('lk-btn strip-ask', 'Hint'), shut = button('strip-shut', '');
+  const ask = button('lk-btn strip-ask', ''), label = document.createElement('span'), shut = button('strip-shut', '');
+  ask.append(heron.badge, label);
   ask.setAttribute('aria-controls', 'coach');
   shut.setAttribute('aria-label', 'Close the coach');
   shut.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>';
@@ -58,12 +60,13 @@ const strip = (() => {
 
   function show() {
     const row = place();
+    heron.update({ coach: now.coach, talking: now.asked && (!row || open), thinking: now.thinking });
     if (!row) { slid = 0; return; }
     const b = question(), said = comment();
     if (open && said) read = words(said);
     row.classList.toggle('talking', !!open);
     row.classList.toggle('mine', !!now.mine);
-    ask.textContent = said && !open ? `${said.matches('.verdict') ? `${said.textContent} ` : ''}Comment`
+    label.textContent = said && !open ? `${said.matches('.verdict') ? `${said.textContent} ` : ''}Comment`
       : b && open && b.dataset.do === 'askCube' || b && open && further(b) ? b.textContent.trim()
       : b && !further(b) ? 'Hint' : now.friend ? 'Table' : 'Coach';
     ask.classList.toggle('news', !open && !!said);

@@ -321,7 +321,7 @@ const shell = {
     }
     this.renderOver();
     if (!this.pressed) $('coach').innerHTML = this.hold || duel.net ? this.friendPanel() : this.coachPanel(v, mine);
-    strip.update({ mine, friend: !!duel.net, away: this.hold || !!this.overHtml });
+    strip.update({ mine, friend: !!duel.net, away: this.hold || !!this.overHtml, coach: !this.hold && !duel.net, asked: this.asked > 0, thinking: this.thinking });
     this.refocus(mine);
   },
   // Playing with the keyboard: when what you were on is gone, go to what comes next

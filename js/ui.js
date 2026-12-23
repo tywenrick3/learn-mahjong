@@ -289,7 +289,7 @@ const ui = {
         <button class="lk-btn primary" data-act="tsumo">Declare the win (tsumo)</button>
       </div>`;
     } else if (myTurn) {
-      actions = `<div class="prompt"><span class="prompt-text">Your turn. Tap a tile to discard it, or flick it away.</span></div>`;
+      actions = `<div class="prompt"><span class="prompt-text">Your turn. <span class="also">Tap a tile to discard it, or flick it away.</span><span class="brief">Discard a tile.</span></span></div>`;
     } else if (c) {
       const deciding = Object.keys(c.offers).filter(q => !(q in c.answers)).map(q => engine.players[q].name);
       actions = `<div class="prompt waiting"><span class="prompt-text">${deciding.join(' and ')} ${deciding.length > 1 ? 'are' : 'is'} deciding whether to take that discard…</span></div>`;
@@ -335,7 +335,8 @@ const ui = {
 
     strip.place(focus);
     this.renderCoach(engine, { canTsumo, list, step, claim });
-    strip.update({ mine: !!(list || claim || canTsumo || (myTurn && coach.prefs.help === 'off')), friend: false, away: false, stay: coach.prefs.help === 'guided' && !this.friends });
+    strip.update({ mine: !!(list || claim || canTsumo || (myTurn && coach.prefs.help === 'off')), friend: false, away: false, stay: coach.prefs.help === 'guided' && !this.friends,
+      coach: coach.prefs.help !== 'off', asked: !!(list ? step : claim && this.asked.step) });
     const wait = motion.after(engine);
     this.refocus();
     if (engine.roundOver && reading) { const card = board.querySelector('.result'); card.classList.add('read'); card.firstElementChild.scrollTop = at; }
@@ -442,7 +443,7 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
     // until your next discard if you can still take that one back
     let said = this.said;
     if (said && (said.round !== engine.roundNum || engine.roundOver || (list && !said.back))) said = this.said = null;
-    const comment = said ? `<div class="said"><p>${said.text}</p>${said.back ? '<button type="button" class="lk-btn" data-coach="back">Take it back</button>' : ''}</div>` : '';
+    const comment = said ? `<div class="said ${said.kind === 'good' ? 'good' : ''}"><p>${said.text}</p>${said.back ? '<button type="button" class="lk-btn" data-coach="back">Take it back</button>' : ''}</div>` : '';
 
     let text;
     if (engine.roundOver) {

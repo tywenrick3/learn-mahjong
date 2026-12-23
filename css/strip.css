@@ -1,5 +1,6 @@
 /* strip.css — on an upright phone: whose turn, your buttons and the coach on one strip of
    paper along the bottom of the screen (see strip.js) */
+.brief { display: none; }
 @media (max-width: 560px) {
   .has-strip .strip {
     --text: #22304a; --on-water: #22304a; --muted: #4f5b70; --line: rgba(34, 48, 74, .25);
@@ -39,5 +40,6 @@
   .has-strip .strip .prompt:has(.lk-btn) { flex: 1 0 100%; order: -1; }
   .has-strip .strip .prompt .prompt-text:not(:last-child) { flex-basis: 100%; }
   .has-strip .strip.talking.mine .prompt:not(:has(.lk-btn)) { visibility: hidden; height: 0; }
+  .has-strip .strip .also { display: none; } .has-strip .strip .brief { display: inline; }
   .strip #coach .said { display: block; } .strip #coach .said .lk-btn { margin-top: 8px; } .strip #coach-more { display: none; }
 }
