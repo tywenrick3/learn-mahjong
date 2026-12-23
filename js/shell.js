@@ -120,6 +120,7 @@ const shell = {
   wished: null,    // something the person may do out of turn, waiting for a pause
   rush: false,     // the person is out and wants to see the end
   hurry: false,    // a tap while the others play
+  pressed: false,  // a button under the table is being pressed, so the buttons stay as they are
   cut: null,       // ends the wait there is now
   acts: 0,         // the person's moves, so that a late comment knows it is too late
 
@@ -135,7 +136,8 @@ const shell = {
     const keep = () => { store.set(`${this.key}-prefs`, Object.fromEntries([['level', $('level').value], ...boxes.map(b => [b.dataset.pref, this.pref(b.dataset.pref)])])); this.render(); };
     [$('level'), ...boxes].forEach(b => b.addEventListener('change', keep));
     sfx.box($('sound'), game.sample || 'place');
-    window.addEventListener('pointerdown', () => { this.keys = false; if (game.speed && !this.ready()) { this.hurry = true; if (this.cut) this.cut(); } });
+    window.addEventListener('pointerdown', e => { this.keys = false; if (e.target.closest && e.target.closest('#actions button')) this.pressed = true; else if (game.speed && !this.ready()) { this.hurry = true; if (this.cut) this.cut(); } });
+    for (const e of ['pointerup', 'pointercancel']) window.addEventListener(e, () => { if (this.pressed) setTimeout(() => { this.pressed = false; this.render(); }); }); // after the click
     for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { this.skipped = Boolean(this.deal) || Date.now() - this.skipAt < 400; if (this.deal) { this.skipAt = Date.now(); this.deal.skip(); } }, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && ['invite', 'join'].includes(this.cardKind)) this.leaveTable(); });
     document.addEventListener('click', e => {
@@ -297,9 +299,13 @@ const shell = {
     const theirs = Array.isArray(v.waiting) && v.waiting.length && !v.waiting.includes(v.me);
     const stall = this.hold || !duel.net || v.phase === 'over' ? '' : duel.down ? 'Your connection dropped. Trying again…' : duel.left ? `${this.them()} left the table.` : !duel.here && (theirs || !duel.hosting) ? `${this.them()} is away. The game waits for them.` : '';
     $('status').textContent = this.hold ? '' : stall || (still || !this.said ? [this.said, theirs ? (game.aside && game.aside(v)) || `${this.them()} to play.` : game.status(v, this)].filter(Boolean).join(' ') : this.said);
-    this.buttons = still ? game.actions(v, this) : theirs && !this.busy && game.anytime && duel.net && duel.open ? game.anytime(v) : [];
-    if (game.standing && !this.hold && v.phase !== 'over') this.buttons = [...this.buttons, ...game.standing(v)];
-    $('actions').innerHTML = this.buttons.map(([label, , primary, off], i) => `<button type="button" class="lk-btn ${primary ? 'primary' : ''}" data-act="${i}" ${off ? 'disabled' : ''}>${label}</button>`).join('');
+    if (!this.pressed) {
+      let buttons = still ? game.actions(v, this) : theirs && !this.busy && game.anytime && duel.net && duel.open ? game.anytime(v) : [];
+      if (game.standing && !this.hold && v.phase !== 'over') buttons = [...buttons, ...game.standing(v)];
+      const html = buttons.map(([label, , primary, off], i) => `<button type="button" class="lk-btn ${primary ? 'primary' : ''}" data-act="${i}" ${off ? 'disabled' : ''}>${label}</button>`).join('');
+      this.buttons = buttons;
+      if ($('actions').dataset.html !== html) { $('actions').innerHTML = html; $('actions').dataset.html = html; }
+    }
     this.renderOver();
     $('coach').innerHTML = this.hold || duel.net ? this.friendPanel() : this.coachPanel(v, mine);
     this.refocus(mine);
