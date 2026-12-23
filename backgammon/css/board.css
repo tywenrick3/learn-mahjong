@@ -49,7 +49,6 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .bg-settings label { max-width: 100%; display: flex; align-items: center; gap: 10px; min-height: 32px; }
 .bg-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { display: none; } /* nothing to leave or give up before a friend has sat down */
-.bg-settings select { min-width: 0; font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
 
 #result:empty, #invite:empty { display: none; }
 #invite { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; }

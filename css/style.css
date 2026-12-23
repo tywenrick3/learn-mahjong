@@ -295,7 +295,6 @@ button.tile { cursor: pointer; }
 .said:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 .settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: start; align-content: start; }
 .settings label { display: flex; align-items: center; gap: 10px; min-height: 32px; max-width: 100%; }
-.settings select { min-width: 0; font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
 .inline-tile .tile { --tw: 24px; margin: 0 2px; vertical-align: middle; }
 .waits { display: flex; flex-wrap: wrap; gap: 10px; }
 .wait { display: flex; flex-direction: column; align-items: center; gap: 2px; }

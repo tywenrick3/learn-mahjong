@@ -30,7 +30,6 @@ button.card { cursor: pointer; touch-action: manipulation; }
 #coach p + p { margin-top: 8px; }
 .dl-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: start; }
 .dl-settings label { max-width: 100%; display: flex; align-items: center; gap: 10px; min-height: 32px; }
-.dl-settings select { min-width: 0; font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
 body:not(.with-friend) .friends, .inviting :is(.friends, [data-do="giveUp"]), .with-friend .solo { display: none; } /* nothing to leave or give up before a friend has sat down */
 
 #over:empty, #invite:empty { display: none; }
@@ -113,4 +112,4 @@ body:not(.with-friend) .friends, .inviting :is(.friends, [data-do="giveUp"]), .w
 .dl-people { list-style: none; margin: 0 0 14px; padding: 0; }
 .dl-people li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(34, 48, 74, .2); }
 .dl-people span { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dl-people small { font-size: .9rem; flex: none; }
-#invite select { width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; font-weight: 400; color: #22304a; background: #fffaf0; border: 2px solid #22304a; border-radius: 4px; }
+#invite select { width: 100%; }
