@@ -11,6 +11,7 @@ const ridge = {
   draw(el, { heights = [], total = 1, at = null, tags = [], dots = [], middle = 'Even', start = .5, text = () => '' }) {
     const W = el.clientWidth, H = el.clientHeight;
     if (!W) return;
+    if (H < 70) { dots = tags.map(([i]) => i).filter(i => i !== at); tags = []; } // too low for labels: a dot for each of the worst moves
     const top = 16, foot = 12, x = i => i / total * W, y = h => top + (1 - h) * (H - top - foot);
     const points = [start, ...heights].map((h, i) => [x(i), y(h)]), end = points[points.length - 1];
     const line = points.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L');
@@ -67,10 +68,10 @@ const ridge = {
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || !b.matches(':focus-visible')) return;
-  const what = b.dataset.do;
+  const what = b.dataset.do, same = b.dataset.key;
   setTimeout(() => {
     if (document.activeElement !== document.body) return;
-    const words = document.querySelector('#panel h2'), to = (what && document.querySelector(`[data-do="${what}"]:not(:disabled)`)) || words;
+    const words = document.querySelector('#panel h2'), to = (same && document.querySelector(`[data-key="${same}"]:not(:disabled)`)) || (what && document.querySelector(`[data-do="${what}"]:not(:disabled)`)) || words;
     if (to && to === words) to.tabIndex = -1;
     if (to) to.focus({ preventScroll: true });
   });

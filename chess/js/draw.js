@@ -20,18 +20,18 @@ const draw = (() => {
   };
 
   const place = (s, flip) => flip ? [7 - s % 8, 7 - (s >> 3)] : [s % 8, s >> 3];
-  // pieces: [[square, { id, piece }]]. marks: last [from, to], held, can [squares], told [squares], danger [squares], check
-  function view(pieces, { flip = false, last = [], held = null, can = [], told = [], danger = [], check = -1, found = [], fell = -1, still = false } = {}) {
+  // pieces: [[square, { id, piece }]]. marks: last [from, to], held, can [squares], told [squares], played [from, to], danger [squares], check
+  function view(pieces, { flip = false, last = [], held = null, can = [], told = [], played = [], danger = [], check = -1, found = [], fell = -1, still = false } = {}) {
     const on = new Map(pieces), xy = s => place(s, flip).map(n => n * 10), rects = [];
     for (let s = 0; s < 64; s++) { const [x, y] = xy(s); rects.push(`<rect data-sq="${s}" x="${x}" y="${y}" width="10.05" height="10.05" class="${(s % 8 + (s >> 3)) % 2 ? 'ch-b' : 'ch-a'}"/>`); }
     const wash = (s, c) => { const [x, y] = xy(s); return `<rect x="${x}" y="${y}" width="10" height="10" class="${c}"/>`; };
     const names = Array.from({ length: 8 }, (_, i) => `<text x="${i * 10 + 9.2}" y="79.2" class="${i % 2 ? 'on-a' : 'on-b'}" text-anchor="end">${'abcdefgh'[flip ? 7 - i : i]}</text><text x=".7" y="${i * 10 + 2.7}" class="${i % 2 ? 'on-b' : 'on-a'}">${flip ? i + 1 : 8 - i}</text>`).join('');
     const mid = s => xy(s).map(n => n + 5), ring = (s, c, r = 4.5) => { const [x, y] = mid(s); return `<circle class="${c}" cx="${x}" cy="${y}" r="${r}"/>`; };
-    let point = '';
-    if (told.length === 2) { // an arrow from one square to the other
-      const [[ax, ay], [zx, zy]] = told.map(mid), far = Math.hypot(zx - ax, zy - ay), [ux, uy] = [(zx - ax) / far, (zy - ay) / far], at = (d, w) => `${(ax + ux * d - uy * w).toFixed(2)} ${(ay + uy * d + ux * w).toFixed(2)}`, tip = far - 1;
-      point = `<path class="ch-arrow" d="M${at(3.2, .75)}L${at(tip - 3, .75)}L${at(tip - 3, 2)}L${at(tip, 0)}L${at(tip - 3, -2)}L${at(tip - 3, -.75)}L${at(3.2, -.75)}Z"/>`;
-    } else point = told.map(s => { const [x, y] = xy(s); return `<circle class="ch-told" cx="${x + 8.4}" cy="${y + 1.6}" r="1.15"/>`; }).join('');
+    const arrow = (ends, c) => { // from one square to the other
+      const [[ax, ay], [zx, zy]] = ends.map(mid), far = Math.hypot(zx - ax, zy - ay), [ux, uy] = [(zx - ax) / far, (zy - ay) / far], at = (d, w) => `${(ax + ux * d - uy * w).toFixed(2)} ${(ay + uy * d + ux * w).toFixed(2)}`, tip = far - 1;
+      return `<path class="${c}" d="M${at(3.2, .75)}L${at(tip - 3, .75)}L${at(tip - 3, 2)}L${at(tip, 0)}L${at(tip - 3, -2)}L${at(tip - 3, -.75)}L${at(3.2, -.75)}Z"/>`;
+    };
+    const point = (played.length ? arrow(played, 'ch-played') : '') + (told.length === 2 ? arrow(told, 'ch-arrow') : told.map(s => { const [x, y] = xy(s); return `<circle class="ch-told" cx="${x + 8.4}" cy="${y + 1.6}" r="1.15"/>`; }).join(''));
     return `<svg class="ch-squares" viewBox="0 0 80 80" aria-hidden="true">${rects.join('')}${last.map(s => wash(s, 'ch-last')).join('')}${held !== null ? wash(held, 'ch-held') : ''}${found.map(s => wash(s, 'ch-found')).join('')}${names}${check >= 0 ? ring(check, 'ch-check', 4.7) : ''}</svg>
       ${pieces.map(([s, { id, piece: n }]) => { const [x, y] = place(s, flip); return `<i class="ch-piece ${s === fell ? 'fell' : ''}" ${still ? '' : `data-card="${id}"`} data-on="${s}" style="left:${x * 12.5}%;top:${y * 12.5}%">${piece(n)}</i>`; }).join('')}
       <svg class="ch-over" viewBox="0 0 80 80" aria-hidden="true">${danger.map(s => { const [x, y] = xy(s); return `<g class="ch-danger"><circle cx="${x + 8.1}" cy="${y + 1.9}" r="1.75"/><path d="M${x + 8.1} ${y + .95}V${y + 2.05}M${x + 8.1} ${y + 2.85}V${y + 2.86}"/></g>`; }).join('')}${can.map(s => on.has(s) ? ring(s, 'ch-take', 4.5) : ring(s, 'ch-can', 1.3)).join('')}${point}</svg>`;

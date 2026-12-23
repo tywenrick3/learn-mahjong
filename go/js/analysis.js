@@ -39,7 +39,7 @@ const analysis = (() => {
   // The game as a whole, for the person in seat `me`
   function summary(list, me) {
     const side = who => { const l = list.filter(t => t.player === who && bad(t)); return { slips: l.length, costly: l.filter(t => t.grade === 'blunder').length, points: Math.round(l.reduce((a, t) => a + t.cost, 0)) }; };
-    return { mine: side(me), theirs: side(1 - me), worst: list.map((t, i) => ({ ...t, i })).filter(t => t.player === me && bad(t)).sort((a, b) => b.cost - a.cost).slice(0, 3).map(t => t.i) };
+    return { mine: side(me), theirs: side(1 - me), worst: list.map((t, i) => ({ ...t, i })).filter(t => t.player === me && bad(t)).sort((a, b) => b.cost - a.cost).slice(0, 6).map(t => t.i).sort((a, b) => a - b) }; // the six that cost most, in the order they were played
   }
 
   // When the winner went ahead for the last time, in one line

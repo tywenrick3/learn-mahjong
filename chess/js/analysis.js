@@ -33,13 +33,17 @@ const analysis = (() => {
     return out;
   }
   const bad = t => t.grade === 'mistake' || t.grade === 'blunder';
-  const STAND = [[.93, 'Winning'], [.65, 'Better'], [.35, 'Even'], [.07, 'Worse'], [-1, 'Losing']];
+  const STAND = [[.93, 'Winning'], [.65, 'Ahead'], [.35, 'Even'], [.07, 'Behind'], [-1, 'Losing']];
   const standing = chance => STAND.find(([least]) => chance >= least)[1];
+
+  // Where a move left its player. One word can cover a wide range, so say so when both ends share it
+  const LESS = { Winning: 'Winning by less', Ahead: 'Ahead by less', Even: 'A little worse', Behind: 'Further behind', Losing: 'Further behind' };
+  const left = t => standing(t.before) === standing(t.after) ? LESS[standing(t.after)] : standing(t.after);
 
   // The game as a whole, for the person in seat `me`
   function summary(list, me) {
     const side = who => { const l = list.filter(t => t.player === who && bad(t)); return { slips: l.length, costly: l.filter(t => t.grade === 'blunder').length }; };
-    return { mine: side(me), theirs: side(1 - me), worst: list.map((t, i) => ({ ...t, i })).filter(t => t.player === me && bad(t)).sort((a, b) => b.cost - a.cost).slice(0, 3).map(t => t.i) };
+    return { mine: side(me), theirs: side(1 - me), worst: list.map((t, i) => ({ ...t, i })).filter(t => t.player === me && bad(t)).sort((a, b) => b.cost - a.cost).slice(0, 6).map(t => t.i).sort((a, b) => a - b) }; // the six that cost most, in the order they were played
   }
 
   // Where the game turned, in one line
@@ -53,7 +57,7 @@ const analysis = (() => {
     return `${who} took the lead for good at move ${move(last + 1)}`;
   }
 
-  return { replay, pack, turns, summary, headline, standing, bad };
+  return { replay, pack, turns, summary, headline, standing, left, bad };
 })();
 
 if (typeof module !== 'undefined') module.exports = analysis;

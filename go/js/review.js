@@ -24,9 +24,9 @@ const review = {
   turns: [],        // the same as costs and grades
   failed: false,
   at: null,         // the move on the board, or null for the summary
-  better: false,    // the board shows the better move
+  shown: null,      // which of the two moves is played out on the board: 'mine' or 'best'
   seen: null,       // moves whose better move may be told
-  attempt: null,    // another go at a move: { held, p, busy, cost, look }
+  attempt: null,    // a costly move waits for another try: { held, p, busy, cost, look }
   spot: null,       // where the keyboard is
   touch: false,
 
@@ -44,7 +44,7 @@ const review = {
     });
     document.addEventListener('keydown', e => {
       this.touch = false;
-      if (e.target.closest('select') || e.altKey || e.metaKey || e.ctrlKey || this.attempt) return;
+      if (e.target.closest('select') || e.altKey || e.metaKey || e.ctrlKey || e.target.closest('.go-points')) return;
       if (e.key === 'ArrowLeft') this.back(); else if (e.key === 'ArrowRight') this.next(); else return;
       e.preventDefault();
     });
@@ -57,7 +57,7 @@ const review = {
   },
 
   open(item) {
-    Object.assign(this, { item, views: item ? analysis.replay(item) : null, looks: [], turns: [], failed: false, at: null, better: false, seen: new Set(), attempt: null });
+    Object.assign(this, { item, views: item ? analysis.replay(item) : null, looks: [], turns: [], failed: false, at: null, shown: null, seen: new Set(), attempt: null });
     $('pick').hidden = !item;
     if (!item) {
       $('table').innerHTML = `<div class="go-room"><span></span><div class="go-board">${draw.board(Array(81).fill(0), 9)}</div><span></span></div>`;
@@ -93,7 +93,7 @@ const review = {
         this.looks.push(look);
         this.turns = analysis.turns(views, this.looks);
         this.drawGraph();
-        if (!this.attempt && (this.at === null || this.at === i - 1)) this.renderPanel();
+        if (this.at === i - 1) this.enter(); else if (!this.attempt) this.renderPanel();
       }
       const all = { ...(store.get('ts-go-reviews') || {}), [item.when]: this.looks };
       store.set('ts-go-reviews', Object.fromEntries(this.games.filter(s => all[s.when]).slice(0, 10).map(s => [s.when, all[s.when]])));
@@ -108,22 +108,39 @@ const review = {
 
   // ---- moving through the game ----
   show(i, move) {
-    if (!this.views || (i === this.at && !this.attempt && !this.better)) return;
-    Object.assign(this, { at: i, better: false, attempt: null });
+    if (!this.views || (i === this.at && !this.shown && !(this.attempt && this.attempt.p !== null))) return;
+    this.at = i;
+    this.enter(move);
+  },
+  // A costly move of your own shows the board as it was before it, ready for another try
+  enter(move) {
+    const t = this.turns[this.at];
+    Object.assign(this, { shown: null, attempt: t && this.mine(this.at) && analysis.bad(t) ? { held: null, p: null } : null });
     this.render(move);
   },
+  moments() { return analysis.summary(this.turns, this.item.me).worst; },
+  first() { this.open_turn(this.moments()[0]); },
   next() { if (this.views && this.at !== this.views.length - 2) this.show(this.at === null ? 0 : this.at + 1, true); },
   back() { if (this.views && this.at) this.show(this.at - 1); },
-  overview() { Object.assign(this, { at: null, better: false, attempt: null }); this.render(); },
+  overview() { Object.assign(this, { at: null, shown: null, attempt: null }); this.render(); },
   open_turn(i) { this.show(i); this.toBoard(); },
   // On a phone the panel is below the board
   toBoard() { if ($('graph').getBoundingClientRect().top < 0) $('graph').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); },
-  showBetter() { this.seen.add(this.at); Object.assign(this, { better: true, attempt: null }); this.render(); this.toBoard(); },
-  showPlayed() { Object.assign(this, { better: false, attempt: null }); this.render(); this.toBoard(); },
+  showBetter() { this.seen.add(this.at); Object.assign(this, { shown: null, attempt: { held: null, p: null } }); this.render(); this.toBoard(); },
+  // Play one of the two moves out on the board, or put it back
+  play(which) {
+    const on = this.shown !== which, v = this.views[this.at], p = which === 'mine' ? this.turns[this.at].p : this.turns[this.at].best;
+    Object.assign(this, { shown: on ? which : null, attempt: { held: null, p: null } });
+    if (on && p >= 0) this.sound(go.put(v.board, p, go.colourOf(v, v.me), v.size).took.length);
+    this.render();
+    this.toBoard();
+  },
+  playMine() { this.play('mine'); },
+  playBest() { this.play('best'); },
 
   // ---- another try ----
-  retry() { Object.assign(this, { better: false, attempt: { held: null, p: null } }); this.render(); this.toBoard(); },
-  trying() { return this.attempt && this.attempt.p === null; },
+  retry() { this.enter(); this.toBoard(); },
+  trying() { return Boolean(this.attempt) && this.attempt.p === null && !this.shown; },
   tap(p) {
     const a = this.attempt, v = this.views[this.at];
     if (!this.trying() || v.board[p]) return;
@@ -133,7 +150,6 @@ const review = {
     if (this.touch && a.held !== p) { a.held = p; this.render(); return; }
     this.place(p);
   },
-  placeHeld() { if (this.trying() && this.attempt.held !== null) this.place(this.attempt.held); },
   async place(p) {
     const a = this.attempt, i = this.at, v = this.views[i], t = this.turns[i], k = go.colourOf(v, v.me) === 1 ? 1 : -1;
     Object.assign(a, { p, busy: true });
@@ -157,25 +173,24 @@ const review = {
   render(move) { this.drawGraph(); this.drawBoard(move); this.renderPanel(); },
 
   drawBoard(move) {
-    const { item, at, attempt: a } = this, before = a || this.better, now = at === null ? this.last() : this.views[before ? at : at + 1], { size } = now;
+    const { item, at, attempt: a, shown } = this, t = this.turns[at], before = Boolean(a), tried = !a ? null : a.p !== null ? a.p : shown === 'best' ? t.best : shown ? t.p : null, now = at === null ? this.last() : this.views[before ? at : at + 1], { size } = now;
     const focused = document.activeElement && document.activeElement.closest('.go-points');
     let { board } = now, last = now.moves.length ? now.moves[now.moves.length - 1] : -1, gone = [], colour = before ? go.colourOf(now, now.me) : 1, look = this.looks[at === null ? this.views.length - 1 : before ? at : at + 1];
-    if (a && a.p !== null) {
-      const r = go.put(board, a.p, colour, size);
+    if (tried !== null && tried >= 0) {
+      const r = go.put(board, tried, colour, size);
       gone = r.took.map(p => [p, 3 - colour]);
       board = r.board;
-      last = a.p;
-      look = a.look;
-    } else if (move && last >= 0) {
+      last = tried;
+      look = a.p !== null ? a.look : shown === 'mine' ? this.looks[at + 1] : null;
+    } else if (move && !a && last >= 0) {
       const was = this.views[at];
       gone = was.board.map((c, p) => [p, c]).filter(([p, c]) => c && !board[p]);
       this.sound(gone.length);
     }
     const ended = at === null && item.result.why === 'count', dead = ended ? item.dead || [] : [];
     const owner = ended ? go.count(board, dead, size).owner : $('land').checked && look ? look.own.map(o => o > .55 ? 1 : o < -.55 ? 2 : 0) : null;
-    const best = this.better ? this.turns[at].best : -1;
     if (this.spot === null || this.spot >= board.length) this.spot = Math.floor(board.length / 2);
-    const pic = draw.board(board, size, { last, fresh: Boolean(gone.length || (move && last >= 0) || (a && a.p !== null)), gone, dead, owner, held: a ? a.held : null, heldColour: colour, told: best >= 0 ? [best] : [] });
+    const pic = draw.board(board, size, { last, fresh: Boolean(gone.length || (move && !a && last >= 0) || (tried !== null && tried >= 0)), gone, dead, owner, held: a ? a.held : null, heldColour: colour, told: a && tried === null && this.seen.has(at) ? [t.best] : [], played: a && tried === null ? t.p : -1 });
     const who = seat => {
       const c = go.colourOf(item, seat), n = now.took[seat], me = seat === item.me;
       return `<div class="go-who ${me ? 'me' : ''}"><strong><i class="go-disc c${c}"></i>${me ? 'You' : safe(item.friend || 'Computer')}</strong><span class="go-pile">${n ? `${Array(Math.min(n, 14)).fill(`<i class="go-disc c${3 - c}"></i>`).join('')}<small>${n} taken</small>` : ''}</span></div>`;
@@ -184,14 +199,12 @@ const review = {
     if (focused) $('table').querySelector(`[data-tap="${this.spot}"]`).focus({ preventScroll: true });
 
     const total = this.views.length - 1, r = item.result, won = r.winner === item.me, p = at !== null && this.last().moves[at];
-    $('status').textContent = a ? (!this.trying() ? this.verdict(a) : a.note || (a.held !== null ? `Tap ${go.name(a.held, size)} again to place your stone.` : 'Find a better place for this stone.'))
+    $('status').textContent = a ? (a.p !== null ? this.verdict(a) : this.prompt(a) || `Move ${at + 1}: ${shown === 'best' ? (t.best < 0 ? 'the better choice was to pass' : `the better move was ${go.name(t.best, size)}`) : `you ${p < 0 ? 'passed' : `played ${go.name(p, size)}`}`}.${this.seen.has(at) || shown ? '' : ' Can you find a better one?'}`)
       : at === null ? `${won ? 'You' : this.them(true)} won ${r.why === 'resign' ? `after ${count(total, 'move')}, when ${won ? this.them() : 'you'} gave up` : `by ${half(r.by)} points, in ${count(total, 'move')}`}.`
-      : this.better ? (best < 0 ? 'The better choice was to pass.' : `The better move was ${go.name(best, size)}.`)
       : `Move ${at + 1}: ${this.mine(at) ? 'you' : this.them()} ${p < 0 ? 'passed' : `played ${go.name(p, size)}`}.`;
-    $('actions').innerHTML = a ? (a.held !== null && this.trying() ? btn('placeHeld', 'Place it', true) : '')
-      : at === null ? btn('next', 'Step through', true)
-      : btn('back', 'Previous', false, !at) + btn('next', 'Next', true, at === total - 1);
+    $('actions').innerHTML = at === null ? btn('next', 'Step through every move') : btn('back', 'Previous move', false, !at) + btn('next', 'Next move', false, at === total - 1) + btn('overview', 'Summary');
   },
+  prompt(a) { return a.note || (a.held !== null ? `Tap ${go.name(a.held, this.item.size)} again to place your stone.` : ''); },
 
   // Said beside the board too: on a phone the panel is out of sight below it
   verdict(a) { return a.failed ? '' : a.busy ? 'Checking your move…' : a.grade === 'best' ? 'You found it.' : !analysis.bad(a) ? 'That works too.' : a.p === this.turns[this.at].p ? 'That is the move you played.' : a.cost < this.turns[this.at].cost - 1 ? 'Better, but not there yet.' : 'Not that one.'; },
@@ -221,39 +234,39 @@ const review = {
   summaryText() {
     const n = this.views.length - 1;
     if (this.turns.length < n) return `<h2>Reading the game…</h2><p>${this.turns.length} of ${n} moves. The ridge above the board shows how many points you were ahead or behind, and it fills in as I go.</p>`;
-    const s = analysis.summary(this.turns, this.item.me), them = this.them(), Them = this.them(true);
-    const tally = (who, x) => `${who} ${x.slips ? `made ${count(x.slips, 'mistake')}${x.costly ? `, ${x.costly === x.slips ? (x.slips === 1 ? 'and it was costly' : 'all of them costly') : `${x.costly} of them costly`}` : ''}` : 'made no real mistakes'}.`;
-    return `<h2>${analysis.headline(this.turns, this.item, them)}</h2>
-      <p>${tally('You', s.mine)} ${tally(Them, s.theirs)}</p>
-      <dl class="rv-path"><dt>Points your mistakes gave away</dt><dd>${s.mine.points}</dd><dt>Points ${this.item.friend ? `${them} gave away` : 'the computer gave away'}</dt><dd>${s.theirs.points}</dd></dl>
-      ${s.worst.length ? `<h3>${s.worst.length === 1 ? 'The move that cost you most' : 'The moves that cost you most'}</h3><ul class="rv-worst">${s.worst.map(i => {
+    const { mine, theirs, worst } = analysis.summary(this.turns, this.item.me), some = x => x.slips ? count(x.slips, 'mistake') : 'no real mistakes';
+    return `<h2>${analysis.headline(this.turns, this.item, this.them())}</h2>
+      <p>You made ${some(mine)}, and ${this.them()} made ${theirs.slips || 'none'}. ${worst.length > 1 ? `${mine.slips > worst.length ? `These ${worst.length} cost you the most. ` : ''}You can try each one again.` : worst.length ? 'You can try it again.' : ''}</p>
+      ${worst.length ? buttons(btn('first', worst.length > 1 ? 'Start with the first' : 'Go to it', true)) + card.list(worst.map(i => {
         const t = this.turns[i];
-        return `<li><button type="button" data-do="open_turn" data-turn="${i}"><span class="rv-verdict" aria-hidden="true">${SYMBOL[t.grade]}</span>Move ${i + 1}, ${t.p < 0 ? 'you passed' : `you played ${go.name(t.p, this.item.size)}`}<span class="cost">${Math.round(t.cost)}</span></button></li>`;
-      }).join('')}</ul>` : '<p><strong>You made no mistakes worth going back to.</strong></p>'}`;
+        return { turn: i, symbol: SYMBOL[t.grade], text: `Move ${i + 1}, ${t.p < 0 ? 'a pass' : go.name(t.p, this.item.size)}`, cost: `Cost ${count(Math.round(t.cost), 'point')}` };
+      })) : ''}`;
   },
 
   turnText() {
-    const i = this.at, t = this.turns[i], a = this.attempt, v = this.views[i], home = btn('overview', 'Summary');
-    if (!t) return `<h2>Move ${i + 1}</h2><p>Still reading this move.</p>${buttons(home)}`;
-    const title = (grade, text) => `<h2>${SYMBOL[grade] ? `<span class="rv-verdict" aria-hidden="true">${SYMBOL[grade]}</span>` : ''}${text}</h2>`;
-    const why = p => { const r = p < 0 ? '' : coach.reasons(v, coach.facts(v, p)); return r ? `${go.name(p, v.size)} ${r}.` : ''; };
+    const i = this.at, t = this.turns[i], a = this.attempt, v = this.views[i], list = this.moments(), { n, prev, next } = card.around(list, i), waiting = this.turns.length < this.views.length - 1;
+    const to = turn => turn === undefined ? null : { do: 'open_turn', turn }, top = title => card.top(title, `Move ${i + 1}`, to(prev), to(next));
+    if (!t) return `${top('Still reading')}<p>I have not reached this move yet.</p>`;
+    const name = p => p < 0 ? 'Pass' : go.name(p, v.size), why = p => { const r = p < 0 ? '' : coach.reasons(v, coach.facts(v, p)); return r ? `${name(p)} ${r}.` : ''; };
 
-    if (a) {
-      if (a.failed) return `<h2>The coach has stopped</h2><p>Something went wrong on this device.</p>${buttons(btn('retry', 'Try again', true), home)}`;
-      if (a.p === null) return `<h2>Another try</h2><p>The board is back to before your move. Where would you play now?</p>${buttons(btn('showBetter', 'Show me'), btn('showPlayed', 'Stop'))}`;
-      if (a.busy) return '<h2>Another try</h2><p>Checking your move…</p>';
-      if (!analysis.bad(a)) return `${title(a.grade === 'fine' ? 'good' : a.grade, a.grade === 'best' ? 'You found it' : 'That works too')}<p>${why(a.p)} ${a.grade === 'best' ? '' : a.cost < .8 ? 'It is as good as the best move.' : `It is within ${count(Math.ceil(a.cost), 'point')} of the best move.`}</p>${buttons(btn('showPlayed', 'See what you played'), home)}`;
-      return `${title(a.grade, a.p === t.p ? 'That is the move you played' : a.cost < t.cost - 1 ? 'Better, but not there yet' : 'Not that one')}<p>${coach.trouble(v, a.p, this.looks[i], a.look)} It would cost ${about(a.cost)}${a.p === t.p ? '' : `. The move you played cost ${about(t.cost)}`}.</p>${buttons(btn('retry', 'Try again', true), btn('showBetter', 'Show me'), home)}`;
+    if (!a) {
+      const mine = this.mine(i), quiet = 'There was nothing important left to gain.';
+      const text = t.grade === 'missed' ? `It would have made the same choice, but the move lost ${about(t.cost)}.`
+        : !mine ? (analysis.bad(t) ? `${this.them(true)} gave up ${about(t.cost)} here.` : t.p < 0 ? quiet : `${this.them(true)} played this well.`)
+        : t.p < 0 ? quiet : why(t.p) || (t.grade === 'fine' ? `It was within ${count(Math.ceil(t.cost), 'point')} of the best move.` : 'Nothing else on the board was worth more.');
+      return `${top(LABEL[t.grade])}<p>${text}</p><dl class="rv-path"><dt>You before this move</dt><dd>${this.standing(t.before)}</dd><dt>You after it</dt><dd>${this.standing(t.lead)}</dd></dl>`;
     }
 
-    const mine = this.mine(i), bad = analysis.bad(t);
-    const path = `<dl class="rv-path"><dt>You before this move</dt><dd>${this.standing(t.before)}</dd><dt>You after it</dt><dd>${this.standing(t.lead)}</dd></dl>`;
-    if (t.grade === 'missed') return `${title(t.grade, LABEL.missed)}<p>It would have made the same choice, but the move lost ${about(t.cost)}.</p>${path}${buttons(home)}`;
-    if (!mine) return `${title(t.grade, LABEL[t.grade])}<p>${bad ? `${this.them(true)} gave up ${about(t.cost)} here.` : t.p < 0 ? 'There was nothing important left to gain.' : `${this.them(true)} played this well.`}</p>${path}${buttons(home)}`;
-    if (!bad) return `${title(t.grade, LABEL[t.grade])}<p>${t.p < 0 ? 'There was nothing important left to gain.' : why(t.p) || (t.grade === 'fine' ? `It was within ${count(Math.ceil(t.cost), 'point')} of the best move.` : 'Nothing else on the board was worth more.')}</p>${path}${buttons(home)}`;
-    const cost = t.p < 0 ? `Passing gave up ${about(t.cost)}.` : `${coach.trouble(v, t.p, this.looks[i], this.looks[i + 1])} It cost you ${about(t.cost)}.`;
-    if (this.better) { const h = coach.hint(v, this.looks[i], 2); return `<h2>${h.title}</h2><p>${h.text}</p><dl class="rv-path"><dt>Your move</dt><dd>${this.standing(t.lead)}</dd><dt>The better one</dt><dd>${this.standing(t.before)}</dd></dl>${buttons(btn('showPlayed', 'See what you played'), btn('retry', 'Try it yourself'), home)}`; }
-    return `${title(t.grade, LABEL[t.grade])}<p>${cost}${this.seen.has(i) ? '' : ' Can you find a better one?'}</p>${path}${buttons(btn('retry', 'Try it again', true), btn('showBetter', this.seen.has(i) ? 'See the better move' : 'Show me'), home)}`;
+    const title = waiting || !n ? 'A mistake' : `Mistake ${n} of ${list.length}`;
+    if (a.failed) return `${top(title)}<p>The coach has stopped. Something went wrong on this device.</p>${buttons(btn('retry', 'Try again', true))}`;
+    const known = this.seen.has(i), wrong = a.p !== null && !a.busy && analysis.bad(a), key = `<i class="go-disc c${go.colourOf(v, v.me)}"></i>`;
+    const best = known ? { do: 'playBest', name: name(t.best), what: 'Better move', stand: this.standing(t.before), key: '<i class="rv-dot"></i>', on: this.shown === 'best' } : { do: 'showBetter', name: 'Show me', what: 'A better move', ask: true };
+    const two = card.two(wrong ? { do: 'retry', name: 'Try again', what: 'Put it back', ask: true } : { do: 'playMine', name: name(t.p), what: 'You played this', stand: this.standing(t.lead), key, on: this.shown === 'mine' }, best);
+    const wasted = t.p < 0 ? `Passing gave up ${about(t.cost)}.` : coach.trouble(v, t.p, this.looks[i], this.looks[i + 1]);
+    const said = a.busy ? '' : wrong ? `${coach.trouble(v, a.p, this.looks[i], a.look)} It would cost ${about(a.cost)}.`
+      : a.p !== null ? `${why(a.p)} ${a.grade === 'best' ? '' : a.cost < .8 ? 'It is as good as the best move.' : `It is within ${count(Math.ceil(a.cost), 'point')} of the best move.`}`
+      : this.prompt(a) || `${wasted} ${known ? coach.hint(v, this.looks[i], 2).text.replace(/^It /, `${name(t.best)} `) : 'Tap the board to try something better.'}`;
+    return `${top(title)}${two}<p>${a.p !== null ? `<strong>${this.verdict(a)}</strong> ` : ''}${said}</p>`;
   },
 };
 

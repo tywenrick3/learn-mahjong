@@ -20,9 +20,10 @@
     <a class="lk-brand" href="../">Table Sense</a>
     <span class="lk-game">Chess</span>
     <nav class="lk-tabs" aria-label="Chess"><a href="learn.html">Learn</a><a href="./">Play</a><a href="history.html">History</a></nav>
+    <a class="lk-btn rv-done" href="./">Done</a>
     <div class="lk-light" id="light"></div>
   </header>
-  <main class="dl-main rv-chess">
+  <main class="dl-main rv-cards rv-chess">
     <section class="dl-table" aria-label="Game review">
       <div id="graph" tabindex="0" role="slider" aria-label="How far ahead you were, move by move"></div>
       <div id="table"></div>
@@ -33,12 +34,13 @@
       <div class="dl-settings">
         <label id="pick">Game <select id="games"></select></label>
         <button type="button" class="lk-btn" data-do="practice" id="practice" hidden>Practice your mistakes</button>
-        <a class="lk-btn" href="./">Back to playing</a>
+        <a class="lk-btn rv-back" href="./">Back to playing</a>
       </div>
     </aside>
   </main>
   <script src="../js/sound.js" data-game="chess"></script>
   <script src="../js/ridge.js"></script>
+  <script src="../js/card.js"></script>
   <script src="js/board.js"></script>
   <script src="js/rules.js"></script>
   <script src="js/search.js"></script>

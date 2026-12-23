@@ -9,6 +9,7 @@
 .go-told { fill: var(--coach); stroke: var(--coach-halo); }
 .go-found { fill: none; stroke-width: 1.05; stroke-linecap: round; stroke-linejoin: round; } .go-clear { fill: var(--water); }
 .go-held { opacity: .6; }
+.go-played circle { stroke-dasharray: 1.6 1; } .go-played text { font: 700 5.4px var(--body); text-anchor: middle; } /* what you did, in the review */
 .go-dead { opacity: .35; }
 .go-gone { opacity: 0; }
 .go-board svg [data-p] { transform-box: fill-box; transform-origin: center; }

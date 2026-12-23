@@ -41,3 +41,58 @@
 .rv-empty :is(.dl-settings, .bg-settings) { display: none; }
 .rv-empty #panel .dl-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 @media (max-width: 980px) and (min-height: 481px) { .rv-empty :is(.dl-side, .bg-side) { order: -1; } .rv-empty :is(.dl-main, .bg-main) { padding-top: 14px; } }
+
+/* the card in chess and Go (js/card.js). Its parts never move, so that the next mistake is always one press away */
+.rv-top { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
+.rv-top h2 { flex: 1; min-width: 0; margin: 0; }
+.rv-top small { display: block; font: 400 1rem/1.35 var(--body); color: var(--muted); }
+.rv-step { flex: none; display: grid; place-items: center; width: 46px; padding: 0; }
+.rv-step svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.rv-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.rv-two button { display: grid; align-content: start; min-height: 82px; padding: 7px 11px; font: inherit; line-height: 1.3; text-align: left; color: inherit; background: none; border: 2px solid var(--line); border-radius: var(--round); cursor: pointer; }
+.rv-two [aria-pressed=true] { border-color: #22304a; } @media (hover: hover) { .rv-two button:hover { border-color: #22304a; } }
+.rv-two [aria-pressed=true] { background: rgba(34, 48, 74, .08); }
+.rv-two .ask { border-style: dashed; border-color: rgba(34, 48, 74, .55); }
+.rv-two b { display: flex; align-items: center; gap: 8px; font-size: 1.15rem; }
+.rv-two span { font-weight: 700; } .rv-two em { font-style: normal; }
+.rv-two svg { flex: none; width: 18px; height: 10px; fill: #22304a; } .rv-two .told { fill: var(--coach); }
+.rv-two .go-disc { width: 16px; height: 16px; border-color: #22304a; } .rv-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--coach); }
+.rv-cards .rv-worst { margin-top: 14px; } .rv-cards .rv-verdict { min-width: 2.2em; } .rv-worst .cost { text-align: right; font-size: .95rem; }
+a.rv-done { display: none; }
+
+/* one column: the board, then the card, both on the screen at once. The rest comes below */
+@media (max-width: 980px) and (min-height: 481px), (max-height: 480px) and (min-width: 561px) {
+  .rv-cards .dl-table, .rv-cards .dl-side { display: contents; }
+  .rv-cards .dl-foot { order: 1; color: var(--text); min-height: 0; } .rv-cards .dl-settings { order: 2; }
+}
+@media (max-height: 480px) and (min-width: 561px) {
+  .rv-cards.dl-main { grid-template-rows: auto auto auto 1fr; }
+  .rv-cards #table { grid-area: 1 / 1 / 5; }
+  .rv-cards :is(#graph, #panel, .dl-foot, .dl-settings) { grid-column: 2; }
+  .rv-cards #graph { height: 48px; } .rv-cards #panel { padding: 8px 12px; line-height: 1.35; } .rv-cards #panel h2 { font-size: 1.05rem; }
+  .rv-cards .rv-top, .rv-cards .rv-two { margin-bottom: 6px; } .rv-cards .rv-two { gap: 6px; } .rv-two em { display: none; } /* the colours and the words below say which is which */
+  .rv-cards .rv-step { width: 36px; } .rv-cards .rv-top { gap: 5px; } .rv-cards .rv-two button { min-height: 0; padding: 4px 8px; font-size: .92rem; }
+  .rv-cards .dl-foot { padding-top: 12px; }
+}
+@media (max-width: 980px) and (min-height: 481px) {
+  .rv-cards.dl-main { gap: 0; }
+  .rv-cards #graph { height: clamp(60px, 9svh, 110px); }
+  .rv-cards #table { background: var(--water); color: var(--on-water); padding: 10px 14px 4px; }
+  .rv-cards :is(.ch-room, .go-room) { display: block; }
+  .rv-cards :is(.ch-who, .go-who) { display: none; }
+  .rv-cards :is(.ch-board, .go-board) { width: min(100%, max(250px, 100svh - var(--under))); min-width: 0; margin-inline: auto; }
+  .rv-chess { --under: calc(312px + clamp(60px, 9svh, 110px)); } .rv-go { --under: calc(286px + clamp(60px, 9svh, 110px)); }
+  .rv-cards #panel { border-radius: 0; }
+  .rv-cards .dl-foot { padding: 14px 20px; } .rv-cards .dl-settings { padding: 6px 20px 20px; }
+}
+@media (min-width: 601px) and (max-width: 980px) and (min-height: 481px) { .rv-chess { --under: calc(344px + clamp(60px, 9svh, 110px)); } .rv-go { --under: calc(334px + clamp(60px, 9svh, 110px)); } }
+@media (max-height: 330px) and (min-width: 561px) { .rv-cards #graph { display: none; } } /* Safari with its bars showing: the words matter more */
+@media (max-width: 600px) and (min-height: 481px) {
+  body:not(.rv-empty) :is(.lk-tabs, .rv-back) { display: none; }
+  body:not(.rv-empty) .rv-done { display: inline-block; order: 1; margin-left: auto; min-height: 40px; padding: 8px 12px; }
+  body:not(.rv-empty) .rv-done + .lk-light { margin-left: 0; }
+  .rv-cards #panel { padding: 10px 14px 12px; line-height: 1.4; }
+  .rv-chess #table { padding-bottom: 9px; } .rv-chess { --under: calc(317px + clamp(60px, 9svh, 110px)); }
+  .rv-top { margin-bottom: 8px; } .rv-two { margin-bottom: 8px; } .rv-two button { min-height: 76px; padding: 4px 10px; line-height: 1.25; }
+  .rv-cards .dl-foot { padding: 14px; } .rv-cards .dl-settings { padding: 0 14px 14px; }
+}
