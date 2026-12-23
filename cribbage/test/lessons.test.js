@@ -8,6 +8,8 @@ const steps = LESSONS.flatMap(l => l.steps), at = title => steps.find(s => s.tit
 const pickings = (l, n) => n ? l.flatMap((c, i) => pickings(l.slice(i + 1), n - 1).map(r => [c, ...r])) : [[]];
 for (const s of steps) {
   assert(s.title && s.text, 'words');
+  assert(s.board || (s.rows && s.rows.length), `${s.title}: something to look at`);
+  for (const r of s.rows || []) assert((r.told || []).every(c => r.cards.includes(c)), `${s.title}: marks a card that is there`);
   if (s.options) assert(s.options[s.answer] && s.why && !s.task, `${s.title}: has an answer`);
   if (s.task) {
     const row = s.rows.find(r => r.tap), good = pickings(row.cards, s.pick).filter(s.goal);

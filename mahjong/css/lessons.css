@@ -1,5 +1,10 @@
 /* lessons.css — mahjong tiles on the lessons stage */
 .lc-stage #table { --shape: 3 / 4; --card: 64px; --gap: 6px; }
 .lc-stage .card { border-width: 1.5px; border-radius: 4px; }
-@media (max-width: 600px) { .lc-stage #table { --card: calc((100vw - 28px - 8 * 3px) / 9); --gap: 3px; } .lc-stage #table .row:has(button):not(:has(:nth-child(8))) { --card: calc((100vw - 28px - 6 * 5px) / 7); --gap: 5px; } }
+/* nine tiles, a whole suit, always fit in one row, and so does a whole hand */
+@media (min-width: 601px) and (min-height: 481px) { .lc-stage .lc-rows { --card: min(64px, calc((100cqi - 8 * 6px) / 9)); } .lc-stage .lc-rows .row:has(> :nth-child(12)) { --card: min(64px, calc((100cqi - 13 * 6px) / 14)); } }
+/* the coach's mark, as in a game */
+.card.told { transform: translateY(-16%); box-shadow: 0 0 0 4px var(--coach), 0 0 0 6px var(--coach-halo); z-index: 1; }
+.card.told::after { content: none; }
+@media (max-width: 600px) { .lc-stage #table { --card: calc((100vw - 28px - 8 * 3px) / 9); --gap: 3px; } .lc-stage #table .row:has(button):not(:has(> :nth-child(8))) { --card: calc((100vw - 28px - 6 * 5px) / 7); --gap: 5px; } }
 @media (max-height: 480px) and (min-width: 561px) { .lc-stage #table { --card: min(44px, calc((50vw - 68px) / 9)); --gap: 3px; } }

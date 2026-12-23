@@ -301,7 +301,7 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
   const steps = LESSONS.flatMap(l => l.steps), find = title => steps.find(s => s.title === title);
   const pickings = (l, n) => n ? l.flatMap((c, i) => pickings(l.slice(i + 1), n - 1).map(r => [c, ...r])) : [[]];
   for (const s of steps) {
-    let good = Boolean(s.title && s.text) && (s.rows || []).every(r => r.cards.every(isTileId));
+    let good = Boolean(s.title && s.text) && Boolean(s.rows && s.rows.length) && s.rows.every(r => r.cards.every(isTileId) && (r.told || []).every(t => r.cards.includes(t)));
     if (s.options) good = good && Boolean(s.options[s.answer] && s.why) && !s.task;
     if (s.task) {
       const all = pickings(s.rows.find(r => r.tap).cards, s.pick), right = all.filter(s.goal);
@@ -309,7 +309,7 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
     }
     if (!good) assert(false, `lesson step "${s.title}" is sound`);
   }
-  assert(steps.length > 20, `${steps.length} lesson steps: real tiles, one right answer each, and every miss gets a reply`);
+  assert(steps.length > 20, `${steps.length} lesson steps: something to look at, real tiles, one right answer each, and every miss gets a reply`);
   const handOf = s => s.rows.filter(r => !r.tap).flatMap(r => r.cards), choices = s => s.rows.find(r => r.tap).cards;
 
   let q = find('One tile away');
@@ -333,6 +333,17 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
     r.endRound(1, 'ron', { tile: 's8', from: 3 });
     const ronHan = r.winner.han;
     assert(b2[3] - r.scores[3] === 1000 * ronHan && r.scores[0] === b2[0], 'lesson: ron costs the discarder 1,000 per han and nobody else');
+  }
+  q = find('Draw one, discard one');
+  assert(q.rows[0].cards.length === 13 && q.rows[1].cards.length === 1, 'lesson: 13 tiles, and one more');
+  for (const title of ['Tsumo and ron', 'Two people want it', 'Han into points']) {
+    const s = find(title), hand = title === 'Two people want it' ? [...s.rows[2].cards, ...s.rows[2].cards.map(() => 'wE')] : s.rows[0].cards, tile = title === 'Two people want it' ? 'p5' : s.rows[1].cards[0];
+    assert(waitsFor(hand).includes(tile), `lesson: the tile shown in "${title}" does win`);
+  }
+  {
+    const e = new MahjongEngine({ seats: ALL_HUMAN });
+    e.players[1].hand = handOf(find('Han into points')); e.players[1].melds = [];
+    assert(e.scoreHand(1, 'ron').reduce((a, y) => a + y.han, 0) === 3, 'lesson: the hand shown is worth 3 han by ron');
   }
   q = find('Your wind');
   {

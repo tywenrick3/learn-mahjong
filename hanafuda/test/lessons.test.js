@@ -7,6 +7,8 @@ const pickings = (l, n) => n ? l.flatMap((c, i) => pickings(l.slice(i + 1), n - 
 const steps = LESSONS.flatMap(l => l.steps);
 for (const s of steps) {
   assert(s.title && s.text, 'words');
+  assert(s.board || (s.rows && s.rows.length), `${s.title}: something to look at`);
+  for (const r of s.rows || []) assert((r.told || []).every(c => r.cards.includes(c)), `${s.title}: marks a card that is there`);
   if (s.options) assert(s.options[s.answer] && s.why && !s.task, `${s.title}: has an answer`);
   const all = (s.rows || []).flatMap(r => r.cards);
   assert(new Set(all).size === all.length && all.every(c => c >= 0 && c < 48), `${s.title}: real cards`);
@@ -17,6 +19,11 @@ for (const s of steps) {
 }
 assert(H.BRIGHTS.map(H.month).join() === '0,2,7,10,11', 'the brights are months 1, 3, 8, 11 and 12');
 assert(H.BLUES.map(H.month).join() === '5,8,9' && H.TRIO.map(H.month).join() === '5,6,9', 'blue ribbons and the trio');
-assert(H.total(H.sets(H.RIBBONS.filter(c => !H.POEMS.includes(c) || c !== 1).filter(c => c !== 21).slice(0, 7))) === 3, 'seven ribbons are 3');
+const shown = title => steps.find(s => s.title === title).rows.flatMap(r => r.cards);
+assert(shown('Small sets').length === 7 && H.total(H.sets(shown('Small sets'))) === 3, 'seven ribbons are 3');
+const six = shown('Seven doubles');
+assert(H.total(H.sets(six)) === 6 && H.total(H.sets([...six, H.PLAINS.find(c => !six.includes(c))])) === 7, '6 points, and one more plain card makes 7');
+const [table, turned] = steps.find(s => s.title === 'Then turn one over').rows.map(r => r.cards.filter(c => c !== null).map(H.month));
+assert(!table.includes(turned[0]), 'the card turned over matches nothing');
 console.log(failures ? `${failures} FAILED` : `ok: ${steps.length} steps in ${LESSONS.length} lessons\nALL TESTS PASSED`);
 process.exit(failures ? 1 : 0);

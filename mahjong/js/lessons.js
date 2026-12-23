@@ -7,6 +7,7 @@ const LESSONS = (() => {
   const run = p => p.every(t => suited(t) && t[0] === p[0][0]) && p.map(t => Number(t[1])).sort().every((n, i, l) => !i || n === l[i - 1] + 1);
   const only = tile => p => p[0] === tile;
   const DONE = [{ label: 'Set', cards: T('m1 m2 m3') }, { label: 'Set', cards: T('p4 p5 p6') }, { label: 'Set', cards: T('s7 s8 s9') }, { label: 'Set', cards: T('dR dR dR') }];
+  const WAITING = T('m2 m3 m4 p5 p6 p7 s3 s3 s3 wE wE m6 m7'); // the 5 or the 8 of Characters wins
   const SIMPLE = T('m2 m3 m4 p3 p4 p5 p6 p7 p8 s4 s5 s6 s8 s8');
 
   return [
@@ -30,7 +31,7 @@ const LESSONS = (() => {
     ] },
     { title: 'Take a turn', steps: [
       { title: 'Draw one, discard one', text: 'You hold 13 tiles. On your turn you draw one and then discard one, so you are back to 13. Play passes to the player on your right. The dealer is the exception: they start with 14. What does the dealer do first?',
-        options: ['Discard a tile', 'Draw a tile', 'Wait for the others'], answer: 0, why: 'They already hold 14, so there is nothing to draw. In your first round, the dealer is you.' },
+        rows: [{ label: 'Your 13 tiles', cards: T('m2 m3 m4 m8 p1 p5 p6 s3 s3 s7 wS wW dR') }, { label: 'The one you draw', cards: T('p7') }], options: ['Discard a tile', 'Draw a tile', 'Wait for the others'], answer: 0, why: 'They already hold 14, so there is nothing to draw. In your first round, the dealer is you.' },
       { title: 'What to let go', text: 'Keep pairs, and tiles that are close together. Let go of tiles that connect to nothing. Tap the tile you would discard.',
         task: true, pick: 1, rows: [{ label: 'Part of your hand', cards: T('m4 m5 p7 p8 s3 s3 wN'), tap: true }], goal: only('wN'), ok: 'A lone wind connects to nothing. Lone winds and dragons usually go first, then lone 1s and 9s.', no: p => `The ${tileName(p[0])} already has a partner here. Look for the one that stands alone.` },
       { title: 'Good neighbours', text: 'A 4 and 5 can become a sequence with a 3 or with a 6. Not every pair of neighbours has two chances. Which of these does?',
@@ -44,7 +45,7 @@ const LESSONS = (() => {
       { title: 'The price of calling', text: 'A hand with no calls is concealed, and that earns extra when you win. Calling gives it up. You never have to call. When is it most worth it?',
         rows: [{ label: 'You hold', cards: T('dG dG') }, { label: 'Someone discards', cards: T('dG') }], options: ['For a set that scores by itself, like dragons', 'Whenever you can', 'Only for 1s and 9s'], answer: 0, why: 'A set of dragons, or of your own wind, pays back what the call costs. At a shared table you have 20 seconds to decide.' },
       { title: 'Two people want it', text: 'You could call pon on a discard, and another player could win with it. Who gets the tile?',
-        options: ['The player who can win', 'You: a set comes first', 'Whoever is quicker'], answer: 0, why: 'A win always beats a set.' },
+        rows: [{ label: 'Someone discards', cards: T('p5') }, { label: 'You hold', cards: T('p5 p5') }, { label: 'The other player needs one more', cards: T('p4 p6') }], options: ['The player who can win', 'You: a set comes first', 'Whoever is quicker'], answer: 0, why: 'A win always beats a set.' },
     ] },
     { title: 'Win the round', steps: [
       { title: 'One tile away', text: 'This hand has four finished sets and one tile left over. Tap the tile that would win.',
@@ -53,7 +54,7 @@ const LESSONS = (() => {
         task: true, pick: 2, rows: [{ label: 'Set', cards: T('m2 m3 m4') }, { label: 'Set', cards: T('p5 p6 p7') }, { label: 'Set', cards: T('s3 s3 s3') }, { label: 'Pair', cards: T('wE wE') }, { label: 'Two in a row', cards: T('m6 m7') }, { label: 'Which two win?', cards: T('m4 m5 m8 m9 p8'), tap: true }],
         goal: p => ['m5', 'm8'].every(t => p.includes(t)), ok: 'The 5 goes below them, or the 8 above. In a game, the coach shows you what you are waiting on.', no: 'Look at the 6 and 7 of Characters. What comes just before, and just after?' },
       { title: 'Tsumo and ron', text: 'If you draw the winning tile yourself, that is “tsumo”. If someone discards it and you claim it, that is “ron”. Who pays you after a ron?',
-        options: ['Only the player who discarded it', 'All three opponents', 'The dealer'], answer: 0, why: 'So take care what you discard late in a round. After a tsumo, all three pay.' },
+        rows: [{ label: 'Your hand, one tile away', cards: WAITING }, { label: 'The winning tile', cards: T('m8') }], options: ['Only the player who discarded it', 'All three opponents', 'The dealer'], answer: 0, why: 'So take care what you discard late in a round. After a tsumo, all three pay.' },
     ] },
     { title: 'Seats and the deal', steps: [
       { title: 'Your wind', text: 'Each player has a wind, in playing order: East, South, West, North. The dealer is East. A set of your own wind scores extra, and the other winds do not. You are sitting South. Tap the wind you want three of.',
@@ -61,7 +62,7 @@ const LESSONS = (() => {
       { title: 'The deal moves on', text: 'After every round the deal passes to the next player, so everyone gets a turn as East. A game here is four rounds. What does East get?',
         rows: [{ label: 'East', cards: T('wE') }], options: ['14 tiles and the first discard', 'Double points', 'First choice of tiles'], answer: 0, why: 'East starts one tile ahead of everyone else.' },
       { title: 'Running out', text: 'The number in the middle of the table counts the tiles left to draw, and the tiles around it are everyone’s discards. If it reaches zero and nobody has won, what happens?',
-        options: ['The round is a draw', 'The dealer wins', 'The discards are shuffled'], answer: 0, why: 'Nobody scores, and the next round begins. Discards are worth watching: they show which tiles are already gone.' },
+        rows: [{ label: 'Your discards', cards: T('wW dR m9 p1 s9 wS m1 s7 p2') }, { label: 'Another player’s discards', cards: T('wN s1 dG m9 wW p8 m4 s2 dR') }], options: ['The round is a draw', 'The dealer wins', 'The discards are shuffled'], answer: 0, why: 'Nobody scores, and the next round begins. Discards are worth watching: they show which tiles are already gone.' },
     ] },
     { title: 'Score the hand', steps: [
       { title: 'Counting han', text: 'A winning hand is scored in “han”. You always get 1 for finishing. Add 1 if you drew the last tile yourself, and 1 if you never called. A hand with no 1s, 9s, winds or dragons is “all simples”, for 1 more. You drew the last tile here and never called. How many han?',
@@ -71,12 +72,13 @@ const LESSONS = (() => {
       { title: 'Sets and shapes that pay', text: 'A set of dragons or of your own wind is 1 han. All triplets are 2. One suit with winds and dragons is 2, and one suit alone is 5. Only winds and dragons is 8. The result screen lists what you earned. Which of these would add the most?',
         rows: [{ label: 'A set of dragons', cards: T('dW dW dW') }, { label: 'All triplets', cards: T('m3 m3 m3 p9 p9 p9') }, { label: 'One suit only', cards: T('s1 s2 s3 s5 s5 s5') }], options: ['A set of dragons', 'All triplets', 'One suit only'], answer: 2, why: '5 han, but it takes patience: every tile from the other suits has to go.' },
       { title: 'Han into points', text: 'After a ron, the discarder pays 1,000 points for each han. After a tsumo, each of the other three pays 400 for each han. You win by ron with 3 han. What happens?',
-        options: ['The discarder pays you 3,000', 'Everyone pays you 1,000', 'The discarder pays you 1,200'], answer: 0, why: 'Everyone starts with 25,000.' },
+        rows: [{ label: 'Your hand: never called, all simples', cards: SIMPLE.slice(0, 13) }, { label: 'Someone discards', cards: SIMPLE.slice(13) }], options: ['The discarder pays you 3,000', 'Everyone pays you 1,000', 'The discarder pays you 1,200'], answer: 0, why: 'Everyone starts with 25,000.' },
     ] },
     { title: 'Your first game', steps: [
-      { title: 'Your coach', text: 'In your first round the coach marks good moves. As you find them yourself it steps back, and waits until you ask. You can change how much it helps beside the table.' },
+      { title: 'Your coach', text: 'In your first round the coach marks good moves. As you find them yourself it steps back, and waits until you ask. You can change how much it helps beside the table.',
+        rows: [{ label: 'The coach would discard the marked tile', cards: T('m4 m5 p7 p8 s3 s3 wN'), told: ['wN'] }] },
       { title: 'At a real table', text: 'This game is the core of Japanese riichi mahjong, with some rules left out. A real table also has “chi”, taking a discard to finish a sequence, and “riichi”, a bet that you are one tile from winning. A complete hand there also needs a scoring pattern, called a yaku. Which of these would do?',
-        options: ['A set of dragons', 'Any four sets and a pair', 'Two pairs'], answer: 0, why: 'Dragons, all simples and riichi itself are the ones beginners use most. Here, any complete hand wins.' },
+        rows: [{ label: 'Chi: you hold the 4 and 5, and take a 6', cards: T('s4 s5 s6') }, { label: 'Riichi: one tile from winning', cards: WAITING }], options: ['A set of dragons', 'Any four sets and a pair', 'Two pairs'], answer: 0, why: 'Dragons, all simples and riichi itself are the ones beginners use most. Here, any complete hand wins.' },
       { title: 'Two more surprises', text: 'Real tables also have “furiten”: if you have discarded a tile that would finish your hand, you cannot win on someone else’s discard. And “dora” are bonus tiles that add han. You threw away a 3 of Dots, and now wait on the 3 or 6. What can you still do?',
         rows: [{ label: 'You discarded', cards: T('p3') }, { label: 'You are holding', cards: T('p4 p5') }], options: ['Win by drawing the tile yourself', 'Win on any discard', 'Nothing'], answer: 0, why: 'Drawing it yourself always counts. None of this applies in the games here.' },
     ] },

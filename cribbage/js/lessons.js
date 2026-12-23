@@ -64,8 +64,9 @@ const LESSONS = (() => {
     ] },
     { title: 'Your first game', steps: [
       { title: 'The order of things', text: 'Each deal goes the same way: throw two, turn the starter, play to 31, then count. The player who did not deal counts first, then the dealer, then the crib. Why does the order matter?',
-        options: ['Someone may reach 121 before the other gets to count', 'The first to count scores double', 'It does not'], answer: 0, why: 'The game stops the moment someone gets there. Near the end, counting first is worth a lot.' },
-      { title: 'Your coach', text: 'Pick your two cards yourself first. If you are stuck, ask the coach, who gives you something to look for before showing you the answer. Afterwards it tells you how your throw compared. You also count your own hands, and it checks them.' },
+        board: [[113, 107], [116, 110]], options: ['Someone may reach 121 before the other gets to count', 'The first to count scores double', 'It does not'], answer: 0, why: 'The game stops the moment someone gets there. Near the end, counting first is worth a lot.' },
+      { title: 'Your coach', text: 'Pick your two cards yourself first. If you are stuck, ask the coach, who gives you something to look for before showing you the answer. Afterwards it tells you how your throw compared. You also count your own hands, and it checks them.',
+        rows: [{ label: 'The coach would throw the marked cards', cards: cards('4C 5D 6S 6H 9C KC'), told: cards('9C KC') }] },
     ] },
   ];
 })();

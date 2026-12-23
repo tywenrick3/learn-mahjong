@@ -25,6 +25,10 @@ assert(coach.shots(P({ 7: 1, 1: -1 })) === 17 && coach.shots(P({ 13: 1, 1: -1 })
 const enter = at(2, 1), into = R.legalTurns(enter.position, ...enter.dice);
 assert(into.every(t => t.steps[0].from === 25 && t.steps[0].to === 22), 'only the 3 comes in');
 assert(R.legalTurns(at(3, 1).position, ...at(3, 1).dice).every(t => t.steps.every(s => s.to === 0)), 'both big dice take one off');
+const race = LESSONS.flatMap(l => l.steps).find(s => s.title === 'It is a race').position, double = LESSONS.flatMap(l => l.steps).find(s => s.title === 'Winning double').position;
+assert(R.pipCount(race) === 80 && R.opponentPipCount(race) === 110, 'the race is 80 against 110');
+assert(R.checkersOff(race) === 0 && R.opponentOff(race) === 0, 'and nobody has started taking checkers off');
+assert(R.checkersOff(double) === 0 && R.opponentOff(double) === 12, 'about to lose double');
 assert(R.stepsFor(at(3, 2).position, 4).every(s => s.from === 6 && s.to === 2), 'the 4 must be played from the 6-point');
 console.log(failures ? `${failures} FAILED` : `ok: ${LESSONS.flatMap(l => l.steps).length} steps in ${LESSONS.length} lessons\nALL TESTS PASSED`);
 process.exit(failures ? 1 : 0);

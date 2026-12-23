@@ -30,6 +30,7 @@
 .lc-rows figure { margin: 0; max-width: 100%; }
 .lc-rows figcaption { font-weight: 700; margin-bottom: 6px; }
 .lc-rows .row { flex-wrap: wrap; padding-top: 18px; }
+@media (min-width: 601px) and (min-height: 481px) { .lc-stage #table { container-type: inline-size; } .lc-rows .row:has(> :nth-child(8)) { --card: min(92px, calc((100cqi - 9 * 8px) / 10)); } } /* ten cards fit in one row */
 @media (max-width: 600px) { .lc-stage { min-height: 0; } .lc-stage .dl-scene { height: 56px; } .lc-stage #table { --card: calc((100vw - 28px - 5 * 5px) / 6); --gap: 5px; padding: 10px 14px 18px; } .lc-rows { gap: 12px 24px; } .lc-rows .row { padding-top: 10px; } }
 
 /* A phone held sideways: the stage stays in sight on the left while the words scroll beside it */

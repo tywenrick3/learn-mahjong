@@ -1,5 +1,6 @@
 // learn-cards.js — lesson steps shown with cards, for learn.js.
-// A step may carry rows: [{ label, cards, tap }], where null is a card face down,
+// A step may carry rows: [{ label, cards, tap, told }], where null is a card face down,
+// told lists the cards that the coach marks,
 // and a task with pick (how many to tap), goal(picked), ok and no. With look, a
 // tapped card only says its name.
 
@@ -23,7 +24,7 @@ const cardStage = {
     $('table').innerHTML = `${this.game.above ? this.game.above(s) : ''}<div class="lc-rows">${(s.rows || []).map(r => `<figure>${r.label ? `<figcaption>${r.label}</figcaption>` : ''}<div class="row">${
       r.cards.map(c => {
         const tap = Boolean(r.tap && (s.task || s.look)), place = tap ? this.places.push(c) - 1 : -1;
-        return this.game.card(c, { tap, off: this.done, more: this.picked.includes(place) ? 'up' : '' });
+        return this.game.card(c, { tap, off: this.done, more: this.picked.includes(place) ? 'up' : r.told && r.told.includes(c) ? 'told' : '' });
       }).join('')}</div></figure>`).join('')}</div>`;
     $('table').querySelectorAll('[data-tap]').forEach((b, i) => { b.dataset.tap = i; });
     if (focus) { const el = $('table').querySelector(`[data-tap="${focus}"]`); if (el) el.focus({ preventScroll: true }); }
