@@ -84,7 +84,7 @@ const ui = {
     this.newGame();
   },
 
-  newGame() { this.open(new BackgammonGame(), true); },
+  newGame() { counting.fresh(); this.open(new BackgammonGame(), true); },
 
   open(game, fresh) {
     this.run++;
@@ -198,6 +198,7 @@ const ui = {
   move(from, to, at) {
     const before = this.game.board(this.me);
     if (!(this.table ? this.table.act('play', { from, to }) : this.game.play(from, to))) return;
+    if (!this.table) counting.begun('solo');
     this.selected = null;
     const told = this.hint ? this.hint.findIndex(s => s.from === from && s.to === to) : -1; // while you follow the coach, its other arrows stay
     this.hint = told < 0 || this.hint.length < 2 ? null : this.hint.filter((s, i) => i !== told);
@@ -399,6 +400,7 @@ const ui = {
   ended() {
     if (this.game.phase !== 'over') return;
     this.due = true;
+    if (!this.table) counting.ended('solo');
     sfx.play(this.game.result.winner === this.me ? 'win' : 'lose', { after: .4 });
     const done = store.get('ts-bg-finished');
     store.set('ts-bg-finished', [...(Array.isArray(done) ? done : []), { when: Date.now(), game: this.game.toJSON(), ...(this.table && { me: this.me, friend: this.them() }) }].slice(-20));

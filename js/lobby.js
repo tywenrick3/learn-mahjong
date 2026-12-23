@@ -93,7 +93,13 @@ const mp = {
     this.mode = 'solo';
     this.setNote('');
     this.showTable(true);
-    ui.startGame({ rounds: ROUNDS, saved: fresh === true ? null : kept.solo(), keep: engine => kept.keepSolo(engine) });
+    ui.startGame({ rounds: ROUNDS, saved: fresh === true ? null : kept.solo(), keep: engine => { kept.keepSolo(engine); this.count(engine, 'solo'); } });
+  },
+  // For the owner's page: a game begins with your first discard
+  count(engine, how, id) {
+    if (engine.gameOver) counting.ended(how, id);
+    else if (engine.players[0].discards.length) counting.begun(how, id);
+    else if (how === 'solo' && engine.roundNum === 1) counting.fresh();
   },
   async newGame() {
     const v = ui.state, begun = v && !v.gameOver && (v.roundNum > 1 || v.players[0].discards.length);
@@ -232,7 +238,7 @@ const mp = {
     ui.startGame({
       rounds: ROUNDS,
       saved,
-      keep: engine => kept.keepTable({ code: this.code, name: this.name, seats: this.seats, game: engine }),
+      keep: engine => { kept.keepTable({ code: this.code, name: this.name, seats: this.seats, game: engine }); this.count(engine, 'friend', this.code); },
       seats: this.seats.map(s => ({ name: s.name, human: !!s.cid && !s.away })),
       claimTimeoutMs: CLAIM_SECONDS * 1000,
       onState: view => this.eachGuest((cid, i) => net.send(cid, { type: 'state', view: this.viewFor(view, i) })),

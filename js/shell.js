@@ -150,8 +150,8 @@ const shell = {
   solo(fresh = false) {
     document.body.classList.remove('with-friend', 'inviting');
     this.hold = false;
-    this.open(new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, saved: fresh ? null : this.saved(), keep: t => store.set(`${this.key}-game`, t), show: f => this.take(f), change: () => this.render() }));
-    if (fresh) this.duel.keep(this.duel.t);
+    this.open(new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, saved: fresh ? null : this.saved(), keep: t => { store.set(`${this.key}-game`, t); if (this.game.rules.over(t.s)) counting.ended('solo'); }, show: f => this.take(f), change: () => this.render() }));
+    if (fresh) { this.duel.keep(this.duel.t); counting.fresh(); }
   },
   // A finished game is not carried on, unless you still have your last cards to count
   saved() {
@@ -247,10 +247,11 @@ const shell = {
     this.advice = late ? null : verdict;
     this.asked = 0;
     this.told = [];
+    if (!this.duel.net) counting.begun('solo');
     if (!this.duel.act(action)) this.advice = was;
     else if (late) verdict.then(a => { if (a && now === this.acts && !this.advice) { this.advice = a; this.render(); } });
   },
-  playAgain() { if (this.game.reset) this.game.reset(); this.advice = null; this.duel.act({ type: 'again' }); this.render(); },
+  playAgain() { if (this.game.reset) this.game.reset(); this.advice = null; if (!this.duel.net) counting.fresh(); this.duel.act({ type: 'again' }); this.render(); },
 
   // ---- drawing ----
   render(event = null) {
@@ -355,7 +356,10 @@ const shell = {
   turnAway() { this.duel.letIn(false); },
   invite() { this.linked = false; this.backdrop(); this.invitation('invite'); },
   sit(name, saved = null, host = null) {
-    const keep = (table, host = null) => { net.keep(`${this.key}-table`, { code: this.code, name, table, host }); };
+    const keep = (table, host = null) => {
+      net.keep(`${this.key}-table`, { code: this.code, name, table, host });
+      if (table && table.s && table.n) counting[this.game.rules.over(table.s) ? 'ended' : 'begun']('friend', this.code); // the host counts for both
+    };
     keep(saved, host);
     const duel = new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, net, name, saved, keep, change: () => { if (duel === this.duel) this.render(); if (duel === this.friend && !this.shownFriend) this.invitation('wait'); },
       show: frames => {

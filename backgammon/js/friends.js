@@ -29,7 +29,11 @@ const friends = {
   // Take a place: a new table, the one in the link, or the one from before a reload
   sit(name, saved = null) {
     if (this.table) this.table.stop();
-    const keep = table => { net.keep('ts-bg-table', { code: this.code, name, table }); };
+    const keep = packed => {
+      net.keep('ts-bg-table', { code: this.code, name, table: packed });
+      const g = table && table.t && table.t.game;
+      if (g && net.isHost() && (g.record.length || g.steps.length)) counting[g.phase === 'over' ? 'ended' : 'begun']('friend', this.code); // one of the two counts for both
+    };
     const table = this.table = new Table({ net, name, saved, keep, view: {
       jump: () => { if (!table.playing) { this.refresh(); return; } this.show(null); ui.jump(table); },
       show: (act, mine, before) => ui.showAct(act, mine, before),

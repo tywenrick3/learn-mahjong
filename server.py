@@ -9,12 +9,15 @@ each hold a stream open and receive whatever the others send:
   POST /api/rooms/CODE/send?key=SECRET     {"msgs": [{"to": ID or null, "data": ...}]}
   POST /api/rooms/CODE/leave?key=SECRET&stream=NAME   this browser is going
 
+  POST /api/note     a page was opened, or a game began or ended (tablesense_stats.py)
+  GET  /api/stats    the owner's numbers, for whoever has the key
+
 Each browser keeps a secret key. Its public id, the one other browsers see and
 address, is derived from the key here, so knowing someone's id is not enough to
 act as them. The first browser into a room is its host; the game itself runs
 in the host's browser. Only Python's standard library is used.
 
-Usage: server.py [--host 127.0.0.1] [--port 8765] [--dir FOLDER]
+Usage: server.py [--host 127.0.0.1] [--port 8765] [--dir FOLDER] [--stats FOLDER]
 """
 import argparse
 import functools
@@ -25,15 +28,20 @@ import os
 import queue
 import re
 import secrets
+import signal
 import socket
+import sqlite3
 import threading
 import time
 from urllib.parse import parse_qs, urlparse
+
+import tablesense_stats
 
 MAX_ROOMS = 50         # tables open at once
 MAX_PEERS = 8          # browsers per table
 MAX_BODY = 64 * 1024   # bytes per POST
 MAX_QUEUE = 600        # messages waiting for one slow browser before it is dropped
+MAX_NOTE = 400         # bytes in a note
 MAX_MSGS = 30          # messages per POST (the game sends at most 20)
 HOST_MSGS = 250        # messages the host may send per RATE_SECONDS (it runs the game)
 GUEST_MSGS = 20        # messages anyone else may send per RATE_SECONDS
@@ -50,6 +58,8 @@ ID_RE = re.compile(r'^[0-9a-f]{16}$')
 
 rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}, 'joins': [window_start, n], 'reconnects': {id: [window_start, n]}}
 lock = threading.Lock()
+stats = None                # where visits are counted, if they are
+started = time.time()
 
 
 class Peer:
@@ -160,6 +170,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return m.group(1), m.group(2), me
 
     def do_GET(self):
+        if urlparse(self.path).path == '/api/stats':
+            return self.numbers()
         r = self.route()
         if r is None:
             if self.path.startswith('/api/'):
@@ -172,7 +184,34 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.reply(405, {'error': 'use POST'})
         self.stream(code, me)
 
+    def numbers(self):
+        key = self.headers.get('Authorization', '').removeprefix('Bearer ')
+        if not stats or not stats.opens(key):
+            return self.reply(404, {'error': 'not found'})
+        with lock:
+            tables = {'open': len(rooms), 'people': sum(len(r['peers']) for r in rooms.values()), 'most': MAX_ROOMS}
+        self.reply(200, {**stats.report(), 'tables': tables, 'machine': tablesense_stats.machine(), 'started': int(started)})
+
+    def note(self):
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            length = -1
+        if length < 0 or length > MAX_NOTE:
+            return self.reply(413, {'error': 'too large'})
+        body = self.rfile.read(length)
+        # only our own pages; and always the same answer, whatever became of the note
+        if stats and self.headers.get('Sec-Fetch-Site', 'same-origin') == 'same-origin':
+            try:
+                stats.note(tablesense_stats.read(body))
+            except sqlite3.Error:
+                pass  # a full disk, perhaps: the games matter more
+        self.send_response(204)
+        self.end_headers()
+
     def do_POST(self):
+        if self.path == '/api/note':
+            return self.note()
         r = self.route()
         if not r:
             if r is None:
@@ -254,7 +293,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # a reconnect changes nothing for the others, so only the newcomer is told
             for other in ([mine] if old is not None else list(room['peers'].values())):
                 push(other, text)
+            open_now = len(rooms)
         try:
+            if stats:
+                stats.tables(open_now)
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream')
             self.send_header('X-Accel-Buffering', 'no')
@@ -286,12 +328,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                             push(other, text)
 
 
+def stopping(*_):
+    raise KeyboardInterrupt
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--host', default='127.0.0.1')  # this computer only, unless told otherwise
     ap.add_argument('--port', type=int, default=8765)
     ap.add_argument('--dir', default=os.path.dirname(os.path.abspath(__file__)))
+    ap.add_argument('--stats', default=os.path.expanduser('~/.tablesense'))  # counts visits if this folder exists
     args = ap.parse_args()
+    global stats
+    stats = tablesense_stats.open_stats(args.stats)
+    signal.signal(signal.SIGTERM, stopping)  # a restart saves the counts first
     http.server.ThreadingHTTPServer.daemon_threads = True
     # a page asks for a dozen files at once; the usual queue of 5 turns some away
     http.server.ThreadingHTTPServer.request_queue_size = 128
@@ -302,6 +352,9 @@ def main():
         httpd.serve_forever()
     except KeyboardInterrupt:
         print('\nStopped.')
+    finally:
+        if stats:
+            stats.close()
 
 
 if __name__ == '__main__':

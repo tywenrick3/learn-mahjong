@@ -1,0 +1,64 @@
+/* stats.css — the owner's page: who has been, what is played, and how the computer copes */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--body); transition: background .6s; }
+.st-main { max-width: 1060px; margin: 0 auto; padding: 8px 24px 56px; display: grid; gap: 16px; }
+.st-top { background: var(--water); color: var(--on-water); }
+.st-scene { height: 170px; }
+.st-words { padding: 18px 32px 24px; }
+.st-words h1 { margin: 0 0 4px; font: 700 clamp(1.7rem, 4vw, 2.5rem)/1.15 var(--head); text-wrap: balance; }
+.st-words p { margin: 0; font-size: 1.08rem; }
+.st-main h2 { font: 700 1.45rem/1.25 var(--head); margin: 0; }
+.st-main .lk-paper { padding: 22px 28px 24px; min-width: 0; }
+.st-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.st-note { margin: 4px 0 0; color: var(--muted); }
+
+.st-people { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 24px; margin: 0; }
+.st-people dt { color: var(--muted); }
+.st-people dd { margin: 0; font: 700 2.1rem/1.15 var(--head); }
+.st-people div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+
+/* one column for each day */
+.st-chart { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; margin-top: 14px; }
+.st-scale { position: relative; width: 2.2em; font-size: .875rem; color: var(--muted); text-align: right; }
+.st-scale span { position: absolute; right: 0; transform: translateY(50%); }
+.st-days { position: relative; display: flex; height: 150px; border-bottom: 1px solid var(--line); }
+.st-days i { position: absolute; left: 0; right: 0; height: 1px; background: rgba(34, 48, 74, .12); }
+.st-days button { position: relative; flex: 1 1 0; min-width: 0; height: 100%; padding: 0 1px; border: 0; background: none; cursor: default; display: flex; align-items: flex-end; justify-content: center; }
+.st-days button span { width: 100%; max-width: 24px; background: #3f6f70; border-radius: 4px 4px 0 0; }
+.st-days button:hover span, .st-days button:focus-visible span { background: #22304a; }
+.st-days button:focus-visible { outline: 2px solid #22304a; }
+.st-ends { grid-column: 2; display: flex; justify-content: space-between; margin-top: 6px; font-size: .875rem; color: var(--muted); }
+.st-told { min-height: 1.5em; margin: 10px 0 0; }
+
+.st-wide { overflow-x: auto; }
+.st-main table { width: 100%; margin-top: 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.st-main th, .st-main td { padding: 8px 12px 8px 0; text-align: right; border-bottom: 1px solid var(--line); font-weight: 400; }
+.st-main th:first-child { text-align: left; }
+.st-main tbody th { font-weight: 700; }
+.st-main thead th { color: var(--muted); vertical-align: bottom; line-height: 1.25; }
+.st-main tr > :last-child { padding-right: 0; }
+.st-bar { width: 34%; }
+.st-bar div { height: 14px; background: #3f6f70; border-radius: 0 4px 4px 0; }
+
+.st-room { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 14px; }
+.st-room b { float: right; }
+.st-meter { height: 8px; margin-top: 5px; background: rgba(34, 48, 74, .14); border-radius: 4px; overflow: hidden; }
+.st-meter div { height: 100%; background: #3f6f70; border-radius: 4px; }
+.st-list { margin: 14px 0 0; padding: 0; list-style: none; }
+.st-list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.st-list b { float: right; }
+.st-main details { margin-top: 14px; }
+.st-main summary { min-height: 32px; cursor: pointer; font-weight: 700; }
+.st-me { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.st-foot { max-width: 70ch; }
+@media (max-width: 760px) {
+  .st-main { padding: 0 0 40px; gap: 10px; }
+  .st-scene { height: 90px; }
+  .st-words, .st-main .lk-paper { padding: 18px 16px 20px; }
+  .st-main .lk-paper { border-radius: 0; }
+  .st-two { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .st-people { grid-template-columns: repeat(2, 1fr); }
+  .st-bar { display: none; }
+  .st-main th, .st-main td { padding-right: 8px; }
+  .st-foot { padding: 0 16px; }
+}
