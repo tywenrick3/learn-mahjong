@@ -241,6 +241,9 @@ const lake = {
 lake.apply();
 setInterval(() => lake.apply(), 60000);
 
+// The start screen opens at the game you were at last
+try { const at = location.pathname.match(/\/(mahjong|backgammon|cribbage|hanafuda|go|chess|durak)\//); if (at) localStorage.setItem('ts-last-game', at[1]); } catch (err) { /* off */ }
+
 // ---- the panel you press on the start screen opens out into that game's table, and folds
 // back when you return. Only between those pages, and only where the browser can carry a
 // picture from one page to the next: anywhere else the page simply opens ----

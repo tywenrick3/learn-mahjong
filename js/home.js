@@ -95,8 +95,15 @@
     { id: 'durak', name: 'Durak', about: 'Beat every card, or pick them all up.', players: 'For two', learn: 'durak/learn.html', play: 'durak/' },
   ];
 
+  // On a wide screen one panel is open and the rest are slices (see home.css): to begin with, the game
+  // you were at last. look is how far each picture moves aside so that a slice shows the best of it
+  const LOOK = { mahjong: -.12, backgammon: -.05, cribbage: -.22, hanafuda: 0, go: 0, chess: -.02, durak: -.06 };
+  let first = null;
+  try { first = localStorage.getItem('ts-last-game'); } catch (err) { /* off */ }
+  if (!GAMES.some(g => g.id === first)) first = GAMES[0].id;
+
   lake.picker(document.getElementById('light'));
-  document.getElementById('games').innerHTML = GAMES.map(g => `<article class="hm-panel">
+  document.getElementById('games').innerHTML = GAMES.map(g => `<article class="hm-panel${g.id === first ? ' hm-open' : ''}" style="--look:${LOOK[g.id]}">
     <svg viewBox="0 48 320 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs><linearGradient id="sky-${g.id}" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>
       <rect x="-200" width="720" height="382" fill="url(#sky-${g.id})"/><rect x="-200" y="-900" width="720" height="901" style="fill:var(--sky1)"/><rect x="-200" y="380" width="720" height="900" style="fill:var(--water)"/>${lake.stars(46, 320, -150, 470)}${SCENES[g.id]()}</svg>
@@ -116,10 +123,17 @@
   };
   const rest = el => { if (!el.matches(':focus-within')) el.classList.remove('hm-live'); };
   const panels = document.querySelectorAll('.hm-panel');
+  const folds = matchMedia('(min-width: 1180px) and (min-height: 600px)');
+  const open = el => panels.forEach(x => x.classList.toggle('hm-open', x === el));
+  let soon, shut = null; // shut: the slice a finger came down on
   for (const el of panels) {
-    el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') wake(el); });
-    el.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') rest(el); });
-    el.addEventListener('focusin', () => wake(el));
+    // a moment's wait, so that crossing the screen does not open every panel on the way
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'touch') return; wake(el); clearTimeout(soon); soon = setTimeout(open, 70, el); });
+    el.addEventListener('pointerdown', e => { shut = e.pointerType !== 'mouse' && folds.matches && !el.classList.contains('hm-open') ? el : null; });
+    // the first tap opens a slice, and the next one plays
+    el.addEventListener('click', e => { if (shut !== el) return; shut = null; e.preventDefault(); open(el); wake(el); setTimeout(() => rest(el), FALL); }, true);
+    el.addEventListener('pointerleave', e => { if (e.pointerType === 'touch') return; clearTimeout(soon); rest(el); });
+    el.addEventListener('focusin', () => { if (shut === el) return; wake(el); open(el); });
     el.addEventListener('focusout', e => { if (!el.contains(e.relatedTarget) && !el.matches(':hover')) el.classList.remove('hm-live'); });
   }
   if (matchMedia('(hover: none)').matches) {
