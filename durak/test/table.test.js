@@ -106,10 +106,28 @@ for (const n of [3, 4]) for (let i = 0; i < 300; i++) { // dealing, and who begi
   assert(D.check(D.view(JSON.parse(JSON.stringify(old)), 0)) && D.act(old, 0, D.moves(old)[0]) && turn(old) === 1, 'an old saved game still opens and plays');
 }
 
+{ // two teams, partners opposite: 0 and 2 against 1 and 3
+  const team = (hands, more = {}) => set(hands, { teams: true, slot: more.defender ?? 1, ...more });
+  assert(!D.start(random, 0, { players: 3, teams: true }).teams && !D.start(random, 0, { players: 4, teams: true, transfer: true }).transfer, 'only with four, and without passing on');
+  { const s = team(['6S 9S KD', '7S TS AH QD KS', '6C 7C KC', '6D 8C 9C']);
+    at(s, 0, '6S'); assert(beat(s, 1, 'TS', '6S') === 'beat' && turn(s) === 2 && done(s, 2) === 'beaten' && s.attacker === 1 && s.defender === 2, 'only the attacker’s partner may add, never the defender’s'); }
+  { const s = team(['6S 9S KD', '7S TS AH', '6C 7C KC', '6D 8C 9C']); at(s, 0, '6S'); take(s, 1); assert(turn(s) === 2 && !at(s, 3, '6D') && at(s, 2, '6C') === 'attack taken' && s.attacker === 2 && s.defender === 3, 'nor when the cards are being taken'); }
+  // the published example: West 0, North 1, East 2, South 3
+  const s = team(['8S 9S JS QS', 'TS', 'TC JC 6D 7D', '7C 8C 9C QC KD']);
+  at(s, 0, '8S'); assert(beat(s, 1, 'TS', '8S') === 'beat beaten out' && String(s.out) === '1' && s.attacker === 3 && s.defender === 2, 'North runs out while defending, and South takes North’s turn and attacks East');
+  at(s, 3, '7C'); assert(take(s, 2) === 'take taken' && s.attacker === 3 && s.defender === 0, 'East takes, so it is South again, against West');
+  at(s, 3, '8C'); assert(take(s, 0) === 'take taken' && s.attacker === 3 && s.defender === 2, 'West takes, and South stands in for North: South every other turn');
+  at(s, 3, 'KD'); assert(take(s, 2) === 'take taken' && s.attacker === 3 && s.defender === 0, 'and round again');
+  at(s, 3, '9C'); assert(beat(s, 0, 'QS', '9C') === false && take(s, 0) === 'take taken' && s.attacker === 3, 'and again');
+  at(s, 3, 'QC'); assert(take(s, 2) === 'take taken out' && D.over(s) && s.winner === 1 && s.fool % 2 === 0, 'both partners are out, so their team has won, though two others still hold cards');
+  assert(s.fool === (s.hands[0].length >= s.hands[2].length ? 0 : 2), 'the loser with more cards deals');
+  const d = team(['6S', '7S', '', ''], { out: [2, 3] }); at(d, 0, '6S'); beat(d, 1, '7S', '6S'); assert(D.over(d) && d.fool === null && d.winner === null, 'everyone out together is a draw');
+}
+
 // thousands of games of any legal move
 let games = 0, longest = 0, draws = 0, swaps = 0;
 for (let g = 0; g < 2400; g++) {
-  const n = 2 + g % 3, s = D.start(random, undefined, { players: n, transfer: g % 2 > 0, swap: g % 4 > 1 });
+  const teams = g % 5 > 2, n = teams ? 4 : 2 + g % 3, s = D.start(random, undefined, { players: n, teams, transfer: g % 2 > 0, swap: g % 4 > 1 });
   let k = 0;
   while (!D.over(s) && k++ < 3000) {
     const seat = turn(s), list = D.moves(s), a = list[Math.floor(random() * list.length)], other = (seat + 1 + Math.floor(random() * (n - 1))) % n;
@@ -117,6 +135,7 @@ for (let g = 0; g < 2400; g++) {
     if (D.over(s) || turn(s) !== seat || a.card === undefined && !['done', 'take', 'attack'].includes(a.type)) { assert(false, 'a swap changes nobody’s turn'); break; }
     if (!(a.cards || [a.card]).every(c => c === undefined || s.hands[seat].includes(c))) continue; // it was swapped away
     assert(D.act(D.copy(s), other, a) === false, 'only one player moves');
+    if (teams) assert(!D.together(s, s.attacker, s.defender) && (a.type === 'beat' || a.type === 'take' || D.together(s, seat, s.attacker)), 'nobody ever attacks their partner');
     const before = JSON.stringify(s), c = D.copy(s);
     assert(D.act(c, seat, a) && JSON.stringify(s) === before, 'a copy is a copy');
     const events = [];
@@ -131,10 +150,10 @@ for (let g = 0; g < 2400; g++) {
       assert(D.over(s) || (v.hands.every((h, j) => j === i || h.every(x => x === null)) && !('deck' in v) && (v.six === null || v.six === i)), 'nothing hidden is shown');
     }
   }
-  assert(D.over(s) && (s.fool === null ? s.hands.every(h => !h.length) : s.hands[s.fool].length && s.hands.every((h, i) => i === s.fool || !h.length)), 'every game ends, with one fool or none');
+  assert(D.over(s) && (s.fool === null ? s.hands.every(h => !h.length) : teams ? s.hands.every((h, i) => i % 2 === s.fool % 2 || !h.length) && s.hands[s.fool].length : s.hands[s.fool].length && s.hands.every((h, i) => i === s.fool || !h.length)), 'every game ends, with one fool or none');
   games++; longest = Math.max(longest, k); if (s.fool === null) draws++;
 }
 const v = D.view(D.start(random, undefined, { players: 4 }), 2);
-for (const bad of [{ ...v, me: 4 }, { ...v, defender: 9 }, { ...v, out: [1, 1] }, { ...v, passed: 3 }, { ...v, six: 0 }, { ...v, hands: v.hands.slice(1) }, { ...v, left: 13 }, { ...v, fool: '<b>' }, { ...v, adder: 'x' }]) assert(!D.check(bad), 'a bad view is refused');
+for (const bad of [{ ...v, me: 4 }, { ...v, defender: 9 }, { ...v, out: [1, 1] }, { ...v, passed: 3 }, { ...v, six: 0 }, { ...v, hands: v.hands.slice(1) }, { ...v, left: 13 }, { ...v, fool: '<b>' }, { ...v, adder: 'x' }, { ...v, teams: 1 }, { ...v, slot: 7 }, { ...v, teams: true, transfer: true }]) assert(!D.check(bad), 'a bad view is refused');
 console.log(failures ? `${failures} failed` : `table: ${games} games, longest ${longest} moves, ${draws} draws, ${swaps} swaps. All passed`);
 process.exit(failures ? 1 : 0);

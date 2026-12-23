@@ -90,3 +90,4 @@
   .several.dk-others .dk-seat { grid-template-columns: minmax(0, 1fr); justify-items: center; }
   .several.dk-others .dk-them { grid-row: auto; width: calc(var(--card) * 3.4); } .several.dk-others .dk-seat p { font-size: .75rem; }
 }
+.dl-settings .off { opacity: .55; }

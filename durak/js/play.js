@@ -10,7 +10,7 @@ const game = {
   scene: lake.scene('birch'),
   rules: durak,
   coach: { choose: (v, strong) => strong && v.bouts <= 60 ? brain.rate(v).then(rated => rated[0].a) : strong ? coach.choose(v, true) : coach.choose(v, false) },
-  options: forTwo => ({ transfer: shell.pref('transfer'), swap: shell.pref('swap'), players: forTwo ? 2 : Number(shell.pref('players')) }),
+  options: forTwo => { const n = forTwo ? '2' : shell.pref('players'); return { transfer: shell.pref('transfer'), swap: shell.pref('swap'), teams: n === 'teams', players: n === 'teams' ? 4 : Number(n) }; },
   friendly: 'You each see your own cards, and the attack between you. Passing an attack back and swapping the six of trumps are chosen beside the table, before you invite them.',
   note: v => `Attacks ${v.transfer ? 'can' : 'cannot'} be passed back, and the six of trumps ${v.swap ? 'can' : 'cannot'} be swapped.`,
   picked: [],     // cards you have lifted, when a tap could mean more than one thing
@@ -19,10 +19,10 @@ const game = {
 
   reset() { this.picked = []; const { t } = shell.duel; this.clean = t && !t.n ? shell.acts : -1; },
   along: v => Math.min(1, (dealt(v) - v.left) / dealt(v) * .65 + v.gone.length / 36 * .35),
-  lost: s => several(s) ? `You hold ${countOf(s.hands[0].length, 'card')} and nobody is the fool yet. Starting a new game ends this one.` : `You hold ${countOf(s.hands[0].length, 'card')} and the computer holds ${countOf(s.hands[1].length, 'card')}. Starting a new game ends this one.`,
+  lost: s => s.teams ? `You hold ${countOf(s.hands[0].length, 'card')} and neither team has won yet. Starting a new game ends this one.` : several(s) ? `You hold ${countOf(s.hands[0].length, 'card')} and nobody is the fool yet. Starting a new game ends this one.` : `You hold ${countOf(s.hands[0].length, 'card')} and the computer holds ${countOf(s.hands[1].length, 'card')}. Starting a new game ends this one.`,
 
   // When you are out first, birch leaves drift down. The house lights up too, see .dk-home
-  won: v => several(v) ? (v.fool === null ? null : v.fool !== v.me) : v.winner === null ? null : v.winner === v.me,
+  won: v => several(v) && v.teams ? (v.fool === null ? null : !durak.together(v, v.fool, v.me)) : several(v) ? (v.fool === null ? null : v.fool !== v.me) : v.winner === null ? null : v.winner === v.me,
   finale(v) {
     const show = this.won(v) ? ending.begin() : null;
     if (!show) return null;
@@ -54,7 +54,7 @@ const game = {
   // ---- drawing ----
   moves(v) { return shell.ready() ? durak.moves(v) : []; },
   draw(v, ui) {
-    document.body.classList.toggle('dk-home', several(v) ? v.out.includes(v.me) : v.phase === 'over' && v.winner === v.me);
+    document.body.classList.toggle('dk-home', several(v) && !v.teams ? v.out.includes(v.me) : v.phase === 'over' && Boolean(this.won(v)));
     const me = v.me, n = v.hands.length, all = this.moves(v), can = new Set(all.flatMap(a => a.cards || (a.card === undefined ? [] : [a.card])));
     if (this.picked.some(c => !can.has(c))) this.picked = [];
     const theirs = seat => {
@@ -62,8 +62,8 @@ const game = {
       return (v.phase === 'over' ? draw.sorted(cards, v.trump).map(c => draw.card(c)) : [...known.map(c => draw.back(c)), ...Array.from({ length: Math.max(0, cards.length - known.length) }, () => draw.back())]).map(c => `<div class="dk-slot">${c}</div>`).join('');
     };
     const others = v.hands.map((h, i) => (me + i) % n).slice(1).map(seat => {
-      const many = v.hands[seat].length, out = v.out.includes(seat), does = v.phase === 'over' ? (v.fool === seat ? 'the fool' : '') : out ? '' : seat === v.attacker ? 'attacks' : seat === v.defender ? (v.phase === 'taking' ? 'takes' : 'defends') : '';
-      return `<div class="dk-seat ${out ? 'out' : ''}"><div class="dk-them" data-place="seat${seat}">${theirs(seat)}</div><p><b>${n > 2 ? who(v, seat) : ui.label()}</b> ${out && n > 2 ? 'Out' : many === 1 ? '1 card' : `${many} cards`}</p>${n > 2 ? `<p class="dk-does">${does}</p>` : ''}</div>`;
+      const many = v.hands[seat].length, out = v.out.includes(seat), side = v.teams && durak.together(v, seat, me) ? 'partner' : '', does = v.phase === 'over' ? (v.fool === seat && !v.teams ? 'the fool' : '') : out ? '' : seat === v.attacker ? 'attacks' : seat === v.defender ? (v.phase === 'taking' ? 'takes' : 'defends') : '';
+      return `<div class="dk-seat ${out ? 'out' : ''}"><div class="dk-them" data-place="seat${seat}">${theirs(seat)}</div><p><b>${n > 2 ? who(v, seat) : ui.label()}</b> ${out && n > 2 ? 'Out' : many === 1 ? '1 card' : `${many} cards`}</p>${n > 2 ? `<p class="dk-does">${[side, does].filter(Boolean).join(', ')}</p>` : ''}</div>`;
     });
     return `<div class="dk-top ${n > 2 ? 'several' : ''}">${others.join('')}</div>
       <div class="dk-mid">${draw.deck(v.left, v.trump)}${draw.attack(v.table)}${draw.gone(v.gone)}</div>
@@ -115,7 +115,7 @@ const game = {
       case 'beaten': return { say: v.phase === 'over' ? '' : `${mine ? 'You have' : `${name} has`} beaten the attack.`, sound: 'cardtake', pace: 750 };
       case 'taken': return { say: v.phase === 'over' ? '' : `${name} pick${s} up ${countOf(Number(e.n) || 0, 'card')}${many ? `, so ${then} attack${v.attacker === v.me ? '' : 's'} next` : mine ? '' : ', so you attack again'}.`, sound: 'cardtake', pace: 750 };
       case 'draw': return { say: v.left ? undefined : 'The deck has run out. From now on nobody draws.', sound: 'card', pace: v.left ? 350 : 1300 };
-      case 'out': return { say: v.phase === 'over' ? '' : mine ? 'You are out of cards, so you cannot be the fool.' : `${name} is out of cards.`, sound: mine ? 'turn' : undefined, pace: v.phase === 'over' ? 0 : 1100 };
+      case 'out': return { say: v.phase === 'over' ? '' : v.teams ? `${mine ? 'You are' : `${name} is`} out of cards, so ${who(v, (e.seat + 2) % 4)} take${durak.together(v, e.seat, v.me) && !mine ? '' : 's'} ${mine ? 'your' : `${name}’s`} turns too.` : mine ? 'You are out of cards, so you cannot be the fool.' : `${name} is out of cards.`, sound: mine ? 'turn' : undefined, pace: v.phase === 'over' ? 0 : 1100 };
       case 'swap': return Number.isInteger(e.card) && durak.PACK.includes(e.card) && durak.PACK.includes(e.six) ? { say: `${name} swap${s} ${nameOf(e.six)} for ${nameOf(e.card)}.`, sound: 'card', pace: 1300 } : null;
       case 'deal': this.reset(); return { say: `${name} deal${s}, so ${then === 'The computer' ? 'the computer' : then} attack${v.attacker === v.me ? '' : 's'} first.`, sound: 'cardshuffle', pace: 300 };
     }
@@ -126,9 +126,14 @@ const game = {
 
   // ---- the coach ----
   intro(v) {
-    if (v.phase === 'over') return { title: 'Good game', text: several(v) ? 'With more players, watch who is nearly out of cards. Adding to an attack on them can keep them in the game.' : v.transfer ? 'With transfers, holding two of a rank is useful both ways.' : 'Once the deck is gone, every card you have not seen is in the other hand. Remembering what has gone is most of the game.' };
+    if (v.phase === 'over') return { title: 'Good game', text: v.teams ? 'Your partner’s attacks are yours too. Add to them when a player is close to running out.' : several(v) ? 'With more players, watch who is nearly out of cards. Adding to an attack on them can keep them in the game.' : v.transfer ? 'With transfers, holding two of a rank is useful both ways.' : 'Once the deck is gone, every card you have not seen is in the other hand. Remembering what has gone is most of the game.' };
     if (v.phase === 'defend') return { title: 'You are defending', text: `Play a higher card of the same suit, or any trump. Trumps are ${faces.SUIT_NAMES[durak.suit(v.trump)]}. If you would rather not, take the cards.` };
     if (several(v)) {
+      const pal = v.teams && who(v, (v.me + 2) % 4), pals = v.teams && durak.together(v, v.attacker, v.me);
+      if (v.teams && v.out.includes(v.me)) return { title: 'You are out', text: `You have no cards left, and ${pal} plays on for both of you. Your team wins if ${pal} runs out before the others do.` };
+      if (v.teams && v.table.length && v.waiting.includes(v.me)) return { title: v.attacker === v.me ? 'Keep going?' : 'You may join in', text: `${v.attacker === v.me ? 'You' : `${pal} is attacking, and you`} may add any card whose rank is already on the table.${v.attacker === v.me && !v.out.includes((v.me + 2) % 4) ? ` If you stop, ${pal} may still add to it.` : ''}` };
+      if (v.teams && !pals) return { title: `${who(v, v.attacker)} attacks ${who(v, v.defender)}`, text: v.defender === v.me ? 'You are defending.' : `${pal} has to defend alone, so there is nothing you can do until it is over.` };
+      if (v.teams) return v.attacker === v.me ? { title: 'You are attacking', text: `You attack ${who(v, v.defender)}. ${v.out.includes((v.me + 2) % 4) ? `${pal} is out, so you play for both of you.` : `${pal} may add cards once the first one is beaten.`} The first team with no cards left wins.` } : { title: `${pal} attacks ${who(v, v.defender)}`, text: 'Once the first card is beaten, you may add cards of a matching rank. You are asked when you have one.' };
       if (v.out.includes(v.me)) return { title: 'You are out', text: 'You have no cards left, so you cannot be the fool. The others play on until only one of them holds cards.' };
       if (v.table.length && v.waiting.includes(v.me)) return v.attacker === v.me ? { title: 'Keep going?', text: `You may add any card whose rank is already on the table. If you stop, the others may still add to the attack on ${who(v, v.defender)}.` } : { title: 'You may join in', text: `${who(v, v.defender)} is being attacked, and you may add any card whose rank is already on the table.` };
       if (v.attacker !== v.me) return { title: `${who(v, v.attacker)} attacks ${who(v, v.defender)}`, text: 'Once the first card is beaten, the others may add cards of a matching rank. You are asked when you have one.' };
@@ -142,6 +147,11 @@ const game = {
   hint: (v, level) => brain.rate(v).then(rated => coach.hint(v, rated, level)),
   judge: (v, a) => brain.rate(v).then(rated => coach.judge(v, a, rated)),
   result(v, them) {
+    if (v.teams) {
+      const pal = who(v, (v.me + 2) % 4), foes = `${who(v, (v.me + 1) % 4)} and ${who(v, (v.me + 3) % 4)}`, deals = seat => `${coach.upper(who(v, seat))} deal${seat === v.me ? '' : 's'} next.`;
+      if (v.fool === null) return { title: 'A draw', text: 'The last players ran out of cards together, so neither team has lost.' };
+      return this.won(v) ? { title: 'Your team wins', text: `You and ${pal} are out of cards, and ${foes} are left with the rest. ${deals(v.fool)}` } : { title: 'The other team wins', text: `${foes} are out of cards first. ${deals(v.fool)}` };
+    }
     if (several(v)) {
       if (v.fool === null) return { title: 'Nobody is the fool', text: 'The last players ran out of cards together, so this game is a draw.' };
       const held = countOf(v.hands[v.fool].length, 'card');
@@ -157,3 +167,7 @@ const game = {
 shell.start(game);
 // a new choice of version counts at once if nobody has played yet
 for (const b of document.querySelectorAll('[data-new]')) b.addEventListener('change', () => { if (shell.duel.net) return; if (!shell.duel.t.n || shell.acts === game.clean) return shell.solo(true); shell.said = 'That counts from the next game.'; shell.render(); });
+// attacks are never passed on in teams
+const teamsOnly = () => { const b = document.querySelector('[data-pref="transfer"]'); b.disabled = shell.pref('players') === 'teams'; b.parentNode.classList.toggle('off', b.disabled); };
+document.querySelector('[data-pref="players"]').addEventListener('change', teamsOnly);
+teamsOnly();

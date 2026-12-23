@@ -13,7 +13,7 @@ const LESSONS = (() => {
   const hand = (t, more) => ({ label: 'Your hand', cards: cards(t), ...more });
   const pick = (t, n = 1) => ({ task: true, pick: n, rows: [hand(t, { tap: true })] });
   // the others at the table: 'Vera 5 attacks, Misha 6'
-  const seats = t => t.split(', ').map(p => { const [name, n, does = ''] = p.split(' '); return { name, cards: Number(n), does }; });
+  const seats = t => t.split(', ').map(p => { const [name, n, does = ''] = p.split(' '); return { name, cards: Number(n), does: does.replace('+', ', ') }; });
   const beats = (on, trump) => ([c]) => D.beats(c, card(on), D.suit(card(trump)));
 
   return [
@@ -110,6 +110,19 @@ const LESSONS = (() => {
       { title: 'Before the deck runs out', text: 'The last card has been drawn, and you still have the six of trumps. Can you swap it now?',
         table: table('KH', 0), rows: [hand('8C JD 6H')], options: ['Yes', 'No'], answer: 1, why: 'The turned-up card was the last one to be drawn, so there is nothing left to swap for. It is best to swap as soon as you can.' },
       { title: 'Where to find it', text: 'When you can swap, a button called “Swap your six” appears under your cards. Not everyone plays with this rule. To play without it, untick “Allow swapping the six of trumps” beside the table.', table: table('KH', 14), rows: [hand('9C QD AS 6H')] },
+    ] },
+    { title: 'Two against two', steps: [
+      { title: 'Your partner sits opposite', text: 'Four can also play as two teams, with partners opposite each other. Here you and Misha play against Vera and Olya. You are attacking Vera. Who may add cards to your attack?',
+        seats: seats('Vera 5 defends, Misha 6 partner, Olya 6'), table: table('9H', 12, '7D JD', 0), rows: [hand('6C TD QS KC AS')], options: ['Only Misha', 'Misha and Olya', 'Nobody'], answer: 0, why: 'Olya is on the same side as Vera. Partners never attack each other.' },
+      { title: 'Helping your partner', text: 'Misha attacked Olya with the eight of spades, and Olya beat it. Tap the card you can add.',
+        seats: seats('Vera 6, Misha 5 partner+attacks, Olya 5 defends'), table: table('9H', 12, '8S QS'), ...pick('8D TC KD AH'), goal: is('8D'), ok: 'If Olya beats everything, you are attacked next, so one more card to beat helps you as well.', no: 'Only an eight or a queen matches the cards on the table.' },
+      { title: 'A defender is alone', text: 'Vera attacks Misha with the ten of spades, and you hold the ace. Can you beat it for Misha?',
+        seats: seats('Vera 5 attacks, Misha 6 partner+defends, Olya 6'), table: table('9H', 12, 'TS'), rows: [hand('8D JC KD AS')], options: ['Yes, we are partners', 'No'], answer: 1, why: 'You can only watch while your partner defends. You cannot add to the attack either, because that would hurt your own team.' },
+      { title: 'Playing for two', text: 'The deck is gone and Misha has run out of cards. It is Misha’s turn to attack. What happens?',
+        seats: seats('Vera 3, Misha 0 partner, Olya 4'), table: table('9H', 0), rows: [hand('8D KD AH')], options: ['You attack instead', 'Olya attacks instead'], answer: 0, why: 'You take your partner’s turns as well as your own, so from now on every second turn is yours.' },
+      { title: 'Which team wins', text: 'Misha is out, and now you have played your last card too. Vera and Olya still hold cards. Who has won?',
+        seats: seats('Vera 2, Misha 0 partner, Olya 1'), table: table('9H', 0), options: ['You and Misha', 'Nobody yet'], answer: 0, why: 'The game ends as soon as both partners are out of cards. The other team has lost, and one of them deals next.' },
+      { title: 'Choosing teams', text: 'Choose “2 against 2” beside the table, and the computer plays your partner and both of the others. Attacks are never passed on in teams, so that choice is switched off.', seats: seats('Vera 6, Misha 6 partner, Olya 6'), table: table('9H', 12), rows: [hand('6C TD QS KC JH AS')] },
     ] },
   ];
 })();

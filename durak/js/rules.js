@@ -1,5 +1,5 @@
-// rules.js — Durak for two to four, each for themselves: throwing in, with or without
-// transfers and swapping the six of trumps. Pure rules: no screen, no network. Seats go
+// rules.js — Durak for two to four, each for themselves, or for two teams of two with
+// partners opposite: throwing in, with or without transfers and swapping the six of trumps. Pure rules: no screen, no network. Seats go
 // round clockwise. A card is a number from 0 to 51, suit * 13 + rank, as in
 // cribbage. Rank 0 is the ace, which is high here, and two to five are not used.
 
@@ -20,9 +20,17 @@ const durak = (() => {
     for (let i = 1; i < n; i++) if (inPlay(s, (seat + i) % n)) return (seat + i) % n;
     return seat;
   }
+  // In teams the turns go round the four places. A player who is out leaves theirs to their partner.
+  // slot: the place under attack, which its partner may be answering for
+  const stand = (s, place) => inPlay(s, place % 4) ? place % 4 : (place + 2) % 4;
+  // Who is attacked next if the defender beats everything
+  const faces = s => s.teams ? stand(s, s.slot + 1) : after(s, s.defender);
+  const together = (s, a, b) => a === b || (s.teams && a % 2 === b % 2);
+
   // Who may add to an attack, in the order they are asked: the attacker, then on round from the defender
   function adders(s) {
     const n = s.hands.length, list = [s.attacker];
+    if (s.teams) return [s.attacker, (s.attacker + 2) % 4];
     for (let i = 1; i < n; i++) { const seat = (s.defender + i) % n; if (seat !== s.attacker) list.push(seat); }
     return list;
   }
@@ -34,7 +42,7 @@ const durak = (() => {
   }
 
   // The fool deals, and the player to their left attacks. With no fool yet, the lowest trump attacks
-  function start(random, dealer, { transfer = false, players = 2, swap = false } = {}) {
+  function start(random, dealer, { transfer = false, players = 2, swap = false, teams = false } = {}) {
     const d = [...PACK], n = [2, 3, 4].includes(players) ? players : 2;
     for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
     const hands = Array.from({ length: n }, () => d.splice(-HAND)), trump = d[0], trumps = suit(trump); // drawn from the end, so the trump card comes last
@@ -44,12 +52,14 @@ const durak = (() => {
       dealer = (first + n - 1) % n;
     }
     const attacker = (dealer + 1) % n, holds = hands.findIndex(h => h.includes(trumps * 13 + SIX));
-    return { hands, deck: d, trump, dealer, attacker, defender: (attacker + 1) % n, adder: attacker, passed: [], opener: attacker, limit: HAND, phase: 'attack', table: [], gone: [], known: hands.map(() => []), transfer: Boolean(transfer),
+    return { hands, deck: d, trump, dealer, attacker, defender: (attacker + 1) % n, adder: attacker, passed: [], opener: attacker, limit: HAND, phase: 'attack', table: [], gone: [], known: hands.map(() => []), transfer: Boolean(transfer) && !(teams && n === 4), // never played in teams
+      teams: Boolean(teams) && n === 4, slot: (attacker + 1) % n,
       swap: Boolean(swap), six: holds < 0 ? null : holds, bouts: 0, out: [], fool: null, winner: null };
   }
-  // Games saved before there were more than two players
+  // Games saved before there were more than two players, or teams
   function mend(s) {
     if (s.defender === undefined) Object.assign(s, { defender: 1 - s.attacker, adder: s.attacker, passed: [], swap: false, six: null, out: [], fool: s.winner === null ? null : 1 - s.winner });
+    if (s.teams === undefined) Object.assign(s, { teams: false, slot: s.defender });
     return s;
   }
 
@@ -132,7 +142,7 @@ const durak = (() => {
         s.table.push({ card: a.card, by: null });
         drop(s, seat, a.card);
         s.attacker = seat;
-        s.defender = to;
+        s.defender = s.slot = to;
         s.limit = Math.min(MOST, s.hands[to].length);
         emit({ type: 'transfer', seat, card: a.card });
         return true;
@@ -173,7 +183,7 @@ const durak = (() => {
   // The attack is over: the cards leave the game or are picked up, and everyone draws
   function finish(s, emit) {
     const { defender } = s, n = s.hands.length, cards = s.table.flatMap(p => p.by === null ? [p.card] : [p.card, p.by]), taken = s.phase === 'taking';
-    const turn = taken ? (defender + 1) % n : defender; // whoever takes the cards misses their turn
+    const from = s.teams ? s.slot : defender, turn = taken ? (from + 1) % n : from; // whoever takes the cards misses their turn
     s.table = [];
     s.phase = 'attack';
     s.passed = [];
@@ -182,9 +192,9 @@ const durak = (() => {
     const settle = () => {
       const before = s.out.length;
       if (!s.deck.length) ended(s);
-      s.attacker = s.phase === 'over' || inPlay(s, turn) ? turn : after(s, turn);
+      if (s.teams) { s.attacker = stand(s, turn); s.slot = (turn + 1) % n; s.defender = stand(s, s.slot); }
+      else { s.attacker = s.phase === 'over' || inPlay(s, turn) ? turn : after(s, turn); s.defender = s.slot = after(s, s.attacker); }
       s.adder = s.attacker;
-      s.defender = after(s, s.attacker);
       return () => { if (n > 2) s.out.slice(before).forEach(seat => emit({ type: 'out', seat })); };
     };
     let tell = settle();
@@ -205,14 +215,16 @@ const durak = (() => {
     if (drew.some(Boolean)) emit({ type: 'draw', seat: s.opener, drew });
     tell();
   }
-  // With no deck left, an empty hand is out. The last one holding cards is the fool
+  // With no deck left, an empty hand is out. The last one holding cards is the fool.
+  // In teams the game ends once two partners are out. fool is then the loser who deals: the one with more cards
   function ended(s) {
     s.out = [...s.out, ...s.hands.map((h, i) => (s.opener + i) % s.hands.length).filter(i => !s.hands[i].length && !s.out.includes(i))];
     const left = s.hands.map((h, i) => i).filter(i => s.hands[i].length);
-    if (left.length > 1) return;
+    if (s.teams ? left.some(i => i % 2) && left.some(i => i % 2 === 0) : left.length > 1) return;
+    if (s.teams) left.sort((a, b) => s.hands[b].length - s.hands[a].length || a - b);
     s.phase = 'over';
     s.fool = left.length ? left[0] : null;
-    s.winner = left.length ? s.out[0] : null; // with more than two, the first one out
+    s.winner = left.length ? s.out.find(i => !together(s, i, s.fool)) : null; // with more than two, the first one out
   }
 
   const copy = s => ({ ...s, hands: [...s.hands], known: [...s.known], deck: [...s.deck], table: s.table.map(p => ({ ...p })) }); // hands, known and gone are replaced, never changed
@@ -231,7 +243,7 @@ const durak = (() => {
       const n = v.hands.length, card = c => PACK.includes(c), seat = x => Number.isInteger(x) && x >= 0 && x < n, num = x => Number.isInteger(x) && x >= 0 && x <= 500, maybe = x => x === null || seat(x);
       const cards = (l, hidden) => Array.isArray(l) && l.length <= 36 && l.every(c => card(c) || (hidden && c === null)), each = (l, ok) => Array.isArray(l) && l.length === n && l.every(ok);
       const seats = l => Array.isArray(l) && l.length <= n && l.every(seat) && new Set(l).size === l.length;
-      return [2, 3, 4].includes(n) && ['attack', 'defend', 'taking', 'over'].includes(v.phase) && [v.me, v.dealer, v.attacker, v.defender, v.opener].every(seat) && [v.adder, v.fool, v.winner].every(maybe) && (v.six === null || v.six === v.me)
+      return [2, 3, 4].includes(n) && ['attack', 'defend', 'taking', 'over'].includes(v.phase) && [v.me, v.dealer, v.attacker, v.defender, v.opener, v.slot].every(seat) && typeof v.teams === 'boolean' && (!v.teams || (n === 4 && !v.transfer)) && [v.adder, v.fool, v.winner].every(maybe) && (v.six === null || v.six === v.me)
         && card(v.trump) && typeof v.transfer === 'boolean' && typeof v.swap === 'boolean' && seats(v.out) && seats(v.passed) && seats(v.waiting)
         && num(v.left) && v.left <= 36 - n * HAND && num(v.limit) && num(v.bouts) && each(v.hands, h => cards(h, true)) && cards(v.hands[v.me]) && each(v.known, k => cards(k)) && cards(v.gone)
         && Array.isArray(v.table) && v.table.length <= MOST && v.table.every(p => p && card(p.card) && (p.by === null || card(p.by)))
@@ -239,7 +251,7 @@ const durak = (() => {
     } catch (err) { return false; }
   }
 
-  return { HAND, MOST, PACK, rank, suit, high, beats, start, moves, act, copy, view, waiting, check, canPass, canSwap, after, adders, over: s => s.phase === 'over', winner: s => s.winner, deals: s => s.fool };
+  return { HAND, MOST, PACK, rank, suit, high, beats, start, moves, act, copy, view, waiting, check, canPass, canSwap, after, faces, together, adders, over: s => s.phase === 'over', winner: s => s.winner, deals: s => s.fool };
 })();
 
 if (typeof module !== 'undefined') module.exports = durak;

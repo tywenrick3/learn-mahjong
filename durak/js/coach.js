@@ -39,7 +39,8 @@ const coach = (() => {
     return `${v.table.length ? 'Add' : 'Attack with'} ${names(a.cards)}`;
   }
   function why(v, m) {
-    const { a, score, sure } = m, isTrump = trump(v), hand = v.hands[v.me], many = several(v), foe = many && called(v, v.defender), last = many && called(v, v.hands.findIndex((h, i) => i !== v.me && h.length));
+    const { a, score, sure } = m, isTrump = trump(v), hand = v.hands[v.me], many = several(v), foe = many && called(v, v.defender), last = many && called(v, v.hands.findIndex((h, i) => i !== v.me && h.length)), next = D.faces(v);
+    if (sure && v.teams) return score === 1 ? `The deck is gone and only ${last} is left to play against you, so all the cards can be worked out. From here your team can win whatever ${last} does.` : score ? `The deck is gone and only ${last} is left to play against you. The best you can be sure of is a draw.` : `The deck is gone, and with these cards ${last} can always win by playing well.`;
     if (sure && many) return score ? `The deck is gone and only ${last} is left with you, so all the cards can be worked out. From here you can avoid being the fool whatever ${last} does.` : `The deck is gone, and with these cards ${last} can always leave you as the fool by playing well.`;
     if (sure && score === 1) return 'The deck is gone, so their cards can be worked out. From here you can get out first whatever they do.';
     if (sure && score === 0) return 'The deck is gone, and with these cards they can always get out first if they play well.';
@@ -50,14 +51,14 @@ const coach = (() => {
     if (a.type === 'done') return v.phase === 'taking' ? `What you could add is worth more in your own hand than in ${many ? `${foe}’s` : 'theirs'}.` : 'The cards you could add are worth keeping.';
     if (a.type === 'transfer') return `You get rid of a card, and ${many ? `${called(v, D.after(v, v.me))} has` : 'they have'} to answer the attack instead of you.`;
     if (a.type === 'beat') {
-      const cheaper = m.over && ` ${name(m.over.a.card)[0].toUpperCase()}${name(m.over.a.card).slice(1)} would also do it, but this ${many ? 'saves you from being the fool in' : 'wins'} about ${Math.max(1, Math.round((score - m.over.score) * 100))} more games out of 100.`;
+      const cheaper = m.over && ` ${name(m.over.a.card)[0].toUpperCase()}${name(m.over.a.card).slice(1)} would also do it, but this ${many && !v.teams ? 'saves you from being the fool in' : 'wins'} about ${Math.max(1, Math.round((score - m.over.score) * 100))} more games out of 100.`;
       if (isTrump(a.on)) return `Only a higher trump beats a trump.${cheaper || ''}`;
       if (cheaper) return cheaper.trim();
       if (!isTrump(a.card)) return 'It is the right suit, so it costs you no trump.';
       return hand.some(c => D.beats(c, a.on, suit(v.trump)) && !isTrump(c)) ? 'It keeps the higher card of the suit for later.' : `You have nothing higher in that suit, so it takes a trump. ${count(trumpsOut(v), 'other trump')[0].toUpperCase()}${count(trumpsOut(v), 'other trump').slice(1)} ${trumpsOut(v) === 1 ? 'is' : 'are'} still out.`;
     }
     if (v.phase === 'taking') return `${many ? `${foe} is` : 'They are'} taking the cards anyway, so this gets rid of one you do not need.`;
-    if (v.table.length && many && D.after(v, v.defender) === v.me) return `If ${foe} beats everything, you are the next to be attacked. Another card to beat makes that less likely.`;
+    if (v.table.length && many && D.together(v, next, v.me)) return `If ${foe} beats everything, ${next === v.me ? 'you are' : `${called(v, next)} is`} the next to be attacked. Another card to beat makes that less likely.`;
     if (v.table.length) return `It matches a rank on the table, so now ${many ? `${foe} must` : 'they must'} beat it too.`;
     if (a.cards.length > 1) return `${many ? `${foe} has` : 'They have'} to beat all of them${v.transfer ? `, and it is harder to pass the attack ${many ? 'on' : 'back'}` : ''}.`;
     if (isTrump(a.cards[0])) return 'It is a trump, so only a higher trump can beat it.';
@@ -88,7 +89,7 @@ const coach = (() => {
     const text = v.phase === 'defend' ? (best.a.type === 'take' ? 'What would it cost you to beat this? Compare that card with the ones you would pick up.'
       : rated.some(m => m.a.type === 'transfer') ? many ? `You can beat it, or pass it on to ${called(v, D.after(v, v.me))} with a card of the same rank. Which leaves you with the better hand?` : 'You can beat it, or pass it back with a card of the same rank. Which leaves you with the better hand?' : best.over ? 'More than one card of the same suit beats this. The cheapest is not the best answer this time.' : 'Which is the cheapest card that beats it? Look in the same suit before you spend a trump.')
       : v.phase === 'taking' ? many ? `${foe} is picking these up. Is there a matching card you would like to be rid of?` : 'They are picking these up. Is there a matching card you would like to be rid of?'
-        : v.table.length && many && v.attacker !== v.me ? `This is ${called(v, v.attacker)}’s attack, and you may add to it. ${D.after(v, v.defender) === v.me ? `If ${foe} beats it all, you are attacked next.` : `Would you rather ${foe} had more cards, or keep yours?`}`
+        : v.table.length && many && v.attacker !== v.me ? `This is ${v.teams ? 'your partner ' : ''}${called(v, v.attacker)}’s attack, and you may add to it. ${D.faces(v) === v.me ? `If ${foe} beats it all, you are attacked next.` : `Would you rather ${foe} had more cards, or keep yours?`}`
         : v.table.length ? 'Look for a card that matches a rank on the table. Would you miss it if you added it?'
           : !v.left && many ? `The deck is gone, so nobody draws any more. ${foe} holds ${count(v.hands[v.defender].length, 'card')}. Which of yours would be hard to beat?${near(v)}`
           : !v.left ? `The deck is gone, so every card you have not seen is in their hand. They hold ${count(v.hands[1 - v.me].length, 'card')}. Which of yours can they not beat?`
@@ -100,10 +101,10 @@ const coach = (() => {
     const best = rated[0], mine = rated.find(m => same(m.a, a));
     if (!mine || rated.length < 2 || (best.sure && best.score === 0)) return null; // nothing to choose between
     // with more players the fool is less often you, so the same mistake costs less
-    const many = several(v), lost = best.score - mine.score, part = 2 / v.hands.length, better = label(v, best.a), instead = `${better[0].toLowerCase()}${better.slice(1)}`;
+    const many = several(v), lost = best.score - mine.score, part = v.teams ? 1 : 2 / v.hands.length, better = label(v, best.a), instead = `${better[0].toLowerCase()}${better.slice(1)}`;
     if (lost < .05 * part) return { symbol: '✓', title: 'Well played', text: why(v, mine) };
     if (lost < .1 * part) return null;
-    const cost = mine.sure && many ? 'That would have kept you from being the fool, whatever the others did.' : many ? `It saves you from being the fool in about ${Math.round(lost * 100)} more games out of 100.` : mine.sure ? (best.score === 1 ? 'That would have got you out first whatever they did.' : 'That would have held them to a draw.') : `It wins about ${Math.round(lost * 100)} more games out of 100.`;
+    const cost = v.teams ? (!mine.sure ? `It wins about ${Math.round(lost * 100)} more games out of 100.` : best.score === 1 ? `That would have won the game for you${v.out.includes((v.me + 2) % 4) ? '' : 'r team'}.` : 'That would have held them to a draw.') : mine.sure && many ? 'That would have kept you from being the fool, whatever the others did.' : many ? `It saves you from being the fool in about ${Math.round(lost * 100)} more games out of 100.` : mine.sure ? (best.score === 1 ? 'That would have got you out first whatever they did.' : 'That would have held them to a draw.') : `It wins about ${Math.round(lost * 100)} more games out of 100.`;
     return { symbol: lost < .22 * part ? '?' : '??', title: lost < .22 * part ? 'There was a better choice' : 'That was costly', text: [`You could ${instead}. ${cost}`, why(v, best)] };
   }
 

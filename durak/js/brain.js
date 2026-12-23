@@ -22,7 +22,7 @@ const brain = {
     };
   },
   rate(view) {
-    const key = JSON.stringify([view.me, view.phase, view.hands, view.table, view.gone.length, view.known, view.left, view.limit, view.opener, view.trump, view.attacker, view.defender, view.adder, view.passed, view.out, view.swap, view.transfer]);
+    const key = JSON.stringify([view.me, view.phase, view.hands, view.table, view.gone.length, view.known, view.left, view.limit, view.opener, view.trump, view.attacker, view.defender, view.adder, view.passed, view.out, view.teams, view.slot, view.swap, view.transfer]);
     if (!this.answers.has(key)) {
       this.answers.set(key, new Promise(done => {
         if (this.broken) { done(think.rate(view)); return; }

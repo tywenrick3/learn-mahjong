@@ -44,7 +44,7 @@ for (let g = 0; g < 16; g++) play(D.start(random, undefined, { transfer: g % 2 =
   return a;
 });
 // the same with three and four players, where the others go by name
-for (let g = 0; g < 12; g++) play(D.start(random, undefined, { players: 3 + g % 2, transfer: g % 4 > 1, swap: true }), (v, seat) => {
+for (let g = 0; g < 18; g++) play(D.start(random, undefined, { players: g > 11 ? 4 : 3 + g % 2, teams: g > 11, transfer: g % 4 > 1, swap: true }), (v, seat) => {
   const rated = T.rate(v, 8), made = T.imagine(v, random);
   assert([...made.hands.flat(), ...made.deck, ...v.gone, ...v.table.flatMap(p => p.by === null ? [p.card] : [p.card, p.by])].length === 36, 'an imagined table has every card once');
   assert(v.hands.every((h, i) => made.hands[i].length === h.length && v.known[i].every(c => made.hands[i].includes(c))), 'and gives everyone what they are known to hold');
@@ -52,7 +52,7 @@ for (let g = 0; g < 12; g++) play(D.start(random, undefined, { players: 3 + g % 
   for (const x of [C.hint(v, rated, 1), C.hint(v, rated, 2), ...rated.map(m => C.judge(v, m.a, rated))]) if (x) {
     said++;
     const all = [x.title, ...[].concat(x.text)].join(' ');
-    assert(!/undefined|null|NaN|false/.test(all) && !/\b(they|their|them)\b/i.test(all.replace('all of them', '')), `a whole sentence that names people: ${all}`);
+    assert(!/undefined|null|NaN|false/.test(all) && !/\b(they|their|them)\b/i.test(all.replace(/all of them|held them to a draw/, '')) && !(v.teams && /being the fool/.test(all)), `a whole sentence that names people: ${all}`);
   }
   return C.choose(v, false, random);
 });

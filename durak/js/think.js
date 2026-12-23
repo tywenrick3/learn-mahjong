@@ -3,7 +3,8 @@
 // seen, and each move is played to the end by a quick player. Once the deck is gone
 // and two players are left, both hands are known, so the ending is worked out exactly.
 // A move's score is the chance of not being the fool: 1 out in time, 0 the fool. Between two
-// a draw is .5; with more, nobody is the fool then, so it is as good as being out.
+// or in teams a draw is .5; with more, nobody is the fool then, so it is as good as being out.
+// In teams it is the chance that the other team loses.
 
 const think = (() => {
   const D = typeof module !== 'undefined' ? require('./rules.js') : durak;
@@ -60,9 +61,9 @@ const think = (() => {
     const c = s.table.length < s.limit ? cheapest(hand.filter(c => on.has(rank(c)))) : null;
     return c !== null && (!more || cost(c, trumps) < (s.phase === 'taking' ? 5 : 6)) ? { type: 'attack', cards: [c] } : { type: 'done' };
   }
-  const worth = (s, me) => s.fool === null ? (s.hands.length > 2 ? 1 : .5) : s.fool === me ? 0 : 1;
+  const worth = (s, me) => s.fool === null ? (s.hands.length > 2 && !s.teams ? 1 : .5) : D.together(s, s.fool, me) ? 0 : 1;
   function finish(s, me, random) {
-    const more = s.hands.length > 2;
+    const more = s.hands.length > 2 && !s.teams;
     while (s.phase !== 'over') {
       if (more && s.out.includes(me)) return 1; // whoever is the fool, it is not this player
       if (s.swap && s.six !== null && D.canSwap(s, s.six)) D.act(s, s.six, { type: 'swap' });
@@ -79,7 +80,7 @@ const think = (() => {
     let left = POSITIONS;
     return function solve(s) {
       if (s.phase === 'over') return worth(s, me);
-      const key = `${s.phase[0]}${s.attacker}${s.defender}${s.adder}${s.passed}/${s.limit}|${s.hands.map(h => [...h].sort((a, b) => a - b)).join('|')}|${s.table.map(p => `${p.card}.${p.by}`)}`;
+      const key = `${s.phase[0]}${s.attacker}${s.slot}${s.defender}${s.adder}${s.passed}/${s.limit}|${s.hands.map(h => [...h].sort((a, b) => a - b)).join('|')}|${s.table.map(p => `${p.card}.${p.by}`)}`;
       if (known.has(key)) return known.get(key);
       if (--left < 0) throw new Error('too many positions');
       const seat = D.waiting(s)[0], mine = seat === me, trumps = suit(s.trump);
