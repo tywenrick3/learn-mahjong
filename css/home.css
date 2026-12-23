@@ -17,10 +17,81 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 /* the whole panel is the Play link; Learn sits above it */
 .hm-go .primary::after { content: ''; position: absolute; inset: 0; }
 .hm-go .lk-btn:not(.primary) { position: relative; z-index: 1; }
-/* what floats on the water stirs when you point at a panel */
-.hm-float { transition: transform .5s ease-out; }
-@media (hover: hover) { .hm-panel:hover .hm-float { transform: translateY(-9px); } }
-.hm-panel:focus-within .hm-float { transform: translateY(-9px); }
+/* the button you would press answers: Play for the whole panel, unless you point at Learn */
+.hm-go .lk-btn { transition: background .25s, color .25s, border-color .25s; }
+@media (hover: hover) {
+  .hm-panel:hover .primary { background: var(--paper); color: var(--ink); border-color: var(--ink); }
+  .hm-panel:has(.lk-btn:not(.primary):hover) .primary { background: var(--ink); color: var(--paper); border-color: var(--paper); }
+  .hm-go .lk-btn:not(.primary):hover { background: var(--on-water); color: var(--water); border-color: var(--on-water); }
+}
+
+/* A panel comes alive (hm-live, set in home.js): one move from the game and one touch in the
+   scenery. These are transitions, so that everything eases back when you leave. */
+.hm-ring { opacity: 0; }
+.hm-live .hm-ring { animation: hm-ring 1.2s .45s cubic-bezier(.3, .5, .6, 1); }
+@keyframes hm-ring { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.75); } }
+
+/* Go: a stone is placed, the one it surrounds is lifted off, and someone is home in the pavilion */
+.hm-panel .hm-placed { opacity: 0; transform: translateY(-16px) scale(1.12); transition: transform .35s ease-in, opacity .2s; }
+.hm-live .hm-placed { opacity: 1; transform: none; }
+.hm-panel .hm-taken { transition: transform .45s ease-out, opacity .35s; }
+.hm-live .hm-taken { opacity: 0; transform: translateY(-16px); transition-delay: .6s; }
+.hm-panel .hm-dark { transition: opacity .8s; }
+.hm-live .hm-dark { opacity: 0; transition-delay: .3s; }
+
+/* Chess: the king steps out of check, and the flag catches the wind */
+.hm-panel .hm-king { transition: transform .6s cubic-bezier(.45, 0, .2, 1); }
+.hm-live .hm-king { transform: translate(-56px, 56px); transition-delay: .1s; }
+.hm-play .lk-flag path:first-child { animation: hm-flag 2.8s ease-in-out; }
+@keyframes hm-flag { 0%, 100% { transform: none; } 15% { transform: skewY(9deg) scaleX(.9); } 35% { transform: skewY(-7deg); } 55% { transform: skewY(6deg) scaleX(.94); } 78% { transform: skewY(-3deg); } }
+
+/* Hanafuda: the hand fans a little wider, and two petals fall to the water */
+.hm-panel :is(.hm-card-left, .hm-card-mid, .hm-card-right) { transition: transform .6s cubic-bezier(.3, 0, .2, 1); }
+.hm-live .hm-card-left { transform: translate(-9px, 2px) rotate(-6deg); }
+.hm-live .hm-card-mid { transform: translateY(-7px); transition-delay: .06s; }
+.hm-live .hm-card-right { transform: translate(9px, 2px) rotate(6deg); transition-delay: .12s; }
+.hm-petal { opacity: 0; }
+.hm-play .hm-petal-1 { animation: hm-petal 2.7s .1s linear; }
+.hm-play .hm-petal-2 { animation: hm-petal 2.7s .6s linear; }
+@keyframes hm-petal {
+  0% { opacity: 0; transform: none; } 8% { opacity: 1; }
+  28% { transform: translate(-20px, 58px) rotate(70deg); } 52% { transform: translate(-6px, 112px) rotate(25deg); }
+  76% { transform: translate(-34px, 170px) rotate(110deg); } 88% { opacity: 1; } 100% { opacity: 0; transform: translate(-28px, 222px) rotate(80deg); }
+}
+
+/* Mahjong: the tiles are stood up one after another, and the boats rock */
+.hm-panel .hm-tile { transition: transform .4s cubic-bezier(.3, 0, .2, 1); }
+.hm-live .hm-tile { transform: translateY(-10px); }
+.hm-live g:nth-child(2) > .hm-tile { transition-delay: .09s; }
+.hm-live g:nth-child(3) > .hm-tile { transition-delay: .18s; }
+.hm-live g:nth-child(4) > .hm-tile { transition-delay: .27s; }
+.hm-play .hm-boat { animation: hm-boat 3.2s ease-in-out; }
+@keyframes hm-boat { 0%, 100% { transform: none; } 18% { transform: rotate(3.5deg); } 42% { transform: rotate(-3deg); } 64% { transform: rotate(2deg); } 84% { transform: rotate(-1deg); } }
+
+/* Backgammon: the lone checker runs to safety, and the snow catches the light */
+.hm-panel .hm-runner { transition: transform .6s cubic-bezier(.45, 0, .2, 1); }
+.hm-live .hm-runner { transform: translate(-150px, 74px); }
+.hm-panel .hm-glow { opacity: 0; transition: opacity .9s; }
+.hm-live .hm-glow { opacity: .8; }
+
+/* Cribbage: the back peg jumps past the front one, and the lighthouse shines */
+.hm-panel .hm-peg { transition: transform .65s cubic-bezier(.45, 0, .3, 1); }
+.hm-live .hm-peg { transform: translateX(132px); }
+.hm-play .hm-hop { animation: hm-hop .65s; }
+@keyframes hm-hop { 0% { transform: none; animation-timing-function: ease-out; } 45% { transform: translateY(-30px); animation-timing-function: ease-in; } 100% { transform: none; } }
+.hm-panel .hm-beam { opacity: 0; transition: opacity .8s; }
+.hm-live .hm-beam { opacity: .38; transition-delay: .2s; }
+
+/* Durak: a higher card lands on the one that waits, the leaves sway and the chimney smokes */
+.hm-panel .hm-answer { opacity: 0; transform: translate(22px, 34px); transition: transform .45s cubic-bezier(.3, 0, .2, 1), opacity .25s; }
+.hm-live .hm-answer { opacity: 1; transform: none; transition-delay: .1s; }
+.hm-play .hm-sway { animation: hm-sway 3.2s ease-in-out; }
+@keyframes hm-sway { 0%, 100% { transform: none; } 22% { transform: rotate(3deg); } 50% { transform: rotate(-2.5deg); } 76% { transform: rotate(1.5deg); } }
+.hm-smoke { opacity: 0; }
+.hm-play .hm-smoke { animation: hm-smoke 2.3s linear; }
+.hm-play .hm-smoke-2 { animation-delay: .5s; }
+.hm-play .hm-smoke-3 { animation-delay: 1s; }
+@keyframes hm-smoke { 0% { opacity: 0; transform: scale(.7); } 15% { opacity: .9; } 50% { transform: translate(7px, -34px) scale(1.15); } 100% { opacity: 0; transform: translate(2px, -78px) scale(1.9); } }
 
 .hm-blossom { transform: translateY(44px); }
 /* narrower: four above three. The picture keeps its shape and the words follow it */
@@ -52,4 +123,4 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
   .hm-words p { font-size: .95rem; }
   .hm-words .hm-players { margin-bottom: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { body, .hm-panel svg *, .hm-float { transition: none; } }
+@media (prefers-reduced-motion: reduce) { body, .hm-panel svg *, .hm-go .lk-btn { transition: none; } }
