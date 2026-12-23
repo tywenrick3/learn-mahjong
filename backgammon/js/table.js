@@ -107,8 +107,8 @@
       const seat = (table, cid) => table.seats.findIndex(s => s && s.cid === cid), was = seat(mine, from), is = seat(t, from), my = seat(t, this.net.id);
       if (t.cubed !== mine.cubed) return false; // what we play for was settled when the table was opened
       if (!t.game || is < 0 || (was >= 0 && is !== was) || (my >= 0 && my !== me)) return false; // nobody changes sides (my < 0: our place was given away)
-      if (t.id !== mine.id) { // a rematch: we asked for it, against the same person, and nothing has been played
-        return mine.game.phase === 'over' && mine.again[me] && my === me && was >= 0 && t.opening && t.n === 0 && !t.game.record.length && !t.game.steps.length;
+      if (t.id !== mine.id) { // a rematch: we asked for it, against the same person, and nothing of ours has been played
+        return mine.game.phase === 'over' && mine.again[me] && my === me && was >= 0 && this.untouched(t);
       }
       if (t.n > mine.n + 1000 || (t.opening && !mine.opening)) return false;
       const a = mine.game.pack(), b = t.game.pack(), eq = (x, y) => String(x) === String(y), dice = x => x.slice(0, 2);
@@ -118,6 +118,16 @@
       if (more.length) return more.length === 1 && !ours && (!a.now || eq(dice(a.now), dice(more[0]))) && (!b.now || b.now.length === 2);
       if (!a.now) return !b.now || !ours || b.now.length === 2;
       return Boolean(b.now) && eq(dice(a.now), dice(b.now)) && (!ours || eq(a.now, b.now));
+    }
+
+    // A new game may have gone on without us while we were away: the opening throw, and
+    // the other player's first turn if they won it
+    untouched({ n, opening, game }) {
+      const { record, steps, doubles, turn } = game;
+      if (n > 1000 || doubles.length) return false;
+      if (opening) return n === 0 && !record.length && !steps.length;
+      if (!record.length) return !steps.length || turn !== this.me;
+      return record.length === 1 && turn === this.me && game.phase === 'roll';
     }
 
     // The sender may only have added what was theirs to do: answer our double, or offer one
@@ -141,6 +151,7 @@
     take(t) {
       if (this.t && this.t.game && t.game) { // the score is ours to keep, not the sender's to say
         t.score = [...this.t.score];
+        if (t.id === this.t.id && this.me >= 0) t.again[this.me] = this.t.again[this.me]; // as is whether we want to play again
         if (t.id === this.t.id && t.game.phase === 'over' && this.t.game.phase !== 'over') t.score[t.game.result.winner] += this.prize(t.game);
       }
       this.knocking = false;

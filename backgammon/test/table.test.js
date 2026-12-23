@@ -104,6 +104,45 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
     await send(() => {});
     assert(unasked && started && swapped && a.table.t.id === 77, 'a rematch is refused unless we asked, on an untouched board, from the same side'); }
 
+  // --- "Play again" pressed by both at once, or the new game missed while away ---
+  { const stuck = [];
+    for (const how of ['both at once', 'the other way round', 'away for the deal', 'away for the opening throw', 'away for a whole turn', 'reloaded after a whole turn']) for (const cubed of [false, true]) for (const seed of [31, 32, 33, 34, 35, 36]) {
+      const r = seeded(seed), relay = new Relay(), a = person(relay, 'A', 'Ann', r, null, cubed), b = person(relay, 'B', 'Ben', r);
+      a.sit(); b.sit(); await settle();
+      for (let i = 0; i < 6000 && a.table.t.game.phase !== 'over'; i++) { for (const p of [a, b]) step(p, r); await settle(); }
+      const last = a.table.t.id, total = a.table.t.score.join();
+      if (how === 'both at once') { a.table.again(); b.table.again(); await settle(); }
+      else if (how === 'the other way round') { b.table.again(); a.table.again(); await settle(); }
+      else {
+        b.table.again(); b.net.down(); a.table.again(); await settle();
+        if (how !== 'away for the deal') { a.table.roll(null); await settle(); }
+        if (how.includes('whole turn')) for (let i = 0; i < 9 && a.table.t.game.turn === 0 && !a.table.t.game.record.length; i++) { step(a, r); await settle(); }
+        if (how.startsWith('reloaded')) b.reload(); else { b.net.box = []; b.net.up(); }
+        await settle();
+      }
+      if (a.table.t.id === last || !equal(a, b) || a.table.t.score.join() !== total) stuck.push(`${how}${cubed ? ' with the cube' : ''} ${seed}`);
+      a.table.stop(); b.table.stop();
+    }
+    assert(!stuck.length, `a rematch starts for both, whoever presses first or drops out ${stuck.length ? `(${stuck.length} stuck: ${stuck.filter((x, i) => i % 6 === 0).join(', ')})` : ''}`); }
+
+  // --- nor can the other side press it for us, or play our turn in it ---
+  { const r = seeded(12), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r);
+    a.sit(); b.sit(); await settle();
+    for (let i = 0; i < 6000 && a.table.t.game.phase !== 'over'; i++) { for (const p of [a, b]) step(p, r); await settle(); }
+    a.table.keeper = () => 'B';
+    const over = a.table.t.id, t = JSON.parse(JSON.stringify(b.table.pack())); t.n = a.table.t.n + 1; t.again = [true, true];
+    b.net.send(null, { type: 'bg', do: 'table', table: t }); await settle();
+    const pressed = a.table.t.again[0]; a.table.t.again[0] = true;
+    const refused = [];
+    for (let seed = 1; seed < 40; seed++) { // new games in which something of ours has been played already
+      const g = new BackgammonGame({ random: seeded(seed) }), q = seeded(seed);
+      const go = () => { if (g.phase === 'roll') g.roll(); while (!g.canFinish()) { const o = g.options(); g.play(o[0].from, o[0].to); } };
+      go(); if (g.turn === 1) { g.finish(); go(); } if (!g.steps.length) continue; if (q() < .5) g.finish();
+      b.net.send(null, { type: 'bg', do: 'table', table: { ...t, id: 77 + seed, n: 5, opening: false, again: [false, false], game: g.pack() } }); await settle();
+      refused.push(a.table.t.id === over);
+    }
+    assert(!pressed && refused.length > 20 && refused.every(Boolean), `nobody can press it for us, or play our turn in the new game (${refused.length} tries)`); }
+
   // --- told "full" because the dropout had not been noticed yet: asks again when it is ---
   { const r = seeded(4), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r), c = person(relay, 'C', 'Cy', r);
     a.sit(); b.sit(); await settle(); c.sit(); await settle();
