@@ -380,7 +380,7 @@ const coach = (() => {
   }
 
   // Should the player on turn double? j: from cube.js. odds: their chances. holder: true if the
-  // lantern is already theirs. them: what to call the other side. Returns { title, text }.
+  // cube is already theirs. them: what to call the other side. Returns { title, text }.
   function offer({ j, odds, position, stake, holder, them }) {
     const win = `You win ${games(odds.win)} from here.`, why = standing(position, odds.win >= .5), join = (...s) => s.filter(Boolean).join(' '), Them = them[0].toUpperCase() + them.slice(1);
     if (j.double) {
@@ -390,7 +390,7 @@ const coach = (() => {
     if (j.tooGood) return { title: 'No, play on', text: join(win, `${games(odds.win_gammon)[0].toUpperCase()}${games(odds.win_gammon).slice(1)} are gammons, which count double. If you double, ${them} should give up, and you lose the chance of those.`) };
     if (!j.take) return { title: 'Either will do', text: join(win, `If you double, ${them} should give up. If you play on, you win just as surely.`) };
     if (odds.win < .5) return { title: 'No, not now', text: join(win, why, 'Doubling is for when you are ahead.') };
-    return { title: 'No, not yet', text: join(win, why, holder ? `Only you can double while the lantern is yours. That is worth keeping until you are further ahead.`
+    return { title: 'No, not yet', text: join(win, why, holder ? `Only you can double while the cube is yours. That is worth keeping until you are further ahead.`
       : `If you double now, ${them} will gladly take it, and then only they can double.`) };
   }
 
@@ -398,7 +398,7 @@ const coach = (() => {
   function answer({ j, odds, position, stake }) {
     const win = `You still win ${games(1 - odds.win)} from here.`, why = standing(R.flip(position), odds.win < .5), join = (...s) => s.filter(Boolean).join(' ');
     const gammons = odds.win_gammon >= .2 ? `You would also lose a gammon in ${games(odds.win_gammon)}, and those count double.` : '';
-    return j.take ? { title: 'Take it', text: join(win, why, `Giving up loses ${points(stake)} for certain. Playing on for ${points(stake * 2)} loses less than that on average, and the lantern becomes yours.`) }
+    return j.take ? { title: 'Take it', text: join(win, why, `Giving up loses ${points(stake)} for certain. Playing on for ${points(stake * 2)} loses less than that on average, and the cube becomes yours.`) }
       : { title: 'Give this one up', text: join(win.replace(' still', ''), why, gammons, `Playing on for ${points(stake * 2)} would lose more on average than the ${points(stake)} you give up now.`) };
   }
 

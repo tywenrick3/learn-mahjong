@@ -275,8 +275,8 @@ const review = {
     return found ? found.steps : [];
   },
 
-  // The lantern as it lay before turn i, or in the middle of the double made there
-  lantern(i, offered) {
+  // The cube as it lay before turn i, or in the middle of the double made there
+  cubeAt(i, offered) {
     if (!this.game.cubed) return null;
     const { stake, holder, offer } = this.game.cubeBefore(i), side = who => (who === null ? 0 : who === this.me ? 1 : -1);
     if (offered && offer) return { stake, offered: true, side: side(1 - offer.player) };
@@ -284,7 +284,7 @@ const review = {
   },
   drawDouble() {
     const last = this.game.record[this.at - 1], pos = this.view(last, 'after');
-    $('board').innerHTML = board.draw({ position: pos, off: [checkersOff(pos), opponentOff(pos)], sources: [], targets: [], cube: this.lantern(this.at, true) });
+    $('board').innerHTML = board.draw({ position: pos, off: [checkersOff(pos), opponentOff(pos)], sources: [], targets: [], cube: this.cubeAt(this.at, true) });
   },
 
   drawBoard(before) {
@@ -307,7 +307,7 @@ const review = {
       if (this.at !== null && !before) table = { ...table, last: scene.steps, lastMine: mine };
     }
     table.off = [checkersOff(table.position), opponentOff(table.position)];
-    table.cube = this.lantern(this.at === null ? this.game.record.length : this.at, this.at === null);
+    table.cube = this.cubeAt(this.at === null ? this.game.record.length : this.at, this.at === null);
     $('board').innerHTML = board.draw(table);
     if (focus !== undefined) { const el = $('board').querySelector(`.hit[data-i="${focus}"][role]`); if (el) el.focus(); }
   },
@@ -350,14 +350,14 @@ const review = {
 
   // Play the turn on the board, one checker at a time
   async replay(run) {
-    const lantern = this.lantern(this.at, false), { r, mine, before, steps } = this.scene(), dice = (r.dice[0] === r.dice[1] ? Array(4).fill(r.dice[0]) : r.dice).map(n => ({ n }));
+    const lies = this.cubeAt(this.at, false), { r, mine, before, steps } = this.scene(), dice = (r.dice[0] === r.dice[1] ? Array(4).fill(r.dice[0]) : r.dice).map(n => ({ n }));
     await wait(420);
     let now = before;
     for (let i = 0; i < steps.length; i++) {
       if (run !== this.run) return;
       const was = now, { from, to } = steps[i];
       now = mine ? applyStep(was, steps[i]) : flip(applyStep(flip(was), { from: 25 - from, to: to === 'off' ? 0 : 25 - to }));
-      $('board').innerHTML = board.draw({ position: now, off: [checkersOff(now), opponentOff(now)], sources: [], targets: [], last: steps.slice(0, i + 1), lastMine: mine, dice, diceMine: mine, cube: lantern });
+      $('board').innerHTML = board.draw({ position: now, off: [checkersOff(now), opponentOff(now)], sources: [], targets: [], last: steps.slice(0, i + 1), lastMine: mine, dice, diceMine: mine, cube: lies });
       this.slide(was, steps[i], mine);
       await wait(430);
     }
@@ -403,7 +403,7 @@ const review = {
       return { turn: i, symbol: SYMBOL[t.grade], text: `<span>Turn ${i + 1}, <u>rolled ${this.game.record[i].dice.join('-')}</u></span>`, cost: a === z ? 'Gammons' : `${a} to ${z}` };
     }));
     const won = this.game.result.winner === this.me, slips = this.slips(), NAMES = { double: 'Doubled too early', wait: 'Could have doubled', take: 'Better to give up', drop: 'Better to take it' };
-    const lanterns = card.list(slips.map(i => {
+    const doubling = card.list(slips.map(i => {
       const d = this.doubles[i], { choice, cost } = analysis.ownChoice(d, this.me);
       return { do: 'open_double', turn: i, symbol: SYMBOL[coach.gradeOf(cost)], text: `<span>Turn ${i + 1}</span>`, cost: choice === 'double' && d.about.j.tooGood ? 'Better to play on' : NAMES[choice] };
     }));
@@ -413,7 +413,7 @@ const review = {
       <div class="rv-bars"><span class="ends"><span>Helped ${this.item.friend ? them : 'computer'}</span><span>Helped you</span></span><span></span>${row('Dice', s.dice)}${row('Moves', s.play)}</div>
       <p>You made ${bad ? count(bad, 'mistake') : 'no real mistakes'}, and ${them} made ${s.theirs.mistakes + s.theirs.blunders || 'none'}. ${worst.length > 1 ? `${bad > worst.length ? `These ${worst.length} cost you the most. ` : ''}You can try each one again.` : worst.length ? 'You can try it again.' : ''}</p>
       ${worst.length ? buttons(btn('first', worst.length > 1 ? 'Start with the first' : 'Go to it', true)) + list : ''}
-      ${this.game.cubed && this.doubles.length ? `<h3>Doubling</h3>${slips.length ? lanterns : `<p>You made no clear mistakes with the lantern.</p>`}` : ''}
+      ${this.game.cubed && this.doubles.length ? `<h3>Doubling</h3>${slips.length ? doubling : `<p>You made no clear mistakes with the cube.</p>`}` : ''}
       <p class="rv-note">The bars count points${this.game.stake > 1 ? ' before any doubling' : ''}: a plain win is worth 1, and a gammon 2.${worst.length ? ' The list shows your chance of winning with the better move, and after yours.' : ''}</p></div>`;
   },
 

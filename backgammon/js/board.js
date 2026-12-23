@@ -84,21 +84,23 @@ const board = (() => {
     return [...out.values()].map(w => arrow(w.a, w.b, w.n, colour));
   }
 
-  // The doubling cube, drawn as a paper lantern on the water. It says what the game is worth. It rests beside the board: in the
-  // middle at first, then on the side of whoever may double next. An offer lies on the
-  // board, in front of the player who has to answer it.
+  // The doubling cube lies flat like the dice, with a number instead of pips: what the game is
+  // worth. It rests beside the board: in the middle at first, then on the side of whoever may
+  // double next. An offer lies on the board, in front of the player who has to answer it.
   const cubeSpot = c => c.offered ? { x: dieSpot(c.side > 0, 0, 1).x, y: H / 2, k: 1.5 } : { x: trayX, y: H / 2 + c.side * 72, k: 1 };
   function cube(c) {
     const { x, y, k } = cubeSpot(c), n = c.stake * (c.offered ? 2 : 1);
-    return `<g class="cube" transform="translate(${x} ${y})" ${c.ask ? 'data-do="double"' : ''}><title>${c.ask ? 'Offer to double' : `This game is worth ${n}`}</title><g><g transform="scale(${k})"><path d="M-31 31H31M-20 38H20" style="stroke:var(--on-water)" opacity=".45" stroke-width="2.5" stroke-linecap="round"/><path class="glow" d="M-21-22H21L25 22H-25Z" style="stroke:var(--ink)" stroke-width="2.6"/><path d="M-26-27H26V-20H-26ZM-30 21H30L25 30H-25Z" style="fill:var(--ink)"/><text y="${n > 9 ? 12 : 13}" text-anchor="middle" style="fill:var(--ink);font:700 ${n > 9 ? 31 : 37}px var(--head)">${n}</text></g></g></g>`;
+    return `<g class="cube" transform="translate(${x} ${y})" ${c.ask ? 'data-do="double"' : ''}><title>${c.ask ? 'Offer to double' : `This game is worth ${n}`}</title><g>${c.ask ? '<rect x="-32" y="-38" width="64" height="76" fill="transparent"/>' : ''}<g transform="scale(${k})">
+      <rect x="-21" y="-19" width="46" height="46" rx="6" fill="#141a2b" opacity=".22"/><rect class="glow" x="-23" y="-23" width="46" height="46" rx="6" style="stroke:var(--ink)" stroke-width="3"/>
+      <text y="${n > 9 ? 10 : 12}" text-anchor="middle" style="fill:var(--ink);font:700 ${n > 9 ? 28 : 35}px var(--head)">${n}</text></g></g></g>`;
   }
   // Slide the cube to where it lies now from where it was
   function moveCube(svg, was, ms) {
-    const el = svg.querySelector('.cube > g'), a = cubeSpot(was);
+    const el = svg.querySelector('.cube > g'), a = cubeSpot(was), k = el && a.k / Number(el.lastElementChild.getAttribute('transform').match(/[\d.]+/)[0]);
     if (!el || !el.animate || !ms) return;
     const [x, y] = el.parentNode.getAttribute('transform').match(/-?[\d.]+/g).map(Number);
-    el.animate([{ transform: `translate(${a.x - x}px, ${a.y - y}px)` }, { transform: 'none' }], { duration: ms, easing: glide });
-    if (!document.hidden) ripple(svg, { x, y: y + 20 }, ms * .75);
+    el.animate([{ transform: `translate(${a.x - x}px, ${a.y - y}px) scale(${k})` }, { transform: 'translate(0px, 0px) scale(1)' }], { duration: ms, easing: glide });
+    if (!document.hidden) ripple(svg, { x, y }, ms * .75);
   }
 
   // table: { position, off: [mine, theirs], dice: [{ n, used }], diceMine,

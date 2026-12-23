@@ -123,9 +123,9 @@ const friends = {
     const knock = t.knock ? `<p><strong>${t.knock.name} would like to take ${them}’s place.</strong> If ${them} opened the link again on another device, this may be them.</p>
       <div class="bg-buttons"><button type="button" class="lk-btn primary" data-do="letIn">Let them in</button><button type="button" class="lk-btn" data-do="turnAway">No</button></div>` : '';
     const g = t.t.game, asked = g.phase === 'offer' && g.turn !== t.me && !ui.hold
-      ? `<p><strong>${them} offers to double.</strong> Take it, and you play on for ${coach.points(g.stake * 2)}. The lantern becomes yours, so only you can double next. Give up, and you lose ${coach.points(g.stake)} now.</p>` : '';
+      ? `<p><strong>${them} offers to double.</strong> Take it, and you play on for ${coach.points(g.stake * 2)}. The cube becomes yours, so only you can double next. Give up, and you lose ${coach.points(g.stake)} now.</p>` : '';
     const score = mine + theirs ? `${t.t.cubed ? 'Points' : 'Games won'}: you ${mine}, ${them} ${theirs}.` : 'First game.';
-    const rule = t.t.cubed && !asked ? ' You are playing with the doubling cube. The lantern shows what this game is worth, and you can offer to double before you roll.' : '';
+    const rule = t.t.cubed && !asked ? ' You are playing with the doubling cube. It shows what this game is worth, and you can offer to double before you roll.' : '';
     return `<h2>Playing ${them}</h2>${knock || place}${asked}<p>${score}${rule} There is no coach when you play a friend.</p>`;
   },
 

@@ -93,10 +93,10 @@ const ui = {
   useCube(on) {
     const g = this.game;
     if (this.table || this.hold || g.phase === 'over') return;
-    if (g.doubles.length) this.advice = { title: 'From the next game', text: 'This game has already been doubled, so the lantern stays until this game is over.' };
+    if (g.doubles.length) this.advice = { title: 'From the next game', text: 'This game has already been doubled, so the cube stays until this game is over.' };
     else {
       g.cubed = on;
-      this.advice = on ? { title: 'The doubling cube', text: 'The lantern beside the board shows what the game is worth. Before you roll, you can offer to double. The other side plays on for twice as much, or gives up the game. Whoever takes a double keeps the lantern, and only they can double next. Most boards use a cube with numbers on it.' } : null;
+      this.advice = on ? { title: 'The doubling cube', text: 'The cube beside the board shows what the game is worth. Before you roll, you can offer to double. The other side plays on for twice as much, or gives up the game. Whoever takes a double keeps the cube, and only they can double next.' } : null;
       this.save();
     }
     this.render();
@@ -250,7 +250,7 @@ const ui = {
     const was = this.cubeAt();
     g.answer(take);
     const c = about && $('comments').checked && coach.judged('double', cube.cost(about.j, 'double'), about);
-    if (take) this.advice = { title: 'The computer takes it', text: `You are now playing for ${points(g.stake)}. The lantern is on its side, so only the computer can double next.${c ? ` <strong>${c.title}.</strong>${c.grade === 'best' || c.grade === 'fine' ? '' : ` ${c.text}`}` : ''}`, symbol: c && SYMBOL[c.grade] };
+    if (take) this.advice = { title: 'The computer takes it', text: `You are now playing for ${points(g.stake)}. The computer has the cube, so only the computer can double next.${c ? ` <strong>${c.title}.</strong>${c.grade === 'best' || c.grade === 'fine' ? '' : ` ${c.text}`}` : ''}`, symbol: c && SYMBOL[c.grade] };
     else { if (c) this.advice = { title: c.title, text: c.text, symbol: SYMBOL[c.grade] }; this.ended(); }
     this.turnCube(was);
   },
@@ -430,7 +430,7 @@ const ui = {
         const was = this.cubeAt();
         g.double();
         this.last = [];
-        this.advice = { title: 'The computer doubles', text: `Take it, and you play on for ${points(g.stake * 2)}. The lantern becomes yours, so only you can double next. Give up, and you lose ${points(g.stake)} now. As a guide, take it if you would still win about one game in four from here.` };
+        this.advice = { title: 'The computer doubles', text: `Take it, and you play on for ${points(g.stake * 2)}. The cube becomes yours, so only you can double next. Give up, and you lose ${points(g.stake)} now. As a guide, take it if you would still win about one game in four from here.` };
         this.turnCube(was);
         return; // your answer carries on from here
       }
@@ -515,7 +515,7 @@ const ui = {
       this.turnCube({ ...this.cubeAt(), offered: false, side: g.holder === null ? 0 : -1 });
       return;
     }
-    if (what === 'take' || what === 'drop') { // they answer ours: the lantern leaves their side of the board
+    if (what === 'take' || what === 'drop') { // they answer ours: the cube leaves their side of the board
       if (what === 'drop') this.ended();
       this.turnCube({ stake: g.stake, offered: true, side: -1 });
       return;
