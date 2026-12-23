@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>What we keep about you | Table Sense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="icon" href="../icons/site.png" sizes="48x48">
+  <link rel="icon" href="../icons/site.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/site-touch.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Old+Mincho:wght@500;700&display=swap">
+  <link rel="stylesheet" href="../css/lake.css">
+  <link rel="stylesheet" href="../css/you.css">
+  <script src="../js/lake.js"></script>
+  <script src="../js/pictures.js"></script>
+  <script src="../js/people.js"></script>
+  <script src="../js/count.js"></script>
+</head>
+<body>
+  <header class="lk-bar">
+    <a class="lk-brand" href="../">Table Sense</a>
+    <div class="lk-light" id="light"></div>
+  </header>
+  <main class="yo-main">
+    <div class="yo-top"><div class="yo-scene" id="scene" aria-hidden="true"></div>
+      <div class="yo-words"><h1>What we keep about you</h1><p>Table Sense is a small site run by one person. It has no ads, sells nothing, and keeps as little as it can.</p></div></div>
+    <div class="yo-text">
+      <h2>Without an account</h2>
+      <p>Your games, lessons and settings stay in your own browser. We count how many people visit and which games they play, using a random number your browser makes up. No names and no internet addresses are kept with those counts.</p>
+      <h2>With an account</h2>
+      <p>We keep:</p>
+      <ul>
+        <li>a scrambled form of your email address, which we cannot turn back into the address. It lets us recognise you when you sign in again</li>
+        <li>your name, username and picture, and the month you joined</li>
+        <li>which devices are signed in, as random numbers</li>
+      </ul>
+      <p>The code you sign in with is sent by an email company called Resend, so your address passes through them. They keep a log of the emails they send, which the person who runs this site can see.</p>
+      <h2>Who can see it</h2>
+      <p>People you play with see your name and picture. They never see your email address.</p>
+      <h2>Taking it with you, or deleting it</h2>
+      <p>On <a href="../you/">your page</a> you can download everything we have, or delete your account. Deleting is immediate. Backup copies are gone within 30 days.</p>
+      <h2>Cookies</h2>
+      <p>There is one, and only if you sign in. It keeps you signed in for 90 days after your last visit.</p>
+      <h2>Age</h2>
+      <p>You need to be 13 or older to make an account.</p>
+    </div>
+  </main>
+  <script>lake.picker(document.getElementById('light')); document.getElementById('scene').innerHTML = lake.scene('lake');</script>
+</body>
+</html>

@@ -86,6 +86,12 @@ svg .lk-night { opacity: 0; transition: opacity .6s; }
 .lk-light { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .lk-light select { font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; min-height: 44px; }
 
+/* the way to your own page, after the light: your picture, or "Sign in" */
+.lk-you { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; color: var(--text); font-weight: 700; text-underline-offset: 4px; }
+.lk-you .pic { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--text); }
+.lk-you .who { display: none; width: 24px; height: 24px; }
+.lk-you.waiting::after { content: ''; position: absolute; top: 2px; right: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--text); border: 2px solid var(--page); }
+
 /* buttons: primary is solid, the rest are outlined */
 .lk-btn {
   font: 700 1rem/1.2 var(--body); min-height: 44px; padding: 10px 18px; cursor: pointer;
@@ -107,8 +113,8 @@ input[type=checkbox]:checked::before { content: ''; width: 5px; height: 10px; ma
 .lk-paper h2 { font: 700 1.35rem/1.25 var(--head); margin: 0 0 6px; }
 
 @media (max-width: 600px) {
-  .lk-bar { padding: 6px 14px 8px; gap: 2px 16px; }
-  .lk-game { flex: 1; }
+  .lk-bar { padding: 6px 14px 8px; gap: 2px 12px; }
+  .lk-game { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* one row, however narrow */
   .lk-tabs { order: 3; width: 100%; } /* the tabs have the second row to themselves */
   .lk-tabs a, .lk-tabs button { flex: 1; justify-content: center; }
   .lk-tabs a, .lk-tabs button { padding: 6px 14px; }
@@ -121,6 +127,12 @@ input[type=checkbox]:checked::before { content: ''; width: 5px; height: 10px; ma
   .lk-light select { overflow: hidden; width: 44px; min-height: 36px; padding: 0; border: 0; appearance: none; background: none; color: transparent; cursor: pointer; } /* hidden: in Safari the unseen words would make the page wider than the phone */
   .lk-light option { color: #22304a; background: #fff; }
   .lk-light::after { content: ''; position: absolute; left: 12px; top: calc(50% - 10px); width: 20px; height: 20px; border: 2px solid var(--text); border-radius: 50%; background: linear-gradient(90deg, var(--text) 50%, transparent 50%); pointer-events: none; }
+}
+@media (max-width: 380px) { .lk-brand { font-size: 1.3rem; } }
+@media (max-width: 600px), (max-height: 480px) {
+  .lk-you { order: 2; min-height: 36px; margin-left: -10px; }
+  .lk-you .pic { width: 30px; height: 30px; }
+  .lk-you .who { display: block; } .lk-you .word { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 }
 /* a phone held sideways: every bit of height goes to the table */
 @media (max-height: 480px) and (min-width: 561px) {

@@ -1,0 +1,85 @@
+/* you.css — signing in, and your own page */
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--body); transition: background .6s; }
+.yo-main { max-width: 1060px; margin: 0 auto; padding: 8px 24px 56px; }
+.yo-main a:not(.lk-btn) { color: inherit; text-underline-offset: 3px; }
+.yo-main .pic { display: block; flex: none; border-radius: 50%; }
+.yo-scene { height: 170px; }
+
+/* ---- signing in: one sheet of paper on the water ---- */
+.yo-sign { background: var(--water); padding-bottom: 48px; min-height: 620px; }
+.yo-sign .lk-paper { width: min(440px, calc(100% - 28px)); margin: -26px auto 0; position: relative; border: 3px solid #22304a; padding: 26px 28px 24px; }
+.lk-paper h1 { font: 700 1.9rem/1.2 var(--head); margin-bottom: 6px; }
+.yo-form { display: grid; gap: 16px; margin-top: 18px; }
+.yo-field { display: grid; gap: 4px; }
+.yo-field label, .yo-field legend { font-weight: 700; padding: 0; }
+.yo-field small, .yo-small { font-size: .95rem; color: var(--muted); }
+.yo-field input { width: 100%; min-height: 48px; padding: 8px 12px; font: inherit; color: #22304a; background: #fff; border: 2px solid #4f5b70; border-radius: var(--round); }
+.yo-field input.code { font: 700 1.7rem/1 var(--head); font-variant-numeric: tabular-nums; letter-spacing: .3em; padding-left: 16px; }
+.yo-wrong { font-weight: 700; padding: 8px 12px; border-left: 4px solid #22304a; background: #fff; }
+.yo-wrong:empty { display: none; }
+.yo-tick { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; min-height: 32px; cursor: pointer; }
+.yo-buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.yo-link { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.yo-links { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+fieldset.yo-field { border: 0; padding: 0; min-width: 0; }
+.yo-pics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.yo-pics label { position: relative; cursor: pointer; border-radius: 50%; }
+.yo-pics input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.yo-pics .pic { width: 100%; height: auto; border: 3px solid var(--paper); outline: 3px solid transparent; }
+.yo-pics input:checked + .pic { outline-color: #22304a; }
+.yo-pics input:focus-visible + .pic { outline: 3px dashed #22304a; }
+
+/* ---- your page ---- */
+.yo-top { background: var(--water); color: var(--on-water); transition: background .6s; }
+.yo-who { display: flex; align-items: flex-end; gap: 24px; padding: 0 32px 24px; }
+.yo-who > .pic { position: relative; margin-top: -38px; width: 124px; height: 124px; border: 4px solid var(--paper); }
+.yo-who h1 { font: 700 clamp(1.8rem, 4vw, 2.6rem)/1.15 var(--head); overflow-wrap: anywhere; }
+.yo-who div { flex: 1; min-width: 0; padding-top: 12px; }
+.yo-cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 36px; padding: 32px 0 0 32px; align-items: start; }
+.yo-cols h2 { font: 700 1.55rem/1.25 var(--head); margin-bottom: 10px; }
+.yo-cols section + section { margin-top: 36px; }
+.yo-list { list-style: none; padding: 0; border-top: 2px solid var(--line); }
+.yo-list li { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 10px 0; border-bottom: 2px solid var(--line); }
+.yo-list .pic { width: 48px; height: 48px; }
+.yo-list .name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.yo-list .name strong { display: block; font-size: 1.08rem; }
+.yo-list .name span { color: var(--muted); }
+.yo-list .here { position: relative; } .yo-list .here::after { content: ''; position: absolute; right: -2px; bottom: -1px; width: 15px; height: 15px; border-radius: 50%; border: 3px solid var(--page); background: var(--text); }
+.yo-games { display: flex; flex-wrap: wrap; gap: 14px 30px; padding: 0; list-style: none; }
+.yo-games li { display: flex; align-items: center; gap: 12px; line-height: 1.3; }
+.yo-games img { width: 52px; height: 52px; border-radius: 11px; }
+.yo-games span { display: block; color: var(--muted); }
+.yo-set { display: grid; gap: 8px; }
+.yo-set .yo-tick { min-height: 40px; }
+.yo-acts { display: grid; gap: 10px; justify-items: start; }
+.yo-acts .lk-btn { min-width: 220px; text-align: left; }
+.yo-side input:not([type=checkbox]) { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; font: inherit; color: #22304a; background: #fff; border: 2px solid var(--text); border-radius: var(--round); }
+.yo-row { display: flex; gap: 8px; margin-top: 4px; }
+.yo-side label.head { display: block; font-weight: 700; margin-top: 16px; }
+.yo-edit { margin: 26px 0 0 32px; max-width: 560px; border: 3px solid #22304a; }
+
+/* ---- plain words: the privacy page ---- */
+.yo-text { padding: 30px 32px 0; max-width: 760px; }
+.yo-text h2 { font: 700 1.55rem/1.25 var(--head); margin: 30px 0 8px; }
+.yo-text p, .yo-text li { line-height: 1.65; } .yo-text p + p { margin-top: 10px; } .yo-text ul { padding-left: 1.2em; }
+.yo-words { padding: 22px 32px 28px; } .yo-words h1 { font: 700 clamp(1.9rem, 4vw, 2.9rem)/1.12 var(--head); margin-bottom: 10px; } .yo-words p { max-width: 62ch; font-size: 1.12rem; line-height: 1.6; }
+
+@media (max-width: 860px) { .yo-cols { grid-template-columns: minmax(0, 1fr); gap: 36px; } }
+@media (max-width: 700px) {
+  .yo-main { padding: 0 0 40px; }
+  .yo-scene { height: 96px; }
+  .yo-sign { min-height: calc(100svh - 48px); padding-bottom: 28px; }
+  .yo-sign .lk-paper { margin-top: -18px; padding: 20px 18px; }
+  .yo-who { gap: 10px 16px; padding: 0 16px 18px; flex-wrap: wrap; align-items: flex-start; }
+  .yo-who div { flex: 1 1 calc(100% - 104px); }
+  .yo-who h1 { font-size: 1.6rem; }
+  .yo-who .lk-btn { margin-left: 104px; }
+  .yo-who > .pic { width: 88px; height: 88px; margin-top: -26px; }
+  .yo-main:has(.yo-sign) { padding-bottom: 0; }
+  .yo-cols { padding: 24px 16px 0; }
+  .yo-edit { margin: 20px 14px 0; }
+  .yo-text { padding: 22px 16px 0; } .yo-words { padding: 16px 16px 22px; }
+}
+@media (max-height: 480px) and (min-width: 561px) { .yo-scene { height: 60px; } .yo-sign { min-height: 0; } }
+@media (prefers-reduced-motion: reduce) { body, .yo-top { transition: none; } }

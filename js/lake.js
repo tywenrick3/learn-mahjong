@@ -132,6 +132,20 @@ const lake = {
     const select = holder.querySelector('select');
     select.value = this.choice();
     select.addEventListener('change', () => this.set(select.value));
+    if (typeof people !== 'undefined') people.button(holder);
+  },
+
+  // Something to know, with one button
+  tell(text) {
+    return new Promise(done => {
+      const d = document.createElement('dialog');
+      d.className = 'lk-ask lk-paper';
+      d.innerHTML = '<p></p><form method="dialog"><button class="lk-btn primary">Close</button></form>';
+      d.querySelector('p').textContent = text;
+      d.addEventListener('close', () => { d.remove(); done(); });
+      document.body.append(d);
+      d.showModal();
+    });
   },
 
   // A question before something is lost. Resolves to true for yes.
