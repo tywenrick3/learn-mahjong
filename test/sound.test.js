@@ -2,7 +2,7 @@
 // clean, start at once and are about as loud as each other.
 const fs = require('fs'), path = require('path');
 const sfx = require('../js/sound.js');
-const DIR = path.join(__dirname, '../sounds/table');
+const DIR = path.join(__dirname, '../docs/sounds/table');
 let failed = 0;
 const assert = (ok, what) => { if (!ok) { failed++; console.log('FAILED:', what); } };
 function measure(d, rate) {
@@ -12,6 +12,10 @@ function measure(d, rate) {
   first = d.findIndex(v => Math.abs(v) > peak * .1);
   return { peak, loud: Math.sqrt(loud), first: first / rate, end: Math.abs(d[d.length - 1]) };
 }
+// The site sends FLAC, which carries a fingerprint of the sound inside it
+const SENT = path.join(__dirname, '../sounds/table');
+const inside = file => fs.readFileSync(file).subarray(26, 42).toString('hex'); // 'fLaC', a 4-byte header, then the MD5 at 18
+const md5 = file => require('crypto').createHash('md5').update(fs.readFileSync(file).subarray(44)).digest('hex');
 function wav(file) {
   const b = fs.readFileSync(file);
   assert(b.toString('latin1', 0, 4) === 'RIFF' && b.readUInt16LE(22) === 1 && b.readUInt16LE(34) === 16, `${file} is 16-bit mono`);
@@ -23,7 +27,8 @@ const used = new Set();
 for (const [action, { options }] of Object.entries(sfx.ACTIONS)) {
   const row = [];
   for (const [id, o] of Object.entries(options)) for (let i = 0; i < o.clips; i++) {
-    const name = sfx.fileFor(action, id, i);
+    const sent = sfx.fileFor(action, id, i), name = sent.replace('.flac', '.wav');
+    if (fs.existsSync(path.join(DIR, name))) assert(fs.existsSync(path.join(SENT, sent)) && inside(path.join(SENT, sent)) === md5(path.join(DIR, name)), `${sent} is exactly ${name}`);
     used.add(name);
     if (!fs.existsSync(path.join(DIR, name))) { assert(false, `${name} exists`); continue; }
     const m = measure(...wav(path.join(DIR, name)));
@@ -39,5 +44,6 @@ for (const [action, { options }] of Object.entries(sfx.ACTIONS)) {
   assert(Object.hasOwn(options, sfx.SUGGESTED[action]), `${action} has a suggestion`);
 }
 for (const f of fs.readdirSync(DIR)) assert(used.has(f), `${f} is used`);
+assert(fs.readdirSync(SENT).length === used.size, 'nothing else is sent');
 console.log(failed ? `${failed} FAILED` : 'ALL TESTS PASSED');
 process.exit(failed ? 1 : 0);

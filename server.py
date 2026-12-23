@@ -121,6 +121,21 @@ def push(peer, text):
         peer.drop()
 
 
+prints = {}  # file -> (size, time changed, fingerprint)
+
+
+def fingerprint(path):
+    try:
+        s = os.stat(path)
+        had = prints.get(path)
+        if not had or had[:2] != (s.st_size, s.st_mtime):
+            with open(path, 'rb') as f:
+                had = prints[path] = (s.st_size, s.st_mtime, hashlib.sha256(f.read()).hexdigest()[:10])
+        return had[2]
+    except OSError:
+        return None
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     server_version = 'TableSense'
     timeout = IO_TIMEOUT
@@ -130,14 +145,38 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass  # keep the journal quiet
 
     def end_headers(self):
-        # browsers and Cloudflare must check for a newer copy on every visit
-        self.send_header('Cache-Control', 'no-cache')
+        # browsers and Cloudflare must check for a newer copy on every visit, except of a file
+        # whose address has its fingerprint in it: that one can never change
+        self.send_header('Cache-Control', 'public, max-age=31536000, immutable' if self.keeps else 'no-cache')
         # Go's engine runs on several threads, which browsers only allow on a page kept apart from other
         # sites. Every page is, not only Go's: Safari cannot open a panel out into a table (js/lake.js)
         # between a page that is kept apart and one that is not
         self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
         self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
         super().end_headers()
+
+    keeps = False
+
+    def send_head(self):
+        # The engines are big. Their addresses have a fingerprint (?h=), and next to each .wasm is a
+        # smaller copy, NAME.wasm.FINGERPRINT.br, which nearly every browser can unpack
+        url = urlparse(self.path)
+        want = parse_qs(url.query).get('h', [''])[0]
+        # while a new version is being copied here it may be the wrong file: then nobody may keep it
+        self.keeps = bool(want) and '/engine/' in url.path and fingerprint(self.translate_path(url.path)) == want
+        if not self.keeps or not url.path.endswith('.wasm') or not re.search(r'\bbr\b', self.headers.get('Accept-Encoding', '')):
+            return super().send_head()
+        try:
+            f = open(self.translate_path(url.path) + f'.{want}.br', 'rb')
+        except OSError:
+            return super().send_head()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/wasm')
+        self.send_header('Content-Encoding', 'br')
+        self.send_header('Vary', 'Accept-Encoding')
+        self.send_header('Content-Length', str(os.fstat(f.fileno()).st_size))
+        self.end_headers()
+        return f
 
     def send_error(self, code, message=None, explain=None):
         # a wrong address gets a page that leads back to the games

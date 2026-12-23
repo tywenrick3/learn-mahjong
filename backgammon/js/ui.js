@@ -76,6 +76,7 @@ const ui = {
   solo() {
     Object.assign(this, { table: null, me: 0, hold: false });
     document.body.classList.remove('with-friend', 'inviting');
+    if (!engine.worker) engine.start(); // it is a big file: begin at once
     const saved = store.get('ts-bg-game');
     const game = saved && BackgammonGame.fromJSON(saved);
     if (game && game.phase !== 'over') this.open(game, store.get('ts-bg-opening') === true && !game.record.length && !game.steps.length);
@@ -396,7 +397,7 @@ const ui = {
   async ask() {
     const g = this.game, run = this.run, turns = g.record.length;
     if (!this.ready() || g.steps.length || this.asking) return;
-    this.advice = { title: 'Thinking it over', text: 'Looking at every way to play this roll.' };
+    this.advice = engine.up ? { title: 'Thinking it over', text: 'Looking at every way to play this roll.' } : { title: 'The coach is getting ready', text: 'The first answer can take a little while.' };
     this.asking = true;
     this.renderCoach();
     let moves = null;
@@ -432,7 +433,7 @@ const ui = {
     if (stopped()) return;
     if (g.canDouble()) {
       let wants = false;
-      try { wants = (await this.computerWeighs()).double; } catch (err) { /* no engine: it just rolls */ }
+      try { wants = (await engine.soon(this.computerWeighs())).double; } catch (err) { /* no engine: it just rolls */ }
       if (stopped()) return;
       if (wants && g.canDouble()) {
         const was = this.cubeAt();
@@ -452,9 +453,9 @@ const ui = {
     this.render();
     if (work) {
       try {
-        const [moves] = await Promise.all([work, wait(PACE.think)]);
+        const [moves] = await Promise.all([engine.soon(work), wait(PACE.think)]);
         steps = this.stepsTo(this.choose(moves).position);
-      } catch (err) { steps = null; } // no engine: any legal move keeps the game going
+      } catch (err) { steps = quick.turn(g.start, g.dice); } // no engine yet: a simple move keeps the game going
     }
     if (stopped()) return;
     this.last = [];

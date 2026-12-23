@@ -112,6 +112,13 @@ const lake = {
     svg.classList.add('lk-stir');
     setTimeout(() => svg.classList.remove('lk-stir'), 3600);
   },
+  // Fetch what the game itself will need while someone is still reading its lessons
+  early(files) {
+    if (navigator.connection && navigator.connection.saveData) return;
+    const go = async () => { for (const f of files) try { await (await fetch(f, { priority: 'low' })).arrayBuffer(); } catch (err) { return; } }; // the game asks again
+    addEventListener('load', () => setTimeout(go, 1500));
+  },
+
   set(choice) {
     try { localStorage.setItem('ts-light', choice); } catch (err) { /* storage is off */ }
     this.apply();

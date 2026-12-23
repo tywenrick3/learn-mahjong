@@ -6,7 +6,8 @@
 // Receive { id, result } or { id, error }
 import init, { Wildbg } from '../engine/wildbg_wasm.js';
 
-const ready = init().then(() => new Wildbg());
+// h is the start of the file's SHA-256: browsers keep the file for as long as that stays the same
+const ready = init({ module_or_path: new URL('../engine/wildbg_wasm_bg.wasm?h=d12298b30f', import.meta.url) }).then(() => new Wildbg());
 
 self.onmessage = async ({ data }) => {
   const { id, type, position, dice } = data;

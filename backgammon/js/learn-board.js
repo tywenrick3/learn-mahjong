@@ -85,3 +85,5 @@ const stage = {
 };
 
 stage.start();
+
+lake.early(['engine/wildbg_wasm_bg.wasm?h=d12298b30f']);

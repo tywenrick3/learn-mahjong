@@ -32,7 +32,7 @@ const sfx = (() => {
   const SUGGESTED = Object.fromEntries(Object.entries(ACTIONS).map(([a, { options }]) => [a, Object.keys(options)[0]]));
   // What each page borrows from other games, and with which sounds
   const BORROWS = { cards: { turn: 'bars' }, go: { lift: 'go', place: 'go', hit: 'go', turn: 'bars' }, chess: { lift: 'chess', place: 'chess', hit: 'capture', turn: 'bars' } };
-  const fileFor = (action, option, i) => `${action}-${ACTIONS[action].options[option].file || option}-${i + 1}.wav`;
+  const fileFor = (action, option, i) => `${action}-${ACTIONS[action].options[option].file || option}-${i + 1}.flac`;
 
   // ---- choices ----
   const KEY = 'ts-sound';

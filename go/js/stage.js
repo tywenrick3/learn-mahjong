@@ -76,3 +76,5 @@
     ready: { title: 'You are ready to play', text: 'Your first game is on the 9x9 board against the computer, with the coach beside you. You will lose some stones, and you can take any move back.', links: [['Play a game', './']] },
   });
 })();
+
+lake.early(['engine/katago.wasm?h=09e1271835', 'engine/katago-small.bin.gz?h=f5d32604e3']);
