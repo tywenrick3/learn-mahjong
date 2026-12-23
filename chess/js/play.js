@@ -36,9 +36,10 @@ const chessGame = {
     const sum = l => l.reduce((n, x) => n + coach.WORTH[Math.abs(x.piece)], 0);
     const who = seat => {
       const c = seat === v.white ? 1 : -1, got = taken.filter(x => x.piece * c < 0).sort((a, b) => Math.abs(a.piece) - Math.abs(b.piece)), lead = this.count(v, c) - this.count(v, -c);
-      const said = v.result ? '' : v.offer === seat ? (seat === v.me ? 'You have offered a draw' : 'Offers you a draw') : c > 0 ? 'White, plays first' : 'Black';
+      const side = c > 0 ? 'White' : 'Black';
+      const said = v.result ? side : v.offer === seat ? (seat === v.me ? 'You offered a draw' : 'Offers you a draw') : lead > 0 ? `${side}, ${plural(lead, 'point')} ahead` : c > 0 && !v.moves.length ? 'White, plays first' : side;
       return `<div class="ch-who ${seat === v.me ? 'me' : ''} ${v.waiting.includes(seat) ? 'on' : ''}"><strong>${draw.piece(6 * c)}${seat === v.me ? 'You' : ui.label()}</strong><span>${said}</span>
-        <span class="ch-taken" role="img" aria-label="${got.length ? `Has taken ${got.map(x => coach.NAMES[Math.abs(x.piece)]).join(', ')}` : ''}">${got.map((x, i) => `<i data-card="${x.id}" class="${i && Math.abs(got[i - 1].piece) !== Math.abs(x.piece) ? 'new' : ''}">${draw.piece(x.piece)}</i>`).join('')}</span>${lead > 0 ? `<small>${plural(lead, 'point')} more on the board</small>` : ''}</div>`;
+        <span class="ch-taken" role="img" aria-label="${got.length ? `Has taken ${got.map(x => coach.NAMES[Math.abs(x.piece)]).join(', ')}` : ''}">${got.map((x, i) => `<i data-card="${x.id}" class="${i && Math.abs(got[i - 1].piece) !== Math.abs(x.piece) ? 'new' : ''}">${draw.piece(x.piece)}</i>`).join('')}</span></div>`;
     };
     return `<div class="ch-room">${who(1 - v.me)}<div class="ch-board">${pic}${draw.points(v.board, { flip, spot: this.spot, mine: s => mine && !this.rise && v.board[s] * side > 0, can: s => goes.includes(s), more: s => goes.includes(s) ? ', you can move here' : s === this.held ? ', picked up' : '' })}</div>${who(v.me)}</div>`;
   },

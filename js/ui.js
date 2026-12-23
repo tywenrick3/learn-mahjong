@@ -43,6 +43,10 @@ const ui = {
       this.said = null;
       if (this.state) this.renderBoard(this.state);
     });
+    const panel = document.getElementById('coach');
+    panel.addEventListener('scroll', () => this.coachMore(), { passive: true });
+    window.addEventListener('resize', () => this.coachMore());
+    document.getElementById('coach-more').addEventListener('click', () => panel.scrollBy({ top: panel.clientHeight - 60, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
     document.getElementById('coach-says').addEventListener('click', e => {
       const b = e.target.closest('[data-coach]');
       if (!b) return;
@@ -297,7 +301,7 @@ const ui = {
             ${actions}
           </div>
           <div class="hand-row">
-            <div class="hand">${handHTML}</div>
+            <div class="hand ${drawn ? '' : ['', 'short', 'open'][handTiles.length % 3]}">${handHTML}</div>
             ${you.melds.length ? `<div class="melds">${you.melds.map(m => this.renderMeld(m)).join('')}</div>` : ''}
           </div>
         </div>
@@ -381,6 +385,13 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
       <ol class="final">${order.map(i => `<li class="${i === this.seat ? 'me' : ''}"><span>${this.nameOf(engine, i)}</span><span>${Number(engine.scores[i]).toLocaleString()}</span></li>`).join('')}</ol>`;
   },
 
+  // On a phone held sideways the coach has a small panel: say so when there is more below
+  coachMore() {
+    const el = document.getElementById('coach'), more = document.getElementById('coach-more');
+    more.hidden = true;
+    more.hidden = el.scrollHeight - el.clientHeight - el.scrollTop < 6;
+  },
+
   renderCoach(engine, { canTsumo, list, step, claim }) {
     const el = document.getElementById('coach-says');
     const you = engine.players[this.seat], off = coach.prefs.help === 'off';
@@ -428,6 +439,6 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
         : comment ? '' : `<p>Watch what the others throw away. If someone discards a tile you hold two of, you can call pon.</p>`;
     }
     const html = comment + text;
-    if (this.coachHTML !== html) { el.innerHTML = html; this.coachHTML = html; } // leave it alone while nothing changes
+    if (this.coachHTML !== html) { el.innerHTML = html; this.coachHTML = html; el.parentElement.scrollTop = 0; this.coachMore(); } // leave it alone while nothing changes
   },
 };
