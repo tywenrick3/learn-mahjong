@@ -27,6 +27,15 @@ j = judged(v, 'e4d5'); assert(j.symbol === '✓' && /takes a knight for nothing/
 v = view('r3k3/8/8/1N6/8/8/5PPP/6K1 w - - 0 1');
 j = judged(v, 'b5c7'); assert(j && /attacks their (rook and king|king and rook)/.test(j.text), `a fork: ${j && j.text}`);
 
+const passing = view('3qkb1r/r1pnppp1/pp1p1n1p/3P4/4PB2/P1N4P/1PP2P1P/2RQKB1R b Kk - 0 9');
+j = C.trouble(passing, 'c7c5', look(passing), { score: 300, best: [{ m: 'd5c6', score: 300, line: ['d5c6'] }] }); assert(/^Their pawn on d5 can take your pawn on c5/.test(j), `a pawn taken in passing: ${j}`);
+const first = (fen, m, score, level = 1) => C.hint(view(fen), { best: [{ m, score }] }, level).text;
+assert(/takes something/.test(first('4k3/2p5/2p1P2p/2B2Pp1/6P1/4K2P/8/1q2R3 w - - 0 40', 'e1b1', S.MATE - 9)), 'taking a queen is not a quiet move');
+assert(!/wins you something/.test(first('r1b2rk1/1pqp3p/6pn/p3p3/PnQ5/2N1P3/1PP2PPP/2KR1B1R b - - 5 13', 'c7c4', 0)), 'trading queens wins nothing');
+assert(!/fair trade/.test(first('2b2rk1/3n1ppp/1p2p3/3p4/1q4n1/3PP3/P2NBP1P/4K2R b K - 1 18', 'g4f2', -100)), 'giving a knight for a pawn is not a fair trade');
+assert(!/into the game/.test(first('r4rk1/pppb1ppp/4pn2/3p1n2/3P4/P3P2P/P1P2PP1/R1NQKBR1 w Q - 2 12', 'c1b3', 0, 2)), 'a knight that has moved before');
+assert(/stops them giving checkmate/.test(first('6k1/5ppp/8/8/8/8/r4PPP/3R2K1 b - - 0 1', 'h7h6', 0, 2)), 'why a quiet move matters');
+
 // nudges say nothing about where; answers do
 const l = look(v), h1 = C.hint(v, l, 1), h2 = C.hint(v, l, 2);
 assert(/two things at once/.test(h1.text) && !/[a-h][1-8]/.test(h1.text) && !h1.cards, `a nudge: ${h1.text}`);

@@ -41,16 +41,24 @@ const coach = (() => {
     const risk = gain(p, z), after = loose(p, side), hit = [];
     for (let s = 0; s < 128; s++) { // what the moved piece now attacks that is worth attacking
       const q = p.b[s];
-      if (s & 0x88 || q * side >= 0 || !reaches(p, z, s)) continue;
-      const kind = Math.abs(q), free = !p.attacked(s, -side);
-      if (kind === KING || WORTH[kind] > WORTH[now] || (free && kind !== PAWN)) hit.push({ s, piece: kind });
+      if (s & 0x88 || q * side >= 0 || !reaches(p, z, s) || !free(p, z, s)) continue;
+      const kind = Math.abs(q), alone = !p.attacked(s, -side);
+      if (kind === KING || WORTH[kind] > WORTH[now] || (alone && kind !== PAWN)) hit.push({ s, piece: kind });
     }
     p.undo();
     const won = took ? WORTH[took] - risk : 0;
     return { m, san, piece, from: a, to: z, took, won, risk, check, mate, wasCheck, castles: k === B.CASTLE, becomes: B.becomes(m),
       fork: hit.length > 1 && risk <= 0 ? hit : [], hit: risk <= 0 ? hit : [],
       saved: before.filter(x => !after.some(y => y.s === (x.s === a ? z : x.s)) && !(x.s === a && risk > 0)), left: after,
-      wakes: (piece === KNIGHT || piece === BISHOP) && a >> 4 === untouched && z >> 4 !== untouched, middle: piece === PAWN && [51, 52, 67, 68].includes(z) };
+      wakes: a >> 4 === untouched && z >> 4 !== untouched && (piece === KNIGHT ? [1, 6] : piece === BISHOP ? [2, 5] : []).includes(a & 7), middle: piece === PAWN && [51, 52, 67, 68].includes(z) };
+  }
+  // Could the piece that has just moved to a really take on z, or is it holding back an attack on its own king?
+  function free(p, a, z) {
+    p.pass();
+    const m = p.moves(true).find(x => B.from(x) === a && B.to(x) === z), ok = Boolean(m) && p.make(m);
+    if (m) p.undo();
+    p.unpass();
+    return ok;
   }
   // Does the piece on a attack z?
   function reaches(p, a, z) {
@@ -59,6 +67,69 @@ const coach = (() => {
     for (const step of B.STEP[piece]) for (let q = a + step; !(q & 0x88); q += step) { if (q === z) return true; if (p.b[q] || piece === KNIGHT || piece === KING) break; }
     return false;
   }
+
+  // ---- what a move is for, when nothing is taken, saved or attacked ----
+  const passed = (p, ask) => { p.pass(); const x = ask(); p.unpass(); return x; };
+  const played = (p, m, ask) => { p.make(m); const x = ask(); p.undo(); return x; };
+  const canMate = p => p.legal().some(m => played(p, m, () => p.check() && !p.legal().length)); // with the next move
+  // How many squares a piece can go to
+  const room = (p, s) => { const look = () => p.moves().filter(m => B.from(m) === s).length; return p.b[s] * p.turn > 0 ? look() : passed(p, look); };
+  // No enemy pawn stands in front of this one, or beside the way ahead
+  function runs(p, s, side) {
+    for (let y = (s >> 4) - side; y >= 0 && y < 8; y -= side) for (const d of [-1, 0, 1]) { const q = y * 16 + (s & 7) + d; if (!(q & 0x88) && p.b[q] === -side) return false; }
+    return true;
+  }
+  const clear = (p, s, side) => { for (let y = 0; y < 8; y++) if (p.b[y * 16 + (s & 7)] === side) return false; return true; };
+  const edge = s => Math.max(Math.abs((s & 7) - 3.5), Math.abs((s >> 4) - 3.5)); // small in the middle
+  const EVERY = Array.from({ length: 128 }, (_, s) => s).filter(s => !(s & 0x88));
+  // Few pieces are left and they have no queen, so a king is safe to walk out
+  const thin = p => !p.b.includes(-QUEEN * p.turn) && EVERY.filter(s => Math.abs(p.b[s]) > PAWN && Math.abs(p.b[s]) < KING).length < 5;
+
+  // The first of these that is so, the most pressing first
+  function idea(p, f) {
+    const side = p.turn, { m, piece, from: a, to: z } = f;
+    if (!f.wasCheck && passed(p, () => canMate(p)) && !played(p, m, () => canMate(p))) return { is: 'guard' };
+    if (!f.check && played(p, m, () => !p.check() && passed(p, () => canMate(p)))) return { is: 'mating' };
+    const had = loose(p, -side), now = played(p, m, () => loose(p, -side)).filter(x => !had.some(y => y.s === x.s));
+    if (now.length) return { is: 'press', s: now[0].s };
+    if (!f.wasCheck) { // a move of theirs that would attack two things, and now would not
+      const theirs = passed(p, () => p.legal().map(B.write).filter(t => facts(p, t).fork.length));
+      if (theirs.length && !played(p, m, () => p.legal().map(B.write).some(t => facts(p, t).fork.length))) return { is: 'unfork', s: passed(p, () => B.from(p.read(theirs[0]))) };
+    }
+    if (piece === PAWN && runs(p, z, side)) return { is: 'runner' };
+    const ahead = z - 16 * side; // the next square up the board, where the pawn it stops would be
+    if (piece !== PAWN && p.b[ahead] === -side && runs(p, ahead, -side)) return { is: 'block', s: ahead };
+    if (piece === KING && thin(p) && edge(z) < edge(a)) return { is: 'walk' };
+    if (piece === ROOK && (a & 7) !== (z & 7) && clear(p, z, side) && clear(p, z, -side)) return { is: 'column' };
+    const freed = EVERY.filter(s => s !== a && s !== z && p.b[s] * side > PAWN && p.b[s] * side < KING).map(s => ({ s, more: played(p, m, () => room(p, s)) - room(p, s) })).sort((x, y) => y.more - x.more)[0];
+    if (piece > PAWN && piece < KING) { const before = room(p, a), has = played(p, m, () => room(p, z)); if (has - before > 2) return { is: 'room', had: before, has }; }
+    if (freed && freed.more > 2) return { is: 'way', s: freed.s };
+    return null;
+  }
+  const PURPOSE = {
+    guard: () => 'stops them giving checkmate',
+    mating: () => 'threatens checkmate',
+    press: (p, i) => `puts their ${name(p, i.s)} in danger`,
+    unfork: (p, i) => `stops their ${name(p, i.s)} attacking two of your pieces at once`,
+    runner: () => 'moves up a pawn that none of their pawns can stop',
+    block: (p, i) => `stands in the way of their ${name(p, i.s)}`,
+    walk: () => 'brings your king toward the middle, where it can help now that few pieces are left',
+    column: () => 'gives your rook a column with no pawns in the way',
+    way: (p, i) => `makes room for your ${name(p, i.s)}`,
+    room: (p, i) => `lets it reach ${i.has} squares instead of ${i.had}`,
+  };
+  const ASK = {
+    guard: 'They are threatening checkmate. How can you stop it?',
+    mating: 'One of your moves threatens checkmate. Where is their king short of room?',
+    press: 'You can put something of theirs in danger. What is poorly protected?',
+    unfork: 'What do they want to do next? One of their pieces could attack two of yours at once.',
+    runner: 'One of your pawns has none of their pawns in its way. Can it move up?',
+    block: 'One of their pawns has a clear run. Can something stand in its way?',
+    walk: 'Few pieces are left, so a king is safer in the open. Could yours help?',
+    column: 'Is there a column without any pawns? A rook would do well there.',
+    way: 'One of your pieces is short of room. Can you clear the way for it?',
+    room: 'One of your pieces could reach more squares from somewhere else. Which one?',
+  };
 
   // ---- the computer's play ----
   // A beginner sees some things and misses others. Long diagonals, knights and moves that go
@@ -131,19 +202,21 @@ const coach = (() => {
     if (!l.length && f.hit.length) l.push(f.hit[0].piece === KING ? 'gives check' : `attacks their ${name(p, f.hit[0].s)}`);
     if (!l.length && f.wakes) l.push(`brings your ${NAMES[f.piece]} into the game`);
     if (!l.length && f.middle) l.push('takes space in the middle of the board');
+    if (!l.length) { const i = idea(p, f); if (i) l.push(PURPOSE[i.is](p, i)); }
     return l.slice(0, 2).join(' and ');
   }
 
   // First a nudge, then the move itself
   function hint(v, look, level) {
-    const p = at(v), best = look.best[0], side = p.turn, f = facts(p, best.m), won = mated(best.score) && best.score * side > 0, danger = loose(p, side);
+    const p = at(v), best = look.best[0], side = p.turn, f = facts(p, best.m), won = mated(best.score) && best.score * side > 0, danger = loose(p, side), alone = p.legal().filter(m => p.b[B.from(m)] === f.piece * side).length < 2;
     if (level > 1) {
       const why = reasons(p, f), n = won ? movesTo(best.score) : 0;
-      return { title: capital(say(p, best.m)), cards: [B.narrow(f.from), B.narrow(f.to)], text: f.mate ? 'That is checkmate.' : `${why ? `It ${why}.` : f.wasCheck ? 'It gets your king out of check.' : `Your ${NAMES[f.piece]} has more to do there.`}${n > 1 ? ` It also leads to checkmate in ${n} moves.` : ''}` };
+      return { title: capital(say(p, best.m)), cards: [B.narrow(f.from), B.narrow(f.to)], text: f.mate ? 'That is checkmate.' : `${why ? `It ${why}.` : f.wasCheck ? (p.legal().length < 2 ? 'It is your only move.' : 'It gets your king out of check.') : `Your ${NAMES[f.piece]} has more to do there.`}${n > 1 ? ` It also leads to checkmate in ${n} moves.` : ''}` };
     }
+    let i;
     const text = f.mate ? 'You can win with this move. Look for a check that leaves the king nowhere to go.'
-      : won ? `You can force checkmate from here. ${f.check ? 'Start by looking at your checks.' : 'The first move is a quiet one.'}`
-      : f.wasCheck ? `Your king is in check. You can move it, put something in the way, or take the piece that attacks it. ${f.took ? 'One of those wins you something here.' : f.piece === KING ? 'Here the king itself should move.' : 'Here the king can stay where it is.'}`
+      : won ? `You can force checkmate from here. ${f.check ? 'Start by looking at your checks.' : f.took ? 'The first move takes something.' : 'The first move is a quiet one.'}`
+      : f.wasCheck ? `Your king is in check. You can move it, put something in the way, or take the piece that attacks it. ${f.took && f.won > 0 ? 'One of those wins you something here.' : f.piece === KING ? 'Here the king itself should move.' : 'Here the king can stay where it is.'}`
       : f.took && f.won > 0 ? 'One of their pieces can be taken for less than it is worth. Can you find it?'
       : f.fork.length ? `One of your pieces can attack two things at once. Try your ${f.piece === PAWN ? 'pawns' : `${NAMES[f.piece]}${count(p, f.piece * side) > 1 ? 's' : ''}`}.`
       : f.saved.length ? `They can win something of yours. Which of your pieces is in danger${danger.length > 1 ? ' most' : ''}?`
@@ -151,8 +224,11 @@ const coach = (() => {
       : f.becomes || (f.piece === PAWN && f.to >> 4 === (side > 0 ? 1 : 6)) ? 'One of your pawns is close to the far side.'
       : f.wakes ? 'Some of your pieces have not moved yet. Which one could come out?'
       : f.middle ? 'Who controls the middle of the board? One of your pawns could help there.'
-      : f.took ? 'There is a fair trade on the board. Would it help you?'
-      : f.hit.length ? `Can you attack something? Look at what your ${NAMES[f.piece]} could reach.`
+      : f.took && f.won === 0 ? 'There is a fair trade on the board. Would it help you?'
+      : f.hit.length && !alone ? `Can you attack something? Look at what your ${NAMES[f.piece]} could reach.`
+      : f.hit.length ? 'Can one of your pieces attack something of theirs?'
+      : (i = idea(p, f)) ? ASK[i.is]
+      : alone ? 'Which of your pieces is doing the least?'
       : `Look at your ${NAMES[f.piece]}${count(p, f.piece * side) > 1 ? 's' : ''}. Is there a better square?`;
     return { title: 'What to look for', text };
   }
@@ -177,14 +253,35 @@ const coach = (() => {
     if (mated(after.score) && after.score * side < 0) { const n = movesTo(after.score); return n === 1 ? 'They can give checkmate with their next move.' : `They can now force checkmate in ${n} moves.`; }
     if (mated(had.score) && had.score * side > 0) return movesTo(had.score) === 1 ? 'You had checkmate on the board.' : `You had a way to force checkmate in ${movesTo(had.score)} moves.`;
     p.make(f.m);
-    const r = facts(p, reply.m), target = name(p, r.to), by = name(p, r.from), was = r.took && Math.abs(p.b[r.to]);
+    const r = facts(p, reply.m), passing = r.took && !p.b[r.to], target = name(p, passing ? f.to : r.to), by = name(p, r.from), was = r.took && !passing; // a pawn taken in passing is not where the taker lands
     let t = '';
     if (r.took && r.won > 0) t = `Their ${by} can take your ${target}${r.risk > 0 ? `, which is worth more than what you take back` : was && !p.attacked(r.to, side) ? ', and nothing protects it' : ''}.${r.fork.length ? ` From there it attacks your ${list(r.fork.slice(0, 3).map(x => NAMES[x.piece]))}${r.fork.length > 1 ? ' at once' : ''}.` : ''}`;
     else if (r.fork.length) t = `Their ${by} can go to ${sq(r.to)} and attack your ${list(r.fork.slice(0, 3).map(x => NAMES[x.piece]))} at once.`;
     else if (f.left.length) t = `Your ${name(p, f.left[0].s)} is in danger.`;
+    const next = t ? '' : answer(p, r, by, reply.line);
     p.undo();
     if (missed.took && missed.won > 0 && (!t || missed.won >= 3) && had.m !== text && missed.to !== f.to) return t && f.left.length ? t : 'You could have won something here.';
-    return t || (missed.fork.length ? 'You had a move that attacked two things at once.' : missed.saved.length ? `Your ${name(p, missed.saved[0].s)} needed help first.` : 'It lets them have the easier game.');
+    return t || (missed.fork.length ? 'You had a move that attacked two things at once.' : missed.saved.length ? `Your ${name(p, missed.saved[0].s)} needed help first.` : next || (idea(p, missed)?.is === 'mating' ? 'You had a move that threatened checkmate.' : 'It lets them have the easier game.'));
+  }
+  // What their best answer does, when it takes nothing at once
+  function answer(p, r, by, line) {
+    const lost = worth(p, line), i = idea(p, r);
+    if (i && i.is === 'mating') return `Their ${by} can go to ${sq(r.to)} and threaten checkmate.`;
+    if (lost > 0) return `Over the next few moves they can win ${lost < 2 ? 'a pawn' : `about ${lost} points`}.`;
+    if (r.hit.length && r.hit[0].piece !== KING) return `Their ${by} can go to ${sq(r.to)} and attack your ${name(p, r.hit[0].s)}.`;
+    if (i && i.is === 'press') return `Their ${by} can go to ${sq(r.to)} and put your ${name(p, i.s)} in danger.`;
+    return i && i.is === 'runner' ? `Their ${by} can move up, and none of your pawns can stop it.` : '';
+  }
+  // What the side to move comes out ahead by over the next few moves, in pawns, if both play their best
+  function worth(p, line) {
+    const side = p.turn, sum = () => EVERY.reduce((n, s) => n + Math.sign(p.b[s]) * side * (Math.abs(p.b[s]) === KING ? 0 : WORTH[Math.abs(p.b[s])]), 0), start = sum();
+    let n = 0;
+    for (const t of line.slice(0, 8)) { const m = p.read(t); if (!m) break; p.make(m); n++; }
+    // whoever is to move may still have something to take, so count that too
+    const last = sum() - start, hanging = Math.max(0, ...EVERY.filter(s => p.b[s] * p.turn < 0 && Math.abs(p.b[s]) !== KING).map(s => gain(p, s)));
+    const kept = last - (p.turn === side ? 0 : hanging);
+    while (n--) p.undo();
+    return kept;
   }
 
   // What to say after a move, from a look before it and one after. Null when there is nothing to add.

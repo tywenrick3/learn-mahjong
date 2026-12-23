@@ -1,0 +1,50 @@
+{
+  "practice": {
+    "nudge": {
+      "true": 100,
+      "specific": 92,
+      "secret": 100,
+      "plain": 100,
+      "all": 92
+    },
+    "answer": {
+      "true": 100,
+      "specific": 91,
+      "secret": 100,
+      "plain": 100,
+      "all": 91
+    },
+    "comment": {
+      "true": 100,
+      "specific": 97,
+      "secret": 100,
+      "plain": 100,
+      "all": 97
+    },
+    "all": 93
+  },
+  "kept": {
+    "nudge": {
+      "true": 100,
+      "specific": 90,
+      "secret": 100,
+      "plain": 100,
+      "all": 90
+    },
+    "answer": {
+      "true": 100,
+      "specific": 89,
+      "secret": 100,
+      "plain": 100,
+      "all": 89
+    },
+    "comment": {
+      "true": 100,
+      "specific": 97,
+      "secret": 100,
+      "plain": 100,
+      "all": 97
+    },
+    "all": 92
+  }
+}
