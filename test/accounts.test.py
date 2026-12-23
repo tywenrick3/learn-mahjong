@@ -151,6 +151,9 @@ with tempfile.TemporaryDirectory() as d:
     ok(b.headers['Cache-Control'] == 'no-store' and b.ask('/api/stats')[1]['key'] is False and x.ask('/api/stats', **key)[1]['key'] is True, 'or by link')
     y = Browser(port); y.ask('/api/me/code', {'email': 'rude@example.com'}); y.ask('/api/me/in', {'code': code()}); y.ask('/api/me/new', P(name='Rude', username='rude1'))
     ok('owner' not in y.ask('/api/me/')[1]['me'] and y.ask('/api/stats')[0] == 404 and y.ask('/api/owner/remove', {'username': 'Ana42'})[0] == 404, 'somebody else is not the owner')
+    ok(y.ask('/api/owner/claim', {}, **key) == (409, {'error': 'claimed'}) and b.ask('/api/owner/claim', {}, **key)[0] == 200, 'the link cannot make a second owner')
+    ok(all(z.ask(f'/api/owner/{w}', {'username': 'Ana42', 'text': ''}, **key)[0] == 404 for z in (x, y) for w in ('find', 'rename', 'remove')) and b.ask('/api/me/')[1]['me']['name'] == 'Anna', 'and does nothing to accounts')
+    ok(x.ask('/api/stats', **key)[1]['owner'] is False and b.ask('/api/stats')[1]['owner'] is True, 'the page knows which it is')
     f = b.ask('/api/owner/find', {'text': '@RU'})[1]['people']
     ok([p['username'] for p in f] == ['rude1'] and 'mail' not in f[0] and len(b.ask('/api/owner/find', {})[1]['people']) == 2 and b.ask('/api/owner/find', {'text': '*'})[1]['people'] == [], 'finding accounts')
     r = b.ask('/api/owner/rename', {'username': 'RUDE1'})[1]['username']

@@ -272,10 +272,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.private = True
         key = self.has_key()
         try:
-            owner = key or bool(desk and desk.owner(self))
+            owner = bool(desk and desk.owner(self))
         except sqlite3.Error:
             owner = False
-        if not stats or not owner:
+        if not stats or not (key or owner):
             return self.reply(404, {'error': 'not found'})
         with lock:
             tables = {'open': len(rooms), 'people': sum(len(r['peers']) for r in rooms.values()), 'most': MAX_ROOMS}
@@ -283,7 +283,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             accounts = desk.accounts.report() if desk else None
         except sqlite3.Error:
             accounts = None
-        self.reply(200, {**stats.report(), 'accounts': accounts, 'key': key, 'tables': tables, 'machine': tablesense_stats.machine(), 'started': int(started)})
+        self.reply(200, {**stats.report(), 'accounts': accounts, 'key': key, 'owner': owner, 'tables': tables, 'machine': tablesense_stats.machine(), 'started': int(started)})
 
     def note(self):
         try:

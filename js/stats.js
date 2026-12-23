@@ -76,7 +76,7 @@
         ${sheet('Do they come back?', back, weeks.length ? 'Within seven days of their first visit.' : 'The first answer comes about a week after counting starts.')}
         ${!a ? '' : `${sheet('Accounts', numbers([['in all', a.all], ['here in the last 7 days', a.week], ['made in the last 30 days', a.steps.made], ['deleted in the last 30 days', a.steps.left]]) + chart('made', a.days, 'made', made) + '<p class="st-told"></p>')}
         ${sheet('Making an account', facts([step('Asked for a code', a.steps.asked), step('Typed the right one', a.steps.new + a.steps.back, a.steps.asked), ['Of those, people with an account already', a.steps.back.toLocaleString()], ['And new people', a.steps.new.toLocaleString()], ['New people who finished their account', a.steps.made.toLocaleString(), a.steps.new ? `${percent(Math.min(1, a.steps.made / a.steps.new))} of them` : '']]), 'The last 30 days.')}
-        ${sheet('Look after accounts', `<form class="st-find" data-find><label for="find">Username</label><div><input id="find" maxlength="21" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="${plain(page.find)}"><button class="lk-btn primary">Find</button></div></form><div id="found" aria-live="polite">${found()}</div>`, 'Type the beginning of a username, or leave it empty for the newest accounts.')}`}`;
+        ${!s.owner ? sheet('Look after accounts', '', 'Only your own account can do this. Open this page from it.') : sheet('Look after accounts', `<form class="st-find" data-find><label for="find">Username</label><div><input id="find" maxlength="21" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="${plain(page.find)}"><button class="lk-btn primary">Find</button></div></form><div id="found" aria-live="polite">${found()}</div>`, 'Type the beginning of a username, or leave it empty for the newest accounts.')}`}`;
     },
     games(s) {
       const rows = Object.entries(s.games).map(([g, n]) => ({ g, solo: n.solo || 0, friend: n.friend || 0, end: n.end || 0, learn: n.learn || 0 })).map(r => ({ ...r, all: r.solo + r.friend })).sort((a, b) => b.all - a.all);
@@ -103,7 +103,7 @@
           ${m.heat === undefined ? '' : row('Temperature, slows down at 80 °C', `${m.heat} °C`, m.heat / 80)}
           ${row('Storage', percent(m.disk), m.disk)}</ul>`)}
         <div class="st-foot"><p class="st-note">Visits from your home internet are not counted, and neither are automated tests. A visitor is one browser, so a phone and a laptop count as two. Someone who clears their browser's storage counts again.</p>
-          <label class="st-me"><input type="checkbox" id="me" ${off ? 'checked' : ''}> Leave this browser out everywhere</label>${s.key && signedIn ? '<button type="button" class="lk-btn" data-do="claim">Let my account open this page</button>' : ''}</div>`;
+          <label class="st-me"><input type="checkbox" id="me" ${off ? 'checked' : ''}> Leave this browser out everywhere</label>${s.key && signedIn && s.accounts && !s.accounts.claimed ? '<button type="button" class="lk-btn" data-do="claim">Let my account open this page</button>' : ''}</div>`;
     },
   };
 
@@ -125,7 +125,7 @@
     const r = await fetch(`/api/owner/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify(body) }).catch(() => null);
     if (r && r.ok) return r.json();
     const why = r ? (await r.json().catch(() => ({}))).error : '';
-    await lake.tell(why === 'out' ? 'Sign in first, then open this page with the private link again.' : why === 'nobody' ? 'That account is not there any more.' : 'That did not work. Try again in a moment.');
+    await lake.tell(why === 'out' ? 'Sign in first, then open this page with the private link again.' : why === 'claimed' ? 'Another account opens this page already.' : why === 'nobody' ? 'That account is not there any more.' : 'That did not work. Try again in a moment.');
     return null;
   }
   async function find(focus) {
@@ -137,7 +137,7 @@
     if (focus && document.getElementById('find')) document.getElementById('find').focus();
   }
   const DO = {
-    async claim() { if (await manage('claim', {})) await lake.tell('Done. Your page now has a button that opens this one.'); },
+    async claim() { if (await manage('claim', {})) { look(); await lake.tell('Done. Your page now has a button that opens this one.'); } },
     async rename(who) { if (await lake.ask({ title: `Take away the name @${who}?`, text: 'They become “Player” with a made-up username, and can choose another.', yes: 'Take it away', no: 'Leave it' }) && await manage('rename', { username: who })) find(true); },
     async remove(who) { if (await lake.ask({ title: `Remove @${who}?`, text: 'Their account and everything saved with it will be deleted for good.', yes: 'Remove the account', no: 'Keep it' }) && await manage('remove', { username: who })) find(true); },
   };

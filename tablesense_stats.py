@@ -90,7 +90,7 @@ class Stats:
         text = ' '.join(''.join(c if c.isprintable() else ' ' for c in text).split())[:160]
         place = place if isinstance(place, str) and PLACE_RE.fullmatch(place) else ''
         version = version if isinstance(version, str) and VERSION_RE.fullmatch(version) else ''
-        page = f'{game} {page}' if game in GAMES else page
+        page, by = f'{game} {page}' if game in GAMES else page, browser(agent)
         with self.lock:
             if self.crowded():
                 return False
@@ -99,7 +99,7 @@ class Stats:
                 return False
             self.db.execute('DELETE FROM problems WHERE day < ?', (self.day(KEEP_PROBLEMS),))
             self.db.execute('INSERT INTO problems VALUES (?, ?, ?, ?, ?, ?, 1, ?) ON CONFLICT DO UPDATE SET n = n + 1, at = excluded.at',
-                            (today, text, place, page, browser(agent), version, int(now)))
+                            (today, text, place, page, by, version, int(now)))
             self.save(now)
         return True
 
@@ -249,12 +249,13 @@ class Stats:
 
 def browser(agent):
     """'Safari 17 on iPhone': enough to try the same thing, and no more."""
+    agent = agent[:300]  # whatever a visitor sends: never search through much of it
     on = next((name for sign, name in (('iPhone', 'iPhone'), ('iPad', 'iPad'), ('Android', 'Android'), ('Windows', 'Windows'), ('CrOS', 'ChromeOS'), ('Macintosh', 'Mac'), ('Linux', 'Linux')) if sign in agent), 'something else')
-    for name, sign in (('Edge', r'Edg(?:A|iOS)?/(\d+)'), ('Samsung Internet', r'SamsungBrowser/(\d+)'), ('Opera', r'OPR/(\d+)'), ('Firefox', r'(?:Firefox|FxiOS)/(\d+)'),
-                       ('Chrome', r'(?:Chrome|CriOS)/(\d+)'), ('Safari', r'Version/(\d+)[\d.]* .*Safari')):
+    for name, sign in (('Edge', r'Edg(?:A|iOS)?/(\d{1,4})'), ('Samsung Internet', r'SamsungBrowser/(\d{1,4})'), ('Opera', r'OPR/(\d{1,4})'), ('Firefox', r'(?:Firefox|FxiOS)/(\d{1,4})'),
+                       ('Chrome', r'(?:Chrome|CriOS)/(\d{1,4})'), *([('Safari', r'Version/(\d{1,4})')] if 'Safari' in agent else [])):
         m = re.search(sign, agent)
         if m:
-            return f'{name} {m[1][:4]} on {on}'
+            return f'{name} {m[1]} on {on}'
     return f'A browser on {on}'
 
 

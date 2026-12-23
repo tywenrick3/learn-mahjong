@@ -322,9 +322,11 @@ class Accounts:
         return bool(person and self.db.execute('SELECT 1 FROM owner WHERE person = ?', (person,)).fetchone())
 
     def claim(self, person):
+        """The first to ask, with the private link, is the owner. After that the link cannot change it."""
         with self.lock, self.db:
-            self.db.execute('DELETE FROM owner')
-            self.db.execute('INSERT INTO owner VALUES (?)', (person,))
+            self.db.execute('INSERT INTO owner SELECT ? WHERE NOT EXISTS (SELECT 1 FROM owner)', (person,))
+            if not self.owns(person):
+                raise Refused('claimed', 409)
 
     def find(self, text):
         """Accounts whose username begins like this, or the newest."""
@@ -365,6 +367,7 @@ class Accounts:
             sent = q('SELECT n FROM mails WHERE day = ?', int(now // DAY))
             return {
                 'all': q('SELECT COUNT(*) FROM people')[0][0],
+                'claimed': bool(q('SELECT 1 FROM owner')),
                 'week': q('SELECT COUNT(DISTINCT person) FROM sessions WHERE seen > ?', int(now - 7 * DAY))[0][0],
                 'days': [{'day': d, 'made': made.get(d, 0)} for d in (self.day(i) for i in range(days - 1, -1, -1))],
                 'steps': {k: sums.get(k, 0) for k in ('asked', 'new', 'back', 'made', 'left')},
@@ -432,9 +435,10 @@ class Desk:
         return bool(person and (self.accounts.me(person) or {}).get('owner'))
 
     def manage(self, h, what, key):
-        """Requests to /api/owner/. key: whether the private link was used."""
+        """Requests to /api/owner/. key: whether the private link was used. The link shows the
+        numbers and names the owner once; only the owner's own account may touch other accounts."""
         m, a = self.read(h), self.accounts
-        if not key and not self.owner(h):
+        if not self.owner(h) and not (key and what == 'claim'):
             raise Refused('not found', 404)
         if what == 'claim':  # let the account signed in here open the page; only with the private link
             person = self.person(h)

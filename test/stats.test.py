@@ -63,6 +63,7 @@ with tempfile.TemporaryDirectory() as d:
     s.close()
 UA = {'Chrome 120 on Android': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36', 'Edge 121 on Windows': 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36 Edg/121.0', 'Firefox 130 on Mac': 'Mozilla/5.0 (Macintosh; rv:130.0) Gecko/20100101 Firefox/130.0', 'Chrome 119 on iPhone': 'Mozilla/5.0 (iPhone; CPU) AppleWebKit/605.1.15 CriOS/119.0 Mobile Safari/604.1', 'A browser on something else': ''}
 ok(all(T.browser(v) == k for k, v in UA.items()), 'browsers by name')
+t0 = time.time(); [T.browser(a) for a in ('Version/1 ' * 6500, 'Version/' + '1' * 65000, 'Chrome/' * 9000, 'Safari Version/1 ' * 4000)]; ok(time.time() - t0 < .05, 'an enormous browser name takes no time')
 h = T.Home(lambda ip: ip[:7]); h.ask = lambda family: '203.0.113.9' if family == 2 else (_ for _ in ()).throw(OSError())
 h.look(); ok(h.has('203.0.1') and not h.has('8.8.8.8'), 'our own connection')
 ok(T.open_stats('/nowhere/at/all') is None, 'no folder, no counting')
