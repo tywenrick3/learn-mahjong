@@ -41,8 +41,7 @@ const ui = {
     $('help').value = lake.help(prefs);
     $('cube').checked = prefs.cube === true;
     const keep = () => store.set('ts-bg-prefs', { level: $('level').value, coach: $('help').value, cube: $('cube').checked });
-    $('cube').addEventListener('change', () => { keep(); this.useCube($('cube').checked); });
-    $('level').addEventListener('change', keep);
+    for (const id of ['cube', 'level']) $(id).addEventListener('change', keep);
     $('help').addEventListener('change', () => { keep(); this.nudged = this.hint = null; if (this.advice && !this.advice.news) this.advice = null; this.render(); });
     sfx.box($('sound'), 'place');
     const toBoard = e => { const r = $('over').getBoundingClientRect(), k = 1020 / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }; };
@@ -53,7 +52,6 @@ const ui = {
       drop: (i, to, at) => this.move(i, to, at),
     });
     $('board').addEventListener('pointerdown', () => dice.skip());
-    $('new-game').addEventListener('click', () => this.startOver());
     window.addEventListener('pointerdown', () => { this.keys = false; });
     $('board').addEventListener('click', e => this.tap(e.target.closest('.hit[role], .grab')));
     $('board').addEventListener('keydown', e => {
@@ -83,25 +81,23 @@ const ui = {
     else this.newGame();
   },
 
+  // New game beside the board: who you play, and with the cube or without, on one card
   async startOver() {
-    const g = this.game, left = [pipCount(g.board(0)), opponentPipCount(g.board(0))];
-    if (g.phase !== 'over' && (g.record.length || g.steps.length)
-      && !await lake.ask({ title: 'Start a new game?', text: `You have ${left[0]} still to travel and the computer has ${left[1]}. This game will be lost.`, yes: 'Start a new game', no: 'Keep playing' })) return;
-    this.newGame();
+    const g = this.game, left = [pipCount(g.board(0)), opponentPipCount(g.board(0))], on = g.phase !== 'over' && (g.record.length || g.steps.length);
+    const got = await newgame.ask({ name: store.get('ts-name'), named: Boolean(net.account && net.account()), lost: on ? `You have ${left[0]} still to travel and the computer has ${left[1]}. This game will be lost.` : '' });
+    if (!got) return;
+    if (!got.friend) return this.newGame();
+    friends.invite(); // the card that opens a table, already filled in
+    if ($('friend-name')) $('friend-name').value = got.name;
+    $('invite').querySelector('form').requestSubmit();
   },
 
-  newGame() { counting.fresh(); this.open(new BackgammonGame({ cubed: $('cube').checked }), true); },
-
-  // Bring the cube to this game, or put it away, unless it has been turned already
-  useCube(on) {
-    const g = this.game;
-    if (this.table || this.hold || g.phase === 'over') return;
-    if (g.doubles.length) this.advice = { news: true, title: 'From the next game', text: 'This game has already been doubled, so the cube stays until this game is over.' };
-    else {
-      g.cubed = on;
-      this.advice = on ? { news: true, title: 'The doubling cube', text: 'The cube beside the board shows what the game is worth. Before you roll, you can offer to double. The other side plays on for twice as much, or gives up the game. Whoever takes a double keeps the cube, and only they can double next.' } : null;
-      this.save();
-    }
+  newGame() {
+    const cubed = $('cube').checked, first = cubed && this.game && !this.game.cubed;
+    counting.fresh();
+    this.open(new BackgammonGame({ cubed }), true);
+    if (!first) return;
+    this.advice = { news: true, title: 'The doubling cube', text: 'The cube beside the board shows what the game is worth. Before you roll, you can offer to double. The other side plays on for twice as much, or gives up the game. Whoever takes a double keeps the cube, and only they can double next.' };
     this.render();
   },
 

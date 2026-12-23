@@ -154,6 +154,8 @@ const goGame = {
     return l;
   },
 
+  standing() { return [['Give up', () => shell.giveUp(), false, false, true]]; }, // beside the board where there is room, see controls.css
+
   // ---- what happened ----
   told(e, v) {
     const mine = e.seat === v.me, who = mine ? 'You' : shell.them(), s = mine ? '' : 's', spot = p => Number.isInteger(p) && p >= 0 && p < v.board.length;

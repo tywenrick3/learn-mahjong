@@ -1,0 +1,39 @@
+/* controls.css — what stands beside every table: New game, Settings, and the way to your past
+   games, all as wide as the coach's paper. The card that New game opens is here too (js/newgame.js) */
+.ctl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.ctl > .lk-btn { width: 100%; }
+.ctl-new { background: var(--text); color: var(--page); border-color: var(--text); }
+.ctl-list { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1.5px solid var(--line); }
+.ctl-line, .ctl-list summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 6px 6px 6px 0; font: 700 1rem/1.3 var(--body); text-align: left; color: var(--text); text-decoration: none; background: none; border: 0; border-bottom: 1.5px solid var(--line); cursor: pointer; }
+.ctl-list summary { list-style: none; } .ctl-list summary::-webkit-details-marker { display: none; }
+:is(.ctl-line, .ctl-list summary)::after { content: ''; flex: none; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.ctl-list summary::after { transform: translateY(-3px) rotate(45deg); } .ctl-list [open] > summary::after { transform: translateY(2px) rotate(225deg); }
+button.ctl-line::after { display: none; } /* it does something, and leads nowhere */
+@media (hover: hover) { :is(.ctl-line, .ctl-list summary):hover { text-decoration: underline; text-underline-offset: 4px; } }
+
+/* a setting: its name on the left, the choice at the right edge */
+.ctl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; border-bottom: 1.5px solid var(--line); cursor: pointer; }
+.ctl-row select { flex: 0 1 206px; min-width: 0; } .ctl-row input[type=checkbox] { width: 24px; height: 24px; }
+.ctl-row.off { opacity: .55; cursor: default; }
+.ctl-row.away, .ctl-name[hidden] { display: none; }
+
+/* on a phone the strip has no room for giving up, so it is in the list there, and only there */
+.ctl-phone { display: none; }
+@media (max-width: 560px), (max-height: 480px) { .ctl-phone { display: flex; } #actions .wide { display: none; } }
+:is(.dl-main:has(#over > *), .inviting) .ctl-phone { display: none; }
+
+.ctl-card h2 { margin-bottom: 14px; } .ctl-card .ctl-row select { flex: 0 0 min(206px, 60%); }
+.ctl-card form { display: block; margin: 0; } .ctl-card p { margin: 0 0 14px; } .ctl-card p:empty { display: none; }
+.ctl-who { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 14px; padding: 0; border: 2px solid var(--text); border-radius: var(--round); }
+.ctl-who label { position: relative; display: grid; place-items: center; min-height: 44px; padding: 4px 8px; font-weight: 700; text-align: center; cursor: pointer; }
+.ctl-who input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ctl-who label:has(:checked) { background: var(--text); color: var(--paper); }
+.ctl-who label:has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 3px; }
+.ctl-who .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ctl-rows:has(> :not(.away)) { border-top: 1.5px solid var(--line); margin-bottom: 18px; }
+.ctl-name { display: grid; gap: 4px; margin-bottom: 18px; font-weight: 700; } .ctl-rows:empty { display: none; }
+.ctl-name input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; font: 400 1rem var(--body); color: #22304a; background: #fff; border: 2px solid #4f5b70; border-radius: var(--round); }
+.ctl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .ctl-two .lk-btn { padding-inline: 8px; }
+
+/* a phone held sideways: a narrow column, so a choice goes under its name */
+@media (max-height: 480px) and (min-width: 561px) { .ctl { gap: 10px; } .ctl .ctl-row:has(select) { flex-wrap: wrap; gap: 0 10px; padding: 6px 0 8px; } .ctl .ctl-row select { flex: 1 1 100%; padding-inline: 9px; font-size: .92rem; } .ctl-card { padding: 14px 22px; } .ctl-card h2 { margin-bottom: 8px; } .ctl-card .ctl-row { min-height: 48px; } }

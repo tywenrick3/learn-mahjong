@@ -105,15 +105,15 @@ const mp = {
   },
   async newGame() {
     const v = ui.state, begun = v && !v.gameOver && (v.roundNum > 1 || v.players[0].discards.length);
-    if (begun && !await lake.ask({ title: 'Start a new game?', text: `You are in round ${v.roundNum} of ${v.rounds}. This game will be lost.`, yes: 'Start a new game', no: 'Keep playing' })) return;
-    this.solo(true);
-  },
-  // From your own game to the start screen, with the game kept for later
-  friends() {
-    ui.putAway();
+    const got = await newgame.ask({ many: true, name: kept.name(), named: Boolean(net.account && net.account()), lost: begun ? `You are in round ${v.roundNum} of ${v.rounds}. This game will be lost.` : '' });
+    if (!got) return;
+    if (!got.friend) return this.solo(true);
+    if (got.name) kept.keepName(cleanName(got.name) || 'Player');
+    ui.putAway(); // your own game is kept for later
     this.mode = 'menu';
     this.showTable(false);
-    this.render();
+    this.render(); // its name box has your name now
+    this.create();
   },
 
   create() {

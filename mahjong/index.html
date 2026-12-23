@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="../css/lake.css">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/strip.css">
+  <link rel="stylesheet" href="../css/controls.css">
   <link rel="stylesheet" href="../css/heron.css">
   <script src="../js/lake.js"></script>
   <script src="../js/pictures.js"></script>
@@ -42,13 +43,15 @@
           <div id="coach-says" aria-live="polite"></div>
           <button type="button" id="coach-more" hidden>More</button>
         </section>
-        <div class="settings">
-          <label class="solo">Coach <select id="help"><option value="comments">Comments and hints</option><option value="quiet">Only when I ask</option><option value="off">Off</option></select></label>
-          <label><input type="checkbox" id="sound-toggle"> Sound</label>
-          <div class="table-buttons">
-            <button type="button" class="lk-btn solo" data-mp="newGame">New game</button>
-            <button type="button" class="lk-btn solo" data-mp="friends">Play with friends</button>
-            <button type="button" class="lk-btn friends" data-mp="leave">Leave the table</button>
+        <div class="settings ctl">
+          <button type="button" class="lk-btn ctl-new solo" data-mp="newGame">New game</button>
+          <button type="button" class="lk-btn friends" data-mp="leave">Leave the table</button>
+          <div class="ctl-list">
+            <details>
+              <summary>Settings</summary>
+              <label class="ctl-row solo">Coach <select id="help"><option value="comments">Comments and hints</option><option value="quiet">Only when I ask</option><option value="off">Off</option></select></label>
+              <label class="ctl-row">Sound <input type="checkbox" id="sound-toggle"></label>
+            </details>
           </div>
         </div>
         <section class="panel log-panel">
@@ -66,6 +69,7 @@
   <script src="../js/ending.js"></script>
   <script src="../js/heron.js"></script>
   <script src="../js/strip.js"></script>
+  <script src="../js/newgame.js"></script>
   <script src="../js/motion.js"></script>
   <script src="js/think.js"></script>
   <script src="../js/coach.js"></script>

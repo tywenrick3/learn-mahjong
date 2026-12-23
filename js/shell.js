@@ -186,10 +186,15 @@ const shell = {
     if (!t || !t.s || again || !game.rules.over(t.s)) return t;
     try { return game.covering && t.counted !== t.n && game.covering(game.rules.view(t.s, 0)) ? t : null; } catch (err) { return null; }
   },
+  // New game beside the table: who you play and by what rules, on one card
   async newGame() {
-    const { t } = this.duel;
-    if (t.n && !this.game.rules.over(t.s) && !await lake.ask({ title: 'Start a new game?', text: this.game.lost ? this.game.lost(t.s) : `You have ${t.s.scores[0]} and the computer has ${t.s.scores[1]}. This game will be lost.`, yes: 'Start a new game', no: 'Keep playing' })) return;
-    this.solo(true);
+    const { t } = this.duel, { game } = this, on = t.n && !game.rules.over(t.s);
+    const got = await newgame.ask({ many: Boolean(game.party), name: store.get('ts-name'), named: Boolean(net.account && net.account()), lost: !on ? '' : game.lost ? game.lost(t.s) : `You have ${t.s.scores[0]} and the computer has ${t.s.scores[1]}. This game will be lost.` });
+    if (!got) return;
+    if (!got.friend) return this.solo(true);
+    this.invite(); // the card that opens a table, already filled in
+    if ($('friend-name')) $('friend-name').value = got.name;
+    $('invite').querySelector('form').requestSubmit();
   },
   open(duel) {
     this.run++;
@@ -320,7 +325,7 @@ const shell = {
     if (!this.pressed) {
       let buttons = still ? game.actions(v, this) : theirs && !this.busy && game.anytime && duel.net && duel.open ? game.anytime(v) : [];
       if (game.standing && !this.hold && v.phase !== 'over') buttons = [...buttons, ...game.standing(v)];
-      const html = buttons.map(([label, , primary, off], i) => `<button type="button" class="lk-btn ${primary ? 'primary' : ''}" data-act="${i}" ${off ? 'disabled' : ''}>${label}</button>`).join('');
+      const html = buttons.map(([label, , primary, off, wide], i) => `<button type="button" class="lk-btn ${primary ? 'primary' : ''}${wide ? ' wide' : ''}" data-act="${i}" ${off ? 'disabled' : ''}>${label}</button>`).join('');
       this.buttons = buttons;
       if ($('actions').dataset.html !== html) { $('actions').innerHTML = html; $('actions').dataset.html = html; }
     }
@@ -471,7 +476,7 @@ const shell = {
     history.replaceState(null, '', location.pathname);
     this.invitation(null);
     this.solo();
-    const again = document.querySelector('[data-do="invite"]');
+    const again = document.querySelector('.ctl-new');
     if (again && document.activeElement === document.body) again.focus({ preventScroll: true });
   },
 

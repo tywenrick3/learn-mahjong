@@ -99,6 +99,8 @@ const chessGame = {
     return [['Take back', () => { this.reset(); shell.rewind(chess.back(shell.duel.t.s, 2)); }, false, v.moves.length < 2]];
   },
 
+  standing(v) { return this.rise ? [] : [['Give up', () => shell.giveUp(), false, false, true]]; }, // beside the board where there is room, see controls.css
+
   // ---- what happened ----
   told(e, v) {
     const mine = e.seat === v.me, who = mine ? 'You' : shell.them(), s = mine ? '' : 's';

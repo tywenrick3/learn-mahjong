@@ -293,8 +293,6 @@ button.tile { cursor: pointer; }
 @media (min-width: 1121px) and (min-height: 481px) { #coach { min-height: 270px; } } /* room for a comment and the tiles you wait for, so that what is below stays put */
 .said { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .said:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
-.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: start; align-content: start; }
-.settings label { display: flex; align-items: center; gap: 10px; min-height: 32px; max-width: 100%; }
 .inline-tile .tile { --tw: 24px; margin: 0 2px; vertical-align: middle; }
 .waits { display: flex; flex-wrap: wrap; gap: 10px; }
 .wait { display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -307,8 +305,7 @@ button.tile { cursor: pointer; }
 .log-line:first-child { color: var(--text); font-weight: 700; }
 .log-line:last-child { border-bottom: 0; }
 
-.table-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 10px; }
-body:not(.with-friend) .table-buttons .friends, .with-friend .settings .solo { display: none; }
+body:not(.with-friend) .settings .friends, .with-friend .settings .solo { display: none; }
 .result-card h3 { font: 700 1.25rem/1.25 var(--head); margin-bottom: 6px; }
 .result:has(.final) { position: fixed; z-index: 10; } /* the end of the game has the page to itself */
 .final { list-style: none; padding: 0; margin-bottom: 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 12px; font-variant-numeric: tabular-nums; }

@@ -65,7 +65,7 @@ const friends = {
     history.replaceState(null, '', location.pathname);
     this.show(null);
     ui.solo();
-    const again = document.querySelector('[data-do="invite"]');
+    const again = document.querySelector('.ctl-new');
     if (again && document.activeElement === document.body) again.focus({ preventScroll: true });
   },
 

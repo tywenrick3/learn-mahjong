@@ -71,7 +71,7 @@ const LESSONS = (() => {
         table: table('9S', 14, '7C 9C, 7H'), them: cards('6H TD QC KD'), transfer: true, rows: [hand('7D JC KS AH')], options: ['Yes, it is the same rank', 'No, it is too late'], answer: 1, why: 'Once you beat a card you are defending until the attack is over.' },
       { title: 'Two at once', text: 'In this version you may also start an attack with several cards of one rank. Tap two cards you could play together.',
         table: table('9S', 14, '', 0), them: cards('6H TD QC 9D 7H AC'), transfer: true, ...pick('8C 8H JC KD', 2), goal: p => D.rank(p[0]) === D.rank(p[1]), ok: 'They have to answer both eights.', no: 'Those are different ranks.' },
-      { title: 'How to switch it on', text: 'Tick “Allow passing an attack on” beside the table. It is off to begin with, so you can get used to the plain game first. With three or four players, the attack goes on to the next player instead of back.', table: table('9S', 14, '7C, 7D'), rows: [hand('JC KS AH')] },
+      { title: 'How to switch it on', text: 'Choose New game and tick “Pass an attack on”. It is off to begin with, so you can get used to the plain game first. With three or four players, the attack goes on to the next player instead of back.', table: table('9S', 14, '7C, 7D'), rows: [hand('JC KS AH')] },
     ] },
     { title: 'What to save', steps: [
       { title: 'Is it worth an ace?', text: 'It is early in the game. They attack with the ten of spades, and the only card you have that beats it is the ace of trumps. What is better?',
@@ -98,7 +98,7 @@ const LESSONS = (() => {
         seats: seats('Vera 6, Misha 5 attacks, Olya 5 defends'), table: table('9H', 12, '8S TS'), rows: [hand('8D TC QC KD AH')], options: ['Vera', 'Misha', 'You'], answer: 2, why: 'Olya would attack the next player round, and that is you. Adding your eight gives Olya one more card to beat, and if Olya takes the cards, you attack next.' },
       { title: 'Players who are out', text: 'The deck is gone and Vera has run out of cards, so Vera cannot be the fool. It is your attack. Who do you attack?',
         seats: seats('Vera 0, Misha 3, Olya 4'), table: table('9H', 0, '', 0), rows: [hand('9C KD')], options: ['Vera', 'Misha', 'Olya'], answer: 1, why: 'Anyone who is out is passed over. The game goes on until only one player holds cards, and that player is the fool.' },
-      { title: 'Choosing how many', text: 'Choose two, three or four players beside the table. The computer plays the others. When you can add a card to someone else’s attack, the game waits for you.', seats: seats('Vera 6, Misha 6, Olya 6'), table: table('9H', 12), rows: [hand('6C TD QS KC JH AS')] },
+      { title: 'Choosing how many', text: 'Choose New game, then two, three or four players. The computer plays the others. When you can add a card to someone else’s attack, the game waits for you.', seats: seats('Vera 6, Misha 6, Olya 6'), table: table('9H', 12), rows: [hand('6C TD QS KC JH AS')] },
     ] },
     { title: 'The six of trumps', later: true, steps: [
       { title: 'A good swap', text: 'The king of hearts is showing from under the deck, so hearts are trumps. If you were dealt the six of trumps, or drew it, you may swap it for that card. Tap the card you can swap.',
@@ -109,7 +109,7 @@ const LESSONS = (() => {
         table: table('KH', 10), rows: [hand('8C JD KS TC 9S 6H')], options: ['Yes', 'No'], answer: 1, why: 'Only a player who was dealt the six or drew it from the deck may swap it.' },
       { title: 'Before the deck runs out', text: 'The last card has been drawn, and you still have the six of trumps. Can you swap it now?',
         table: table('KH', 0), rows: [hand('8C JD 6H')], options: ['Yes', 'No'], answer: 1, why: 'The turned-up card was the last one to be drawn, so there is nothing left to swap for. It is best to swap as soon as you can.' },
-      { title: 'Where to find it', text: 'When you can swap, a button called “Swap your six” appears under your cards. Not everyone plays with this rule. To play without it, untick “Allow swapping the six of trumps” beside the table.', table: table('KH', 14), rows: [hand('9C QD AS 6H')] },
+      { title: 'Where to find it', text: 'When you can swap, a button called “Swap your six” appears under your cards. Not everyone plays with this rule. To play without it, choose New game and untick “Swap the six of trumps”.', table: table('KH', 14), rows: [hand('9C QD AS 6H')] },
     ] },
     { title: 'Two against two', later: true, steps: [
       { title: 'Your partner sits opposite', text: 'Four can also play as two teams, with partners opposite each other. Here you and Misha play against Vera and Olya. You are attacking Vera. Who may add cards to your attack?',
@@ -122,7 +122,7 @@ const LESSONS = (() => {
         seats: seats('Vera 3, Misha 0 partner, Olya 4'), table: table('9H', 0), rows: [hand('8D KD AH')], options: ['You attack instead', 'Olya attacks instead'], answer: 0, why: 'You take your partner’s turns as well as your own, so from now on every second turn is yours.' },
       { title: 'Which team wins', text: 'Misha is out, and now you have played your last card too. Vera and Olya still hold cards. Who has won?',
         seats: seats('Vera 2, Misha 0 partner, Olya 1'), table: table('9H', 0), options: ['You and Misha', 'Nobody yet'], answer: 0, why: 'The game ends as soon as both partners are out of cards. The other team has lost, and one of them deals next.' },
-      { title: 'Choosing teams', text: 'Choose “2 against 2” beside the table, and the computer plays your partner and both of the others. Attacks are never passed on in teams, so that choice is switched off.', seats: seats('Vera 6, Misha 6 partner, Olya 6'), table: table('9H', 12), rows: [hand('6C TD QS KC JH AS')] },
+      { title: 'Choosing teams', text: 'Choose New game, then “2 against 2”, and the computer plays your partner and both of the others. Attacks are never passed on in teams, so that choice is switched off.', seats: seats('Vera 6, Misha 6 partner, Olya 6'), table: table('9H', 12), rows: [hand('6C TD QS KC JH AS')] },
     ] },
   ];
 })();

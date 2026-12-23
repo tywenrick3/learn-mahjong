@@ -176,8 +176,6 @@ const game = {
   },
 };
 shell.start(game);
-// a new choice of version counts at once if nobody has played yet
-for (const b of document.querySelectorAll('[data-new]')) b.addEventListener('change', () => { if (shell.duel.net || shell.hold) return; if (!shell.duel.t.n || shell.acts === game.clean) return shell.solo(true); shell.said = 'That counts from the next game.'; shell.render(); });
 // attacks are never passed on in teams
 const teamsOnly = () => { const b = document.querySelector('[data-pref="transfer"]'); b.disabled = shell.pref('players') === 'teams'; b.parentNode.classList.toggle('off', b.disabled); };
 document.querySelector('[data-pref="players"]').addEventListener('change', teamsOnly);
