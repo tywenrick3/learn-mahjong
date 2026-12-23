@@ -89,6 +89,7 @@
       const seats = d.seats.map(s => s && typeof s.cid === 'string' ? { cid: s.cid, name: clean(s.name) } : null);
       const game = d.game ? Game.unpack(d.game, { random }) : null;
       if ((d.game && !game) || !seats.some(Boolean)) return null;
+      if (game && game.cubed) return null; // friends play without the doubling cube: follows() does not check doubles
       const score = [0, 1].map(i => (Array.isArray(d.score) && whole(d.score[i]) ? d.score[i] : 0));
       const again = [0, 1].map(i => Boolean(Array.isArray(d.again) && d.again[i]));
       return { id: d.id, n: d.n, seats, game, opening: Boolean(d.opening), again, score };

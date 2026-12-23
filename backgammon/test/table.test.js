@@ -130,6 +130,20 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
     b.net.send(null, { type: 'bg', do: 'table', table: t }); await settle();
     assert(JSON.stringify(a.table.t.score) === '[0,0]', 'a forged score is ignored, and rewritten games are refused'); }
 
+  // --- friends play without the doubling cube: nobody can slip it in, or give up on our behalf ---
+  { const r = seeded(21), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r);
+    a.sit(); b.sit(); await settle();
+    const bens = () => { const g = a.table.t.game; return !a.table.t.opening && g.record.length > 3 && g.phase === 'roll' && g.turn === b.table.me; };
+    for (let i = 0; i < 200 && !bens(); i++) { for (const p of [a, b]) if (!bens()) { step(p, r); await settle(); } }
+    const before = JSON.stringify(a.table.pack()), at = a.table.t.game.record.length, let_in = [];
+    a.table.keeper = () => 'B';
+    for (const doubles of [[[at, false]], [[at, true]], [[at, null]], []]) for (const how of ['table', 'hello']) {
+      const t = JSON.parse(JSON.stringify(b.table.pack())); t.n = a.table.t.n + 1; t.game.doubles = doubles;
+      b.net.send(null, { type: 'bg', do: how, name: 'Ben', table: t }); await settle();
+      if (JSON.stringify(a.table.pack()) !== before) { let_in.push(`${how} ${JSON.stringify(doubles)}: ${a.table.t.game.phase}, score ${a.table.t.score}`); a.table.t = Table.read(JSON.parse(before), r) || a.table.t; }
+    }
+    assert(bens() && !let_in.length, `a table with doubles in it is refused ${let_in.join('; ')}`); }
+
   // --- whole games through trouble ---
   let trouble = 0, done = 0, stuck = 0, differ = 0;
   for (let seed = 0; seed < GAMES; seed++) {
