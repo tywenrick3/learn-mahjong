@@ -22,10 +22,10 @@ class Relay {
       pass({ to, data }) { for (const [pid, n] of relay.nets) if (pid !== id && (to === null || to === pid)) n.h.onMessage(id, data); } };
   }
 }
-function person(relay, id, name, random, saved = null) {
+function person(relay, id, name, random, saved = null, cubed = false) {
   const p = { id, name, random, jumps: 0, shown: [], saved, net: relay.net(id) };
   p.sit = () => {
-    p.table = new Table({ net: p.net, name, random, saved: p.saved, keep: t => { p.saved = JSON.parse(JSON.stringify(t)); },
+    p.table = new Table({ net: p.net, name, random, cubed, saved: p.saved, keep: t => { p.saved = JSON.parse(JSON.stringify(t)); },
       view: { jump: () => p.jumps++, refresh() {}, show: async (act, mine) => { p.shown.push([act.what, mine]); } } });
     p.net.h = p.table.handlers();
     p.net.up();
@@ -38,7 +38,9 @@ function step(p, random) {
   const t = p.table, g = t.t && t.t.game;
   if (!t.playing || t.asking || g.phase === 'over') return false;
   if (t.t.opening) { t.roll({ x: 900, y: -100 }); return true; }
+  if (g.phase === 'offer') return g.turn !== t.me && t.act(random() < .8 ? 'take' : 'drop');
   if (g.turn !== t.me) return false;
+  if (g.canDouble() && random() < .15) return t.act('double');
   if (g.phase === 'roll') { t.roll(null); return true; }
   if (g.steps.length && random() < .08) return t.act('undo');
   const o = g.options();
@@ -130,24 +132,52 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
     b.net.send(null, { type: 'bg', do: 'table', table: t }); await settle();
     assert(JSON.stringify(a.table.t.score) === '[0,0]', 'a forged score is ignored, and rewritten games are refused'); }
 
-  // --- friends play without the doubling cube: nobody can slip it in, or give up on our behalf ---
-  { const r = seeded(21), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r);
-    a.sit(); b.sit(); await settle();
-    const bens = () => { const g = a.table.t.game; return !a.table.t.opening && g.record.length > 3 && g.phase === 'roll' && g.turn === b.table.me; };
-    for (let i = 0; i < 200 && !bens(); i++) { for (const p of [a, b]) if (!bens()) { step(p, r); await settle(); } }
-    const before = JSON.stringify(a.table.pack()), at = a.table.t.game.record.length, let_in = [];
-    a.table.keeper = () => 'B';
-    for (const doubles of [[[at, false]], [[at, true]], [[at, null]], []]) for (const how of ['table', 'hello']) {
-      const t = JSON.parse(JSON.stringify(b.table.pack())); t.n = a.table.t.n + 1; t.game.doubles = doubles;
-      b.net.send(null, { type: 'bg', do: how, name: 'Ben', table: t }); await settle();
-      if (JSON.stringify(a.table.pack()) !== before) { let_in.push(`${how} ${JSON.stringify(doubles)}: ${a.table.t.game.phase}, score ${a.table.t.score}`); a.table.t = Table.read(JSON.parse(before), r) || a.table.t; }
+  // --- doubling: each side only answers for itself ---
+  { const forge = async (name, cubed, until, tries) => { // tries: name -> change to Ben's copy of the table; all must be refused by Ann
+      const r = seeded(21), relay = new Relay(), a = person(relay, 'A', 'Ann', r, null, cubed), b = person(relay, 'B', 'Ben', r);
+      a.sit(); b.sit(); await settle();
+      const there = () => !a.table.t.opening && a.table.t.game.record.length > 3 && until(a.table.t.game);
+      for (let i = 0; i < 400 && !there(); i++) for (const p of [a, b]) if (!there()) { const g = a.table.t.game; if (g.phase === 'offer') [a, b][1 - g.turn].table.act('take'); else step(p, g.canDouble() && g.turn === a.table.me ? () => .5 : r); await settle(); }
+      if (!there()) { assert(false, `${name}: the situation came up`); return null; }
+      const kept = JSON.stringify(a.table.pack()), let_in = [];
+      a.table.keeper = () => 'B';
+      for (const [what, change] of Object.entries(tries(a.table.t.game))) for (const how of ['table', 'hello']) {
+        const t = JSON.parse(kept); t.n++; if (!t.game.now) t.game.now = null; change(t);
+        b.net.send(null, { type: 'bg', do: how, name: 'Ben', table: t }); await settle();
+        if (JSON.stringify(a.table.pack()) !== kept) { let_in.push(`${what} (${how})`); a.table.t = Table.read(JSON.parse(kept), r); }
+      }
+      assert(!let_in.length, `${name}: forged tables are refused ${let_in.join(', ')}`);
+      return { a, b, r, kept };
+    };
+    const at = g => g.record.length, bens = g => g.phase === 'roll' && g.turn === 1, last = t => t.game.doubles[t.game.doubles.length - 1];
+    await forge('a table without the cube', false, bens, g => ({ 'given up for us': t => { t.game.doubles = [[at(g), false]]; }, 'the cube slipped in': t => { t.cubed = true; t.game.doubles = []; }, 'an offer': t => { t.cubed = true; t.game.doubles = [[at(g), null]]; }, 'doubles alone': t => { t.game.doubles = [[at(g), null]]; } }));
+    const theirs = await forge('their turn', true, g => bens(g) && g.canDouble(), g => ({ 'given up for us': t => { t.game.doubles.push([at(g), false]); }, 'taken for us': t => { t.game.doubles.push([at(g), true]); }, 'an old double': t => { t.game.doubles.unshift([2, true]); }, 'the cube taken away': t => { t.cubed = false; delete t.game.doubles; } }));
+    if (theirs) { // but an offer of their own that we missed comes through, once
+      const t = JSON.parse(theirs.kept); t.n++; t.game.doubles.push([t.game.turns.length, null]);
+      theirs.b.net.send(null, { type: 'bg', do: 'table', table: t }); await settle();
+      const { a, b } = theirs;
+      assert(a.table.t.game.phase === 'offer' && a.table.t.game.turn === 1, 'an offer that was missed is caught up');
+      const n = a.table.t.n, id = a.table.t.id, now = () => a.table.t.game.phase;
+      for (const what of ['take', 'drop', 'double', 'finish']) b.net.send(null, { type: 'bg', do: 'act', what, n, id });
+      await settle(); assert(now() === 'offer', 'whoever doubled cannot answer it');
+      const s = JSON.parse(JSON.stringify(a.table.pack()));
+      for (const taken of [true, false]) { const f = JSON.parse(JSON.stringify(s)); f.n++; last(f)[1] = taken; b.net.send(null, { type: 'bg', do: 'table', table: f }); await settle(); }
+      assert(now() === 'offer', 'nor by sending a whole table');
+      assert(a.table.act('take') && a.table.t.game.stake === 2 ** a.table.t.game.doubles.length, 'we can');
     }
-    assert(bens() && !let_in.length, `a table with doubles in it is refused ${let_in.join('; ')}`); }
+    const ours = await forge('our turn', true, g => g.phase === 'roll' && g.turn === 0 && g.canDouble(), g => ({ 'an offer we did not make': t => { t.game.doubles.push([at(g), null]); }, 'one we made and they took': t => { t.game.doubles.push([at(g), true]); } }));
+    if (ours) {
+      const { a, b } = ours; delete a.table.keeper; a.table.t = Table.read(JSON.parse(ours.kept), ours.r); b.table.t = Table.read(JSON.parse(ours.kept), ours.r);
+      a.table.act('double'); await settle();
+      const stake = a.table.t.game.stake; assert(b.table.t.game.phase === 'offer' && equal(a, b), 'an offer reaches the other side');
+      b.net.down(); await settle(); b.table.act('drop'); b.net.box = []; b.net.up(); await settle();
+      assert(a.table.t.game.phase === 'over' && equal(a, b) && a.table.t.score.join() === `${stake},0`, 'an answer lost on the way is caught up, and the points are counted once');
+    } }
 
   // --- whole games through trouble ---
-  let trouble = 0, done = 0, stuck = 0, differ = 0;
+  let trouble = 0, done = 0, stuck = 0, differ = 0, turned = 0, passed = 0, uncounted = 0;
   for (let seed = 0; seed < GAMES; seed++) {
-    const r = seeded(100 + seed), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r), both = [a, b];
+    const r = seeded(100 + seed), relay = new Relay(), a = person(relay, 'A', 'Ann', r, null, seed % 2 === 0), b = person(relay, 'B', 'Ben', r), both = [a, b];
     a.sit(); b.sit(); await settle();
     let idle = 0, i = 0;
     for (; i < 6000 && !both.every(p => p.table.t && p.table.t.game.phase === 'over'); i++) {
@@ -164,14 +194,19 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
     await settle();
     if (both.every(p => p.table.t.game.phase === 'over')) done++; else stuck++;
     if (!equal(a, b)) differ++;
+    const end = a.table.t.game, worth = end.cubed ? end.points() : 1;
+    if (end.stake > 1) turned++;
+    if (end.result && end.result.passed) passed++;
+    if (end.cubed !== (seed % 2 === 0) || a.table.t.score[0] + a.table.t.score[1] !== worth) uncounted++;
     if (seed < 4) { // and another
       a.table.again(); await settle(); const waits = a.table.t.game.phase === 'over' && b.table.t.again[0];
       b.table.again(); await settle();
-      if (!(waits && a.table.t.opening && equal(a, b) && a.table.t.score[0] + a.table.t.score[1] === 1)) { failures++; console.log('FAILED: rematch', seed); }
+      if (!(waits && a.table.t.opening && equal(a, b) && a.table.t.score[0] + a.table.t.score[1] === worth && a.table.t.game.cubed === end.cubed)) { failures++; console.log('FAILED: rematch', seed); }
     }
     both.forEach(p => p.table.stop());
   }
   assert(done === GAMES && !stuck && !differ, `${GAMES} games finished the same on both sides through ${trouble} dropouts and reloads (${stuck} stuck, ${differ} different)`);
+  assert(turned > 5 && passed > 2 && !uncounted, `half of them with the cube: ${turned} were doubled, ${passed} were given up, and every score adds up (${uncounted} wrong)`);
   console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
   process.exit(failures ? 1 : 0);
 })();

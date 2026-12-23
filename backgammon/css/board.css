@@ -63,8 +63,9 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
 #invite { z-index: 2; }
 #invite p { margin: 6px 0 14px; }
 #invite label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; }
-#invite input { width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; font-weight: 400; color: #22304a; background: #fff; border: 2px solid #4f5b70; border-radius: var(--round); }
+#invite input:not([type=checkbox]) { width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; font-weight: 400; color: #22304a; background: #fff; border: 2px solid #4f5b70; border-radius: var(--round); }
 #invite .bg-buttons { margin-top: 12px; }
+#invite .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; }
 
 @media (max-width: 980px) {
   .bg-main { grid-template-columns: minmax(0, 1fr); gap: 18px; }
@@ -105,6 +106,9 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
   #invite { inset: 0 auto auto 0; width: var(--wide); height: var(--tall); padding: 8px; overflow: auto; }
   #invite .lk-paper { padding: 14px 20px; }
   #invite h2 { font-size: 1.4rem; }
+  #invite form > label:not(.tick) { grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin-bottom: 4px; }
+  #invite p { margin: 2px 0 8px; }
+  #invite .bg-buttons { margin-top: 4px; }
   #result { grid-column: 2; padding: 0 0 14px; }
   #result .lk-paper { display: block; padding: 12px 14px; }
   #result .bg-buttons { margin-top: 10px; justify-content: start; }

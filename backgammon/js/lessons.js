@@ -91,7 +91,7 @@ const LESSONS = (() => {
       { title: 'When to double', text: 'It is your turn, before you roll. You have 80 steps left and they have 90, and nobody can be hit. You would win about three games in four. Should you double?',
         position: P({ 6: 5, 5: 4, 4: 4, 7: 2, 19: -4, 20: -4, 21: -3, 17: -2, 16: -2 }), lantern: { stake: 1, side: 0 },
         options: ['Yes, now', 'No, wait until you are sure to win'], answer: 0, why: 'You are well ahead, so play for more. If you wait until you are sure, they will give up when you double, and you win only 1 point.' },
-      { title: 'Trying it', text: 'To play with doubling, tick “Doubling cube” beside the board. The coach can tell you when to double and when to take, and the review looks back at what you chose.',
+      { title: 'Trying it', text: 'To play with doubling, tick “Doubling cube” beside the board, or tick it when you open a table for a friend. Against the computer, the coach can tell you when to double and when to take, and the review looks back at what you chose.',
         lantern: { stake: 1, side: 0 } },
     ] },
   ];

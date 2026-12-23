@@ -184,7 +184,7 @@ const ui = {
     const offered = g.phase === 'offer';
     return { stake: g.stake, offered, side: side(offered ? 1 - g.turn : g.holder), ask: this.canDouble() };
   },
-  canDouble() { return this.mine() && !this.opening && !this.rolling && !this.hold && !this.table && this.game.canDouble(); },
+  canDouble() { return this.mine() && !this.opening && !this.rolling && !this.hold && !(this.table && this.table.asking) && this.game.canDouble(); },
 
   // Draw the table after a change to the cube, and slide it to its new place
   turnCube(was) {
@@ -197,12 +197,12 @@ const ui = {
   double() {
     if (!this.canDouble()) return;
     const was = this.cubeAt();
-    this.game.double();
-    counting.begun('solo');
+    if (this.table ? !this.table.act('double') : !this.game.double()) return;
     dice.clear();
     this.advice = null;
+    if (!this.table) counting.begun('solo');
     this.turnCube(was);
-    this.computerAnswers();
+    if (!this.table) this.computerAnswers();
   },
 
   // What the engine makes of the offer the player on turn has made, or could make:
@@ -260,6 +260,12 @@ const ui = {
   reply(taken) {
     const g = this.game, was = this.cubeAt();
     if (this.mine() || g.phase !== 'offer') return;
+    if (this.table) {
+      if (!this.table.act(taken ? 'take' : 'drop')) return;
+      if (!taken) this.ended();
+      this.turnCube(was);
+      return;
+    }
     const work = $('comments').checked ? this.weighCube() : null; // before the answer changes the stake
     g.answer(taken);
     this.advice = null;
@@ -503,6 +509,17 @@ const ui = {
       if (await this.throwDice(rolled.map(n => ({ n, mine, flick: seen })), null)) this.render();
       return;
     }
+    if (what === 'double') {
+      dice.clear();
+      this.last = [];
+      this.turnCube({ ...this.cubeAt(), offered: false, side: g.holder === null ? 0 : -1 });
+      return;
+    }
+    if (what === 'take' || what === 'drop') { // they answer ours: the lantern leaves their side of the board
+      if (what === 'drop') this.ended();
+      this.turnCube({ stake: g.stake, offered: true, side: -1 });
+      return;
+    }
     if (what === 'play') {
       if (!g.steps.slice(0, -1).length) this.last = [];
       const m = { from: 25 - from, to: to === 0 ? 'off' : 25 - to };
@@ -615,7 +632,8 @@ const ui = {
     if (g.phase === 'over' || this.hold) return '';
     if (this.table && this.table.down) return 'Your connection dropped. Trying again…';
     if (this.table && this.table.left) return `${friends.name()} left the table.`;
-    if (this.table && !this.table.here(1 - this.table.me) && !this.opening && !this.mine()) return `${friends.name()} is away. The game waits for them.`;
+    const waiting = g.phase === 'offer' ? this.mine() : !this.mine(); // for the other side
+    if (this.table && !this.table.here(1 - this.table.me) && !this.opening && waiting) return `${friends.name()} is away. The game waits for them.`;
     if (this.rolling || (this.table && this.table.asking)) return 'Rolling…';
     if (this.opening) return this.table ? 'Either of you can roll to see who goes first.' : 'Roll to see who goes first.';
     if (g.phase === 'offer') return this.mine() ? `${this.them(true)} is deciding…` : `${this.them(true)} offers to double.`;
@@ -671,7 +689,7 @@ const ui = {
       : r.value === 1 ? (won ? 'You took all your checkers off first.' : `${Them} took all their checkers off first.`)
       : r.value === 2 ? `${won ? Them : 'You'} had not taken any checkers off yet, so the win counts double.`
       : `${won ? Them : 'You'} had taken none off and still had one on the bar or in ${won ? 'your' : `${them}’s`} home, so the win counts triple.`;
-    const cubed = this.game.cubed && !this.table, s = this.score(), tally = cubed ? ` So far: you ${s[0]}, ${them} ${s[1]}.` : '';
+    const cubed = this.game.cubed, s = this.table ? [this.me, 1 - this.me].map(i => this.table.t.score[i]) : this.score(), tally = cubed ? ` So far: you ${s[0]}, ${them} ${s[1]}.` : '';
     const worth = cubed ? `${r.value > 1 ? ',' : ''} ${points(this.game.points())}` : '';
     const again = this.table ? friends.again() : { note: '', button: '<button type="button" class="lk-btn primary" data-do="newGame">Play again</button>' };
     $('result').innerHTML = `<div class="lk-paper" role="dialog" aria-label="Game over"><h2>${won ? `You win${how}` : `${Them} wins${how}`}${worth}</h2><p>${why}${tally}</p>${again.note}

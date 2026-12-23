@@ -20,10 +20,12 @@
 
   class Table {
     // net: js/net.js, already given a code. keep(packed): save it for a reload.
-    constructor({ net, name, view, random = Math.random, keep = () => {}, saved = null }) {
+    // cubed: a new table plays with the doubling cube. Only whoever opens it decides that.
+    constructor({ net, name, view, random = Math.random, keep = () => {}, saved = null, cubed = false }) {
       Object.assign(this, { net, view, random, keep });
       this.name = clean(name);
-      this.t = saved && Table.read(saved, random); // { id, n, seats, game, opening, again, score }
+      this.cubed = Boolean(cubed);
+      this.t = saved && Table.read(saved, random); // { id, n, seats, cubed, game, opening, again, score }
       this.knock = null;    // someone who asks for the place of a player who dropped out: { cid, name }
       this.knocking = false; // we are the one asking
       this.full = false;    // both places are taken by other people
@@ -62,7 +64,7 @@
 
     roster() {
       this.down = false;
-      if (!this.t && this.net.isHost()) this.set({ id: this.newId(), n: 0, seats: [{ cid: this.net.id, name: this.name }, null], game: null, opening: false, again: [false, false], score: [0, 0] });
+      if (!this.t && this.net.isHost()) this.set({ id: this.newId(), n: 0, seats: [{ cid: this.net.id, name: this.name }, null], cubed: this.cubed, game: null, opening: false, again: [false, false], score: [0, 0] });
       if (this.knock && (!this.net.peers.includes(this.knock.cid) || (this.here(0) && this.here(1)))) this.answer(false);
       const left = this.net.peers.length < this.peers;
       this.peers = this.net.peers.length;
@@ -79,8 +81,8 @@
     save() { this.keep(this.pack()); }
 
     pack() {
-      const { id, n, seats, game, opening, again, score } = this.t;
-      return { id, n, seats, opening, again, score, game: game && game.pack() };
+      const { id, n, seats, cubed, game, opening, again, score } = this.t;
+      return { id, n, seats, cubed, opening, again, score, game: game && game.pack() };
     }
 
     // The other browser's table: check all of it before using it.
@@ -89,10 +91,11 @@
       const seats = d.seats.map(s => s && typeof s.cid === 'string' ? { cid: s.cid, name: clean(s.name) } : null);
       const game = d.game ? Game.unpack(d.game, { random }) : null;
       if ((d.game && !game) || !seats.some(Boolean)) return null;
-      if (game && game.cubed) return null; // friends play without the doubling cube: follows() does not check doubles
+      const cubed = d.cubed === true;
+      if (game && game.cubed !== cubed) return null;
       const score = [0, 1].map(i => (Array.isArray(d.score) && whole(d.score[i]) ? d.score[i] : 0));
       const again = [0, 1].map(i => Boolean(Array.isArray(d.again) && d.again[i]));
-      return { id: d.id, n: d.n, seats, game, opening: Boolean(d.opening), again, score };
+      return { id: d.id, n: d.n, seats, cubed, game, opening: Boolean(d.opening), again, score };
     }
 
     // May this table replace ours? It must carry on from the game we have: our
@@ -102,6 +105,7 @@
       const mine = this.t, me = this.me;
       if (!mine || !mine.game || me < 0) return true; // nothing of ours to guard
       const seat = (table, cid) => table.seats.findIndex(s => s && s.cid === cid), was = seat(mine, from), is = seat(t, from), my = seat(t, this.net.id);
+      if (t.cubed !== mine.cubed) return false; // what we play for was settled when the table was opened
       if (!t.game || is < 0 || (was >= 0 && is !== was) || (my >= 0 && my !== me)) return false; // nobody changes sides (my < 0: our place was given away)
       if (t.id !== mine.id) { // a rematch: we asked for it, against the same person, and nothing has been played
         return mine.game.phase === 'over' && mine.again[me] && my === me && was >= 0 && t.opening && t.n === 0 && !t.game.record.length && !t.game.steps.length;
@@ -109,16 +113,35 @@
       if (t.n > mine.n + 1000 || (t.opening && !mine.opening)) return false;
       const a = mine.game.pack(), b = t.game.pack(), eq = (x, y) => String(x) === String(y), dice = x => x.slice(0, 2);
       if (!eq(a.opening, b.opening) || a.turns.some((turn, i) => !b.turns[i] || !eq(turn, b.turns[i]))) return false;
+      if (!this.fairDoubles(a.doubles || [], b.doubles || [], b.turns.length === a.turns.length)) return false;
       const more = b.turns.slice(a.turns.length), ours = mine.game.turn === me;
       if (more.length) return more.length === 1 && !ours && (!a.now || eq(dice(a.now), dice(more[0]))) && (!b.now || b.now.length === 2);
       if (!a.now) return !b.now || !ours || b.now.length === 2;
       return Boolean(b.now) && eq(dice(a.now), dice(b.now)) && (!ours || eq(a.now, b.now));
     }
 
+    // The sender may only have added what was theirs to do: answer our double, or offer one
+    // of their own that still waits for our answer
+    fairDoubles(ours, theirs, sameTurn) {
+      const g = this.t.game, added = theirs.length - ours.length, last = ours.length - 1, mine = g.turn === this.me;
+      if (added < 0 || added > 1) return false;
+      let answered = false;
+      for (let i = 0; i <= last; i++) {
+        if (theirs[i][0] !== ours[i][0]) return false;
+        if (theirs[i][1] === ours[i][1]) continue;
+        if (i !== last || g.phase !== 'offer' || !mine) return false;
+        answered = true;
+      }
+      return !added || (!answered && sameTurn && !mine && g.phase === 'roll' && theirs[last + 1][1] === null);
+    }
+
+    // What a finished game adds to the winner's score
+    prize(game) { return game.cubed ? game.points() : 1; }
+
     take(t) {
       if (this.t && this.t.game && t.game) { // the score is ours to keep, not the sender's to say
         t.score = [...this.t.score];
-        if (t.id === this.t.id && t.game.phase === 'over' && this.t.game.phase !== 'over') t.score[t.game.result.winner]++;
+        if (t.id === this.t.id && t.game.phase === 'over' && this.t.game.phase !== 'over') t.score[t.game.result.winner] += this.prize(t.game);
       }
       this.knocking = false;
       const plain = x => JSON.stringify(x.game && x.game.pack());
@@ -157,7 +180,8 @@
         return;
       }
       const thrown = m.what === 'open' || m.what === 'roll', by = thrown ? (m.by === 0 ? 0 : 1) : seat;
-      if (thrown ? from !== this.keeper() : g.turn !== seat) return;
+      const answers = m.what === 'take' || m.what === 'drop'; // to a double, by the player who did not make it
+      if (thrown ? from !== this.keeper() : (answers ? 1 - g.turn : g.turn) !== seat) return;
       const act = { what: m.what, by, dice: m.dice, from: m.from, to: m.to, flick: flickOf(m.flick) };
       const before = g.board(this.me);
       if (!this.apply(act)) { this.hello(from); return; }
@@ -201,7 +225,7 @@
 
     // ---- playing ----
     deal() {
-      Object.assign(this.t, { id: this.newId(), n: 0, game: new Game({ random: this.random }), opening: true, again: [false, false] });
+      Object.assign(this.t, { id: this.newId(), n: 0, game: new Game({ random: this.random, cubed: this.t.cubed }), opening: true, again: [false, false] });
       this.save();
       this.view.jump();
     }
@@ -210,17 +234,19 @@
       const t = this.t, g = t.game;
       if (t.opening !== (what === 'open')) return false;
       if (what === 'open') t.opening = false;
-      else if (what === 'roll' ? !g.roll(dice) : what === 'play' ? !g.play(from, to) : what === 'undo' ? !g.undo() : what === 'finish' ? !g.finish() : true) return false;
-      if (what === 'finish' && g.phase === 'over') t.score[g.result.winner]++;
+      else if (what === 'roll' ? !g.roll(dice) : what === 'play' ? !g.play(from, to) : what === 'undo' ? !g.undo() : what === 'finish' ? !g.finish()
+        : what === 'double' ? !g.double() : what === 'take' || what === 'drop' ? !g.answer(what === 'take') : true) return false;
+      if ((what === 'finish' || what === 'drop') && g.phase === 'over') t.score[g.result.winner] += this.prize(g);
       t.n++;
       this.save();
       return true;
     }
 
-    // Our own move, already checked by the page: what is 'play', 'undo' or 'finish'
+    // Our own move, already checked by the page: 'play', 'undo', 'finish' or 'double', or
+    // 'take' or 'drop' when the other player has doubled
     act(what, more) {
-      const { n, id } = this.t;
-      if (this.t.game.turn !== this.me || !this.apply({ what, ...more })) return false;
+      const { n, id, game } = this.t, ours = what === 'take' || what === 'drop' ? 1 - game.turn : game.turn;
+      if (ours !== this.me || !this.apply({ what, ...more })) return false;
       this.say(null, 'act', { what, n, id, ...more });
       return true;
     }

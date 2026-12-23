@@ -27,14 +27,14 @@ const friends = {
   invite() { this.linked = false; ui.backdrop(); this.show('invite'); },
 
   // Take a place: a new table, the one in the link, or the one from before a reload
-  sit(name, saved = null) {
+  sit(name, saved = null, cubed = false) {
     if (this.table) this.table.stop();
     const keep = packed => {
       net.keep('ts-bg-table', { code: this.code, name, table: packed });
       const g = table && table.t && table.t.game;
       if (g && net.isHost() && (g.record.length || g.steps.length)) counting[g.phase === 'over' ? 'ended' : 'begun']('friend', this.code); // one of the two counts for both
     };
-    const table = this.table = new Table({ net, name, saved, keep, view: {
+    const table = this.table = new Table({ net, name, saved, keep, cubed, view: {
       jump: () => { if (!table.playing) { this.refresh(); return; } this.show(null); ui.jump(table); },
       show: (act, mine, before) => ui.showAct(act, mine, before),
       refresh: () => this.refresh(),
@@ -77,7 +77,7 @@ const friends = {
     const cancel = label => `<button type="button" class="lk-btn" data-do="leaveTable">${label}</button>`;
     let html = '';
     if (card === 'invite') html = `<h2>Play a friend</h2><p>Open a table and send your friend the link. Your game against the computer is kept for later.</p>
-      <form>${name}<div class="bg-buttons"><button class="lk-btn primary">Open a table</button>${cancel('Cancel')}</div></form>`;
+      <form>${name}<label class="tick"><input type="checkbox" id="friend-cube"> Play for points, with the doubling cube</label><div class="bg-buttons"><button class="lk-btn primary">Open a table</button>${cancel('Cancel')}</div></form>`;
     if (card === 'join') html = `<h2>A friend has invited you</h2><p>Pick a name and take your place at the board.</p>
       <form>${name}<div class="bg-buttons"><button class="lk-btn primary">Join the game</button>${cancel('Play the computer')}</div></form>`;
     if (card === 'wait') html = t.full ? `<h2>This table is full</h2><p>Two people are already playing here. Ask your friend for a new link, or open a table of your own.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
@@ -92,16 +92,18 @@ const friends = {
     el.innerHTML = html && `<div class="lk-paper" role="dialog" aria-label="Play a friend">${html}</div>`;
     const input = $('friend-name'), form = el.querySelector('form'), copy = el.querySelector('[data-copy]');
     if (input) { input.value = this.myName(); input.focus({ preventScroll: true }); }
+    if ($('friend-cube')) $('friend-cube').checked = $('cube').checked; // as you play the computer
     if (form) form.addEventListener('submit', e => {
       e.preventDefault();
       const mine = input.value.trim() || 'Player';
       store.set('ts-name', mine);
+      const cubed = card === 'invite' && $('friend-cube').checked;
       if (card === 'invite') {
         const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
         this.code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => letters[b % letters.length]).join('');
         history.replaceState(null, '', `?room=${this.code}`);
       }
-      this.sit(mine);
+      this.sit(mine, null, cubed);
     });
     if (copy) copy.addEventListener('click', async () => {
       const box = el.querySelector('input');
@@ -120,7 +122,11 @@ const friends = {
       : !t.here(1 - t.me) ? `<p><strong>${them} is away.</strong> Their place is kept. They can come back with the same link:</p><p><input readonly value="${this.link()}" aria-label="Link to this table" onfocus="this.select()"></p>` : '';
     const knock = t.knock ? `<p><strong>${t.knock.name} would like to take ${them}’s place.</strong> If ${them} opened the link again on another device, this may be them.</p>
       <div class="bg-buttons"><button type="button" class="lk-btn primary" data-do="letIn">Let them in</button><button type="button" class="lk-btn" data-do="turnAway">No</button></div>` : '';
-    return `<h2>Playing ${them}</h2>${knock || place}<p>${mine + theirs ? `Games won: you ${mine}, ${them} ${theirs}.` : 'First game.'} There is no coach when you play a friend.</p>`;
+    const g = t.t.game, asked = g.phase === 'offer' && g.turn !== t.me && !ui.hold
+      ? `<p><strong>${them} offers to double.</strong> Take it, and you play on for ${coach.points(g.stake * 2)}. The lantern becomes yours, so only you can double next. Give up, and you lose ${coach.points(g.stake)} now.</p>` : '';
+    const score = mine + theirs ? `${t.t.cubed ? 'Points' : 'Games won'}: you ${mine}, ${them} ${theirs}.` : 'First game.';
+    const rule = t.t.cubed && !asked ? ' You are playing with the doubling cube. The lantern shows what this game is worth, and you can offer to double before you roll.' : '';
+    return `<h2>Playing ${them}</h2>${knock || place}${asked}<p>${score}${rule} There is no coach when you play a friend.</p>`;
   },
 
   again() {
