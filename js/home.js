@@ -68,6 +68,16 @@
       ${squares}<g class="hm-float">${man(2, 0, KING, 1)}${man(1, 0, PAWN, 1)}${man(2, 1, PAWN, 1)}${man(0, 1, KNIGHT)}</g>`;
   };
 
+  SCENES.durak = () => {
+    // one card has been beaten by a higher one, and the next is waiting for its answer
+    const { birch, leaves, house } = lake.grove, spade = (x, y, k) => at(x, y, p('M0-16C4-8 16-2 16 6C16 13 7 14 3 9L6 17H-6L-3 9C-7 14-16 13-16 6C-16-2-4-8 0-16Z', 'ink'), ` scale(${k})`);
+    const card = (x, y, turn, inner) => at(x, y, paper(60, 84, inner), ` rotate(${turn})`);
+    return `<circle cx="206" cy="212" r="38" style="fill:var(--sun)"/>${p('M0 322Q70 286 150 306T320 296V380H0Z', 'far')}${p('M-30 382V348Q60 330 150 346T300 372L330 382Z', 'near')}
+      ${house(176, 352, 1.5)}${[[38, 366, 780, 40, 22, 26], [92, 372, 780, -44, 17, 26], [284, 376, 780, -50, 21, 26]].map(a => birch(...a)).join('')}
+      ${leaves(44, 74, 92, 74, 10, 17)}${leaves(42, 118, -70, 54, 8, 15)}${leaves(276, 90, -84, 66, 10, 16)}${leaves(278, 70, 70, 60, 8, 15)}
+      <g class="hm-float">${card(106, 446, -4, spade(-17, -27, .42))}${card(126, 460, 3, spade(17, -28, .42) + p('M-24 30L-5-8L5 6L12-1L25 30Z', 'ink'))}${card(214, 452, -2, spade(0, -20, .8) + spade(0, 20, .8))}</g>`;
+  };
+
   const GAMES = [
     { id: 'mahjong', name: 'Mahjong', about: 'Build a hand of sets, tile by tile.', players: 'For one to four', learn: 'mahjong/learn.html', play: 'mahjong/' },
     { id: 'backgammon', name: 'Backgammon', about: 'Race your checkers home past theirs.', players: 'For two', learn: 'backgammon/learn.html', play: 'backgammon/' },
@@ -75,6 +85,7 @@
     { id: 'hanafuda', name: 'Hanafuda', about: 'Match flower cards by their month.', players: 'For two', learn: 'hanafuda/learn.html', play: 'hanafuda/' },
     { id: 'go', name: 'Go', about: 'Surround the most of the board.', players: 'For two', learn: 'go/learn.html', play: 'go/' },
     { id: 'chess', name: 'Chess', about: 'Trap their king and guard yours.', players: 'For two', learn: 'chess/learn.html', play: 'chess/' },
+    { id: 'durak', name: 'Durak', about: 'Beat every card, or pick them all up.', players: 'For two', learn: 'durak/learn.html', play: 'durak/' },
   ];
 
   lake.picker(document.getElementById('light'));

@@ -22,6 +22,7 @@
 // finale(view): stages the end of a game before the result card comes, and returns what
 // ending.begin() gave it, or null for no such moment,
 // along(view): how much of the game is behind us, 0 to 1, for the light,
+// options(): what a new game is started with, note(view): a line for the panel while playing a friend,
 // friendly: what the Play a friend panel says, finished(view) once when
 // a game ends. result may add more: links to put beside Play again.
 // The computer sits in seat 1, and its choices come from what seat 1 may see.
@@ -146,7 +147,7 @@ const shell = {
   solo(fresh = false) {
     document.body.classList.remove('with-friend', 'inviting');
     this.hold = false;
-    this.open(new Duel({ id: this.game.id, rules: this.game.rules, saved: fresh ? null : this.saved(), keep: t => store.set(`${this.key}-game`, t), show: f => this.take(f), change: () => this.render() }));
+    this.open(new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, saved: fresh ? null : this.saved(), keep: t => store.set(`${this.key}-game`, t), show: f => this.take(f), change: () => this.render() }));
     if (fresh) this.duel.keep(this.duel.t);
   },
   saved() { const t = store.get(`${this.key}-game`); return t && t.s && this.game.rules.over(t.s) ? null : t; }, // a finished game is not carried on
@@ -166,7 +167,7 @@ const shell = {
   backdrop() {
     document.body.classList.add('with-friend', 'inviting');
     this.hold = true;
-    this.open(new Duel({ id: this.game.id, rules: this.game.rules, other: 'Your friend', show: f => this.take(f) }));
+    this.open(new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, other: 'Your friend', show: f => this.take(f) }));
   },
 
   // ---- what happens, one thing at a time ----
@@ -334,7 +335,7 @@ const shell = {
       <div class="dl-buttons"><button type="button" class="lk-btn primary" data-do="letIn">Let them in</button><button type="button" class="lk-btn" data-do="turnAway">No</button></div>` : '';
     const place = d.down ? '<p><strong>Your connection dropped.</strong> Trying to get back to the table…</p>'
       : !d.here ? `<p><strong>${name} has dropped out.</strong> Their place is kept. They can come back with the same link:</p><p><input readonly value="${this.link()}" aria-label="Link to this table" onfocus="this.select()"></p>` : '';
-    return `<h2>Playing ${name}</h2>${knock || place}<p>${d.wins[0] + d.wins[1] ? `Games won: you ${d.wins[0]}, ${name} ${d.wins[1]}.` : 'First game.'} The coach sits this one out.</p>`;
+    return `<h2>Playing ${name}</h2>${knock || place}<p>${d.wins[0] + d.wins[1] ? `Games won: you ${d.wins[0]}, ${name} ${d.wins[1]}.` : 'First game.'} ${this.game.note ? `${this.game.note(this.shown)} ` : ''}The coach sits this one out.</p>`;
   },
   letIn() { this.duel.letIn(true); },
   turnAway() { this.duel.letIn(false); },
@@ -342,7 +343,7 @@ const shell = {
   sit(name, saved = null, host = null) {
     const keep = (table, host = null) => { try { sessionStorage.setItem(`${this.key}-table`, JSON.stringify({ code: this.code, name, table, host })); } catch (err) { /* off */ } };
     keep(saved, host);
-    const duel = new Duel({ id: this.game.id, rules: this.game.rules, net, name, saved, keep, change: () => { if (duel === this.duel) this.render(); if (duel === this.friend && !this.shownFriend) this.invitation('wait'); },
+    const duel = new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, net, name, saved, keep, change: () => { if (duel === this.duel) this.render(); if (duel === this.friend && !this.shownFriend) this.invitation('wait'); },
       show: frames => {
         if (!this.shownFriend) { // the game begins: clear the invitation away
           this.shownFriend = true;

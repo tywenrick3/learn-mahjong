@@ -23,7 +23,7 @@ function relay() {
   return room;
 }
 
-for (const game of ['cribbage', 'hanafuda', 'go', 'chess']) {
+for (const game of ['cribbage', 'hanafuda', 'go', 'chess', 'durak']) {
   const dir = path.join(__dirname, '..', game, 'js');
   if (!fs.existsSync(path.join(dir, 'rules.js'))) continue;
   const rules = require(path.join(dir, 'rules.js')), coach = require(path.join(dir, 'coach.js'));

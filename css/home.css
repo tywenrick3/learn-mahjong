@@ -4,13 +4,13 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 :focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .lk-bar { padding: 14px 24px; }
 .hm-line { font-size: 1.05rem; text-wrap: balance; }
-.hm-screen { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 0 24px 24px; height: calc(100vh - 78px); min-height: 520px; max-height: max(860px, 45vw); max-width: calc(max(100vh - 78px, 520px) * 2.25); margin: 0 auto; } /* never so wide that the peaks are cut off */
+.hm-screen { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; padding: 0 24px 24px; height: calc(100vh - 78px); min-height: 520px; max-height: max(860px, 45vw); max-width: calc(max(100vh - 78px, 520px) * 2.62); margin: 0 auto; } /* never so wide that the peaks are cut off */
 .hm-panel { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: var(--water); color: var(--on-water); }
 /* side by side the panels are narrow: the picture goes by their width, and its sky and water run on */
 .hm-panel svg { position: absolute; z-index: -1; inset: auto 0 66px; width: 100%; height: auto; aspect-ratio: 236 / 620; overflow: visible; }
 .hm-panel svg * { transition: fill .6s, stop-color .6s, stroke .6s; }
 .hm-words { padding: 0 20px 22px; }
-.hm-words h2 { font: 700 clamp(1.6rem, 2.1vw, 2.3rem)/1.1 var(--head); margin-bottom: 4px; }
+.hm-words h2 { font: 700 clamp(1.6rem, 1.75vw, 2.3rem)/1.1 var(--head); margin-bottom: 4px; }
 .hm-words p { max-width: 11.5em; text-wrap: balance; } /* two lines in every panel, so that the names line up */
 .hm-words .hm-players { margin: 2px 0 14px; font-size: .9rem; }
 .hm-go { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -22,21 +22,25 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 @media (hover: hover) { .hm-panel:hover .hm-float { transform: translateY(-9px); } }
 .hm-panel:focus-within .hm-float { transform: translateY(-9px); }
 
-@media (max-width: 1420px) { /* six thin panels: keep both buttons on one line, and the picture clear of the name */
-  .hm-panel svg { bottom: 104px; }
-  .hm-words { padding: 0 14px 18px; }
-  .hm-go { gap: 8px; }
-  .hm-go .lk-btn { padding: 10px 14px; }
-}
 .hm-blossom { transform: translateY(44px); }
-/* narrower: two rows, then three. The picture keeps its shape and the words follow it */
-@media (max-width: 1230px) {
-  .hm-screen { grid-template-columns: repeat(3, minmax(0, 1fr)); height: auto; max-height: none; max-width: none; }
+/* narrower: four above three. The picture keeps its shape and the words follow it */
+@media (max-width: 1599px) {
+  .hm-screen { grid-template-columns: repeat(12, minmax(0, 1fr)); height: auto; max-height: none; max-width: none; }
+  .hm-words h2 { font-size: clamp(1.6rem, 2.1vw, 2.1rem); }
+  .hm-panel { grid-column: span 3; } .hm-panel:nth-child(n + 5) { grid-column: span 4; }
   .hm-panel { padding-top: 127%; }
   .hm-panel svg { inset: 0 0 auto; margin-top: -20%; aspect-ratio: 320 / 620; }
   .hm-blossom { transform: translateY(70px); }
 }
-@media (max-width: 800px) { .hm-screen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1040px) { .hm-words { padding: 0 14px 18px; } .hm-go { gap: 8px; } .hm-go .lk-btn { padding: 10px 14px; } }
+@media (max-width: 860px) {
+  .hm-screen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hm-panel, .hm-panel:nth-child(n + 5) { grid-column: auto; }
+}
+@media (min-width: 641px) and (max-width: 860px) { /* the seventh has a row to itself: picture on the left, words on the right */
+  .hm-panel:last-child:nth-child(odd) { grid-column: 1 / -1; height: 440px; padding: 0 0 0 calc(50% + 4px); justify-content: center; }
+  .hm-panel:last-child:nth-child(odd) svg { width: calc(50% - 4px); height: 100%; margin: 0; aspect-ratio: auto; overflow: hidden; }
+}
 @media (max-width: 640px) {
   .lk-bar { padding: 12px 14px; }
   .hm-line { order: 3; width: 100%; }

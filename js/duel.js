@@ -5,13 +5,14 @@
 // The rules object gives: start(random, first), act(state, seat, action, emit, random),
 // view(state, seat), check(view), over(state) and winner(state) (0, 1 or null for a draw).
 // worth(state), if there, says how many games the win counts as.
+// options(), if given, is asked when a game starts and handed to start as a third argument.
 //
 // show(frames) is handed what happened: [{ e: event or null, v: view after it }].
 // change() says that something about the people changed.
 
 class Duel {
-  constructor({ id, rules, net = null, name = 'You', other = null, saved = null, keep = () => {}, show, change = () => {}, random = Math.random }) {
-    Object.assign(this, { id, rules, net, name, keep, show, change, random });
+  constructor({ id, rules, net = null, name = 'You', other = null, saved = null, keep = () => {}, show, change = () => {}, options = () => undefined, random = Math.random }) {
+    Object.assign(this, { id, rules, net, name, keep, show, change, options, random });
     this.t = null;          // host only: { s, cid, other, wins, again, n }
     this.seen = null;       // guest only: the last table we were told about
     this.knock = null;      // someone asking for the place of a player who dropped out
@@ -20,7 +21,8 @@ class Duel {
     else this.saved = saved;
   }
 
-  fresh(cid, other) { return { s: this.rules.start(this.random), cid, other, wins: [0, 0], again: [false, false], n: 0 }; }
+  fresh(cid, other) { return { s: this.begin(), cid, other, wins: [0, 0], again: [false, false], n: 0 }; }
+  begin(first) { return this.rules.start(this.random, first, this.options()); }
   usable(t) {
     try { return t && t.s && this.rules.check(this.rules.view(t.s, 0)) && Array.isArray(t.wins) && Array.isArray(t.again) ? t : null; } catch (err) { return null; }
   }
@@ -52,7 +54,7 @@ class Duel {
       if (!rules.over(t.s) || t.again[seat]) return false;
       t.again[seat] = true;
       if (this.net && !t.again[1 - seat]) { this.spread(frames); return true; }
-      t.s = rules.start(this.random, rules.winner(t.s) === null ? undefined : 1 - rules.winner(t.s)); // the loser gets the better seat
+      t.s = this.begin(rules.winner(t.s) === null ? undefined : 1 - rules.winner(t.s)); // the loser gets the better seat
       t.again = [false, false];
       emit({ type: 'deal', seat: t.s.dealer });
     } else {
@@ -144,7 +146,7 @@ class Duel {
   seat(cid, name) {
     const { t } = this;
     Object.assign(t, { cid, other: name, again: [false, false] });
-    if (t.s) t.n++; else t.s = this.rules.start(this.random); // n stays 0 until someone plays
+    if (t.s) t.n++; else t.s = this.begin(); // n stays 0 until someone plays
     this.keep(t);
     this.inform();
     this.show([{ e: null, v: this.view }]);

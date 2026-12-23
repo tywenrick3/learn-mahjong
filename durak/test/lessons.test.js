@@ -1,0 +1,81 @@
+// The lessons say true things: every answer is put to the rules.
+// Run from the project folder:  node durak/test/lessons.test.js
+const D = require('../js/rules.js'), T = require('../js/think.js'), { LESSONS } = require('../js/lessons.js');
+let failures = 0;
+const assert = (ok, msg) => { if (!ok) { failures++; console.log('FAIL:', msg); } };
+const card = t => 'A23456789TJQK'.indexOf(t[0]) + 13 * 'CDHS'.indexOf(t[1]), cards = t => t ? t.split(' ').map(card) : [];
+const steps = LESSONS.flatMap(l => l.steps), at = title => { const s = steps.find(s => s.title === title); if (!s) throw new Error(title); return s; };
+const pickings = (l, n) => n ? l.flatMap((c, i) => pickings(l.slice(i + 1), n - 1).map(r => [c, ...r])) : [[]];
+const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+
+// The step as a real game. Cards nobody mentions go to the other hand, then the deck, then away
+function game(s, more = {}) {
+  const t = s.table, mine = (s.rows || []).find(r => /hand|marked/.test(r.label)) || { cards: [] }, on = t.pairs.flatMap(p => p.by === null ? [p.card] : [p.card, p.by]);
+  const used = new Set([...mine.cards, ...on, ...(s.them || []), ...(more.them || []), t.trump]), rest = D.PACK.filter(c => !used.has(c));
+  const them = s.them || more.them || rest.splice(0, 6), deck = t.left ? [t.trump, ...rest.splice(0, t.left - 1)] : [];
+  const open = t.pairs.some(p => p.by === null);
+  return { hands: [[...mine.cards], [...them]], deck, trump: t.trump, dealer: 1 - t.attacker, attacker: t.attacker, opener: t.attacker, limit: 6, phase: open ? 'defend' : 'attack', table: t.pairs.map(p => ({ ...p })), gone: rest, known: [[], []], transfer: Boolean(s.transfer), bouts: 3, winner: null, ...more.state };
+}
+const moves = (s, more) => D.moves(game(s, more));
+
+for (const s of steps) {
+  assert(s.title && s.text, 'words');
+  assert(s.table || (s.rows && s.rows.length), `${s.title}: something to look at`);
+  const seen = [...(s.rows || []).flatMap(r => r.cards), ...(s.them || []), ...(s.table ? s.table.pairs.flatMap(p => p.by === null ? [p.card] : [p.card, p.by]) : [])];
+  if (s.table && s.table.left) seen.push(s.table.trump);
+  assert(new Set(seen).size === seen.length && seen.every(c => D.PACK.includes(c)), `${s.title}: real cards, each only once`);
+  if (s.table) for (const p of s.table.pairs) assert(p.by === null || D.beats(p.by, p.card, D.suit(s.table.trump)), `${s.title}: what is beaten is really beaten`);
+  if (s.table) for (let i = 1; i < s.table.pairs.length; i++) { const before = s.table.pairs.slice(0, i).flatMap(p => p.by === null ? [p.card] : [p.card, p.by]).map(D.rank); assert(before.includes(D.rank(s.table.pairs[i].card)), `${s.title}: added cards match`); }
+  for (const r of s.rows || []) assert((r.told || []).every(c => r.cards.includes(c)), `${s.title}: marks a card that is there`);
+  if (s.options) assert(s.options[s.answer] && s.why && !s.task, `${s.title}: has an answer`);
+  if (s.task) {
+    const row = s.rows.find(r => r.tap), all = pickings(row.cards, s.pick), good = all.filter(s.goal);
+    assert(good.length === 1, `${s.title}: exactly one answer, found ${good.length}`);
+    assert(s.ok && s.no, `${s.title}: answers both ways`);
+    for (const p of all.filter(p => !s.goal(p))) assert(!/undefined|null/.test(typeof s.no === 'function' ? s.no(p) : s.no), `${s.title}: a whole sentence`);
+  }
+}
+const answer = title => { const s = at(title); return s.options[s.answer]; }, picked = title => { const s = at(title); return pickings(s.rows.find(r => r.tap).cards, s.pick).find(s.goal); };
+
+// what the rules allow
+const beaters = title => moves(at(title)).filter(a => a.type === 'beat').map(a => a.card);
+for (const t of ['Higher in the same suit', 'Or any trump', 'Beating a trump']) assert(same(beaters(t), picked(t)), `${t}: the only card that beats it`);
+assert(beaters('Spend as little as you can').length === 3 && beaters('Spend as little as you can').includes(picked('Spend as little as you can')[0]), 'three beat it');
+const adders = (s, more) => moves(s, more).filter(a => a.type === 'attack').flatMap(a => a.cards);
+assert(same(adders(at('Add a card that matches')), picked('Add a card that matches')), 'the only card to add');
+assert(!adders(at('Six at most')).length, 'six at most');
+assert(same(adders(at('They take everything'), { state: { phase: 'taking' } }), picked('They take everything')), 'the only one to add while they take');
+assert(moves(at('When you cannot beat it')).every(a => a.type === 'take') && answer('When you cannot beat it') === 'Take the king', 'nothing but taking');
+{ const s = game(at('When everything is beaten')); D.act(s, 0, { type: 'done' }); assert(s.attacker === 1, 'they attack next'); }
+{ const s = game(at('When you cannot beat it')); D.act(s, 0, { type: 'take' }); if (s.phase === 'taking') D.act(s, 1, { type: 'done' }); assert(s.attacker === 1, 'they attack again'); }
+{ // the last two cards of the deck
+  const s = game(at('The turned-up card goes last')), extra = card('6C');
+  s.hands[0].push(extra); s.hands[1] = cards('7C 8C TC KC QC AC').filter(c => !s.hands[0].includes(c)); s.gone = [];
+  D.act(s, 0, { type: 'attack', cards: [extra] }); D.act(s, 1, { type: 'beat', card: card('7C'), on: extra }); if (s.table.length) D.act(s, 0, { type: 'done' });
+  assert(s.hands[0].length === 6 && s.hands[1].includes(card('AH')), 'the ace goes to the defender');
+}
+{ const s = game(at('Out together')); s.table = []; s.hands = [cards('7D'), cards('QD')]; s.phase = 'attack'; D.act(s, 0, { type: 'attack', cards: cards('7D') }); D.act(s, 1, { type: 'beat', card: card('QD'), on: card('7D') }); assert(D.over(s) && s.winner === null, 'a draw'); }
+
+// passing back
+const passes = title => moves(at(title)).filter(a => a.type === 'transfer').map(a => a.card);
+assert(same(passes('Another version'), picked('Another version')), 'the only card that passes it back');
+assert(!passes('Only at the start').length, 'too late');
+assert(moves(at('Two at once')).filter(a => a.type === 'attack' && a.cards.length === 2).length === 1, 'one pair to open with');
+
+// endings, worked out exactly
+for (const t of ['The deck is gone', 'Remember what they took']) {
+  const rated = T.rate(D.view(game(at(t), { state: { gone: [] , known: [[], at(t).them] } }), 0));
+  assert(rated.every(m => m.sure) && rated.every(m => m.score === (m.a.cards[0] === picked(t)[0] ? 1 : 0)), `${t}: only that card is safe`);
+}
+// what the coach thinks, over many deals
+const rate = t => { // low cards of the plain suits have gone, as they would have
+  const v = D.view(game(at(t), { state: { gone: [] } }), 0), trumps = D.suit(v.trump), away = T.hidden(v).length - v.hands[1].length - v.left + 1;
+  v.gone = T.hidden(v).filter(c => D.suit(c) !== trumps).sort((a, b) => D.high(a) - D.high(b)).slice(0, away);
+  return T.rate(v, 2000);
+};
+{ const [best, next] = rate('Is it worth an ace?'); assert(best.a.type === 'take' && best.score - next.score > .03, `better to take: ${JSON.stringify([best, next])}`); }
+for (const [t, c] of [['Your coach', 'JC'], ['Spend as little as you can', 'JC'], ['Start low', '6C']]) { const all = rate(t), m = all.find(m => (m.a.card ?? m.a.cards?.[0]) === card(c)); assert(all[0].score - m.score < .03, `${t}: the coach would not call it a mistake: ${JSON.stringify([all[0], m])}`); }
+{ const t = at('Count the trumps').rows.flatMap(r => r.cards); assert(t.length === 8 && D.PACK.filter(c => D.suit(c) === 2).length === 9 && !t.includes(card('8H')), 'one trump is missing, the eight'); }
+{ const s = at('Who attacks first'), low = Math.min(...s.rows[0].cards.filter(c => D.suit(c) === 2).map(D.high)); assert(low === D.high(card('8H')), 'the lowest trump is the eight'); }
+console.log(failures ? `${failures} FAILED` : `ok: ${steps.length} steps in ${LESSONS.length} lessons\nALL TESTS PASSED`);
+process.exit(failures ? 1 : 0);

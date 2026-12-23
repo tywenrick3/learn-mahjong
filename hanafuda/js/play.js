@@ -22,15 +22,7 @@ const hanafuda = {
   finale(v) {
     const show = v.winner === v.me ? ending.begin() : null;
     if (!show) return null;
-    const sheet = ending.sheet(show, document.querySelector('.dl-table')), { width, height } = sheet.getBoundingClientRect(), n = Math.round(Math.min(26, 10 + width / 50)), any = (a, b) => a + Math.random() * (b - a);
-    for (let i = 0; i < n; i++) {
-      const el = document.createElement('i'), size = any(13, 22), x = (i + Math.random()) / n * width, drift = any(30, 110), turn = any(-180, 180), sway = any(14, 34);
-      el.className = 'hf-petal';
-      el.style.cssText = `left:${x - drift / 2}px;width:${size}px;height:${size}px`;
-      sheet.append(el);
-      const down = q => `translate(${drift * q + Math.sin(q * 9) * sway}px, ${-30 + (height + 60) * q}px) rotate(${turn + 260 * q}deg) scaleX(${.7 + .3 * Math.cos(q * 11)})`;
-      show.move(el, Array.from({ length: 13 }, (_, k) => ({ transform: down(k / 12) })), { duration: any(2300, 3300), delay: any(0, 900), fill: 'both' });
-    }
+    ending.drift(show, document.querySelector('.dl-table'), 'hf-petal');
     shell.sing(v);
     show.end(1700, 4200);
     return show;

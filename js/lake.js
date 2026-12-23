@@ -147,14 +147,33 @@ const lake = {
       <path d="M-15 24V-94H15V24ZM-52 24V-46H-57V-68H-48V-59H-42V-68H-33V-59H-27V-68H-18V-46H-23V-26H34V-52H54V24Z" style="fill:var(--snow)"/>
       <path d="M-21-92L0-134L21-92ZM29-50L44-80L59-50Z" style="fill:var(--near)"/><path class="lk-lamp" d="M-5-58V-70Q-5-76 0-76T5-70V-58Z" style="fill:var(--near)"/></g>`,
 
+  // Durak: white birches, and a wooden house with carved eaves. A birch grows from
+  // (x, y) to h above it, leaning, with n marks; the house stands on (x, y), 84 wide
+  grove: {
+    birch: (x, y, h, lean, w, n = 10) => {
+      const at = t => x + lean * t * t, wide = t => w * (1 - t * .45) / 2, steps = [0, .25, .5, .75, 1];
+      const side = (k, l) => l.map(t => `${(at(t) + k * wide(t)).toFixed(1)} ${(y - h * t).toFixed(1)}`).join('L');
+      const marks = Array.from({ length: n }, (_, i) => { const t = (i + .7 + [0, .2, -.2, 0, -.15][i % 5]) / n; const e = wide(t), from = at(t) + (i % 2 ? -e : e), to = from + (i % 2 ? 1 : -1) * e * (i % 3 ? .9 : 1.4); return `M${from.toFixed(1)} ${(y - h * t).toFixed(1)}H${to.toFixed(1)}`; }).join('');
+      return `<path d="M${side(-1, steps)}L${side(1, [...steps].reverse())}Z" style="fill:var(--snow)"/><path d="${marks}" fill="none" style="stroke:var(--near)" stroke-width="${(w * .2).toFixed(1)}"/>`;
+    },
+    // a hanging branch with leaves down both sides
+    leaves: (x, y, reach, drop, n, size, c = 'near') => {
+      const p = t => [x + reach * t, y + drop * t * t];
+      return `<path d="M${x} ${y}Q${x + reach / 2} ${y} ${x + reach} ${y + drop}" fill="none" style="stroke:var(--near)" stroke-width="${size * .22}"/>${Array.from({ length: n }, (_, i) => { const [a, b] = p((i + 1) / n), up = i % 2 ? 1 : -1; return `<path d="M0 0Q${size * .55} ${size * .45} 0 ${size * 1.25}Q${-size * .55} ${size * .45} 0 0Z" transform="translate(${a.toFixed(1)} ${b.toFixed(1)}) rotate(${up * 26 - (reach > 0 ? 12 : -12)})" style="fill:var(--${c})"/>`; }).join('')}`;
+    },
+    house: (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M17-86H27V-50H17ZM-34 6V-40H34V6Z" style="fill:var(--near)"/><path d="M-43-36L0-79L43-36Z" style="fill:var(--near)"/>
+      <path d="M-44-34L0-78L44-34" fill="none" style="stroke:var(--snow)" stroke-width="5"/><path d="M-36-34H36" style="stroke:var(--snow)" stroke-width="3"/><path d="${[-30, -20, -10, 0, 10, 20, 30].map(a => `M${a - 4}-33L${a}-26L${a + 4}-33Z`).join('')}" style="fill:var(--snow)"/>
+      <path d="M-5-46H5V-58L0-63L-5-58Z" style="fill:var(--snow)"/>${[-20, 0, 20].map(a => `<path d="M${a - 7}-5V-19L${a}-25L${a + 7}-19V-5Z" style="fill:var(--snow)"/><rect ${a ? 'class="lk-lamp"' : ''} x="${a - 4}" y="-18" width="8" height="10.500" style="fill:var(--${a ? 'near' : 'sun'})"/><path d="M${a}-18V-7.500" style="stroke:var(--near)" stroke-width="1.4"/>`).join('')}</g>`.replace(/\.500/g, '.5'),
+  },
+
   // Scenery as an SVG that fills its box, cropped from the bottom up.
-  // place: 'lake' (backgammon), 'harbour' (mahjong), 'pier' (cribbage), 'hill' (hanafuda), 'isles' (go) or 'keep' (chess)
+  // place: 'lake' (backgammon), 'harbour' (mahjong), 'pier' (cribbage), 'hill' (hanafuda), 'isles' (go), 'keep' (chess) or 'birch' (durak)
   scene(place) {
     const p = (d, c) => `<path d="${d}" style="fill:var(--${c})"/>`;
     const id = `lk-sky-${++this.drawn}`; // each drawing needs its own sky
     const pine = (x, y, h) => p(`M${x} ${y - h}L${x + h * .24} ${y}H${x - h * .24}Z`, 'near');
     const { sail } = this;
-    const river = this.river;
+    const { river, grove } = this;
     const views = {
       lake: `<circle cx="744" r="34" style="fill:var(--sun);cy:var(--sun-y)"/>
         ${p('M0 132L96 104L180 126L318 84L446 128L574 100L690 134L840 96L935 122L1020 104V170H0Z', 'far')}
@@ -178,6 +197,12 @@ const lake = {
         ${[[60, 74, 42], [196, 60, 58], [452, 84, 30], [676, 62, 46], [892, 84, 62], [1000, 70, 42]].map(a => river.peak(150, ...a, 'far')).join('')}${p('M0 146H1020V170H0Z', 'water')}
         ${[[56, 50, 32], [116, 40, 52], [764, 46, 40], [824, 52, 60], [886, 38, 30]].map(a => river.peak(150, ...a, 'near')).join('')}
         ${p('M212 152Q240 136 300 136H372Q424 138 446 152Z', 'near')}${river.pavilion(310, 137, .86)}${river.pine(368, 139, .74)}`,
+      birch: `<circle cx="604" r="24" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 84px)"/>
+        ${p('M0 124Q140 100 300 118T620 112T860 122T1020 104V150H0Z', 'far')}${p('M0 146H1020V170H0Z', 'water')}
+        ${p('M-20 170V150Q90 136 220 142Q330 146 372 162L384 170Z', 'near')}${p('M690 170Q770 144 880 142T1040 134V170Z', 'near')}
+        ${grove.house(292, 148, .74)}
+        ${[[52, 164, 176, 12, 12], [92, 162, 168, -8, 9], [142, 160, 170, 16, 11], [842, 158, 170, -14, 10], [900, 162, 178, 10, 13], [948, 158, 166, -6, 9]].map(a => grove.birch(...a)).join('')}
+        ${[[64, 6, 58, 40, 9, 11], [150, 2, 62, 46, 9, 11], [82, 14, -56, 34, 8, 10], [836, 2, -66, 46, 9, 11], [904, 8, -50, 40, 8, 10], [944, 4, 60, 40, 9, 11]].map(a => grove.leaves(...a)).join('')}`,
       keep: `<circle cx="560" r="22" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 88px)"/>
         ${p('M0 126L110 104L200 128L300 112L400 136L520 128L640 138L760 104L860 126L950 100L1020 116V150H0Z', 'far')}${p('M0 146H1020V170H0Z', 'water')}
         ${p('M0 158V136L62 126L128 146L166 158Z', 'near')}${p('M700 158L764 142L830 137L904 120L1020 108V158Z', 'near')}

@@ -57,5 +57,17 @@ const ending = (() => {
     }
     return el;
   }
-  return { begin, stop, sheet };
+  // Petals or leaves drift down over the table, each an <i> of the class given
+  function drift(show, host, kind) {
+    const el = sheet(show, host), { width, height } = el.getBoundingClientRect(), n = Math.round(Math.min(26, 10 + width / 50)), any = (a, b) => a + Math.random() * (b - a);
+    for (let i = 0; i < n; i++) {
+      const leaf = document.createElement('i'), size = any(13, 22), x = (i + Math.random()) / n * width, along = any(30, 110), turn = any(-180, 180), sway = any(14, 34);
+      leaf.className = kind;
+      leaf.style.cssText = `left:${x - along / 2}px;width:${size}px;height:${size}px`;
+      el.append(leaf);
+      const down = q => `translate(${along * q + Math.sin(q * 9) * sway}px, ${-30 + (height + 60) * q}px) rotate(${turn + 260 * q}deg) scaleX(${.7 + .3 * Math.cos(q * 11)})`;
+      show.move(leaf, Array.from({ length: 13 }, (_, k) => ({ transform: down(k / 12) })), { duration: any(2300, 3300), delay: any(0, 900), fill: 'both' });
+    }
+  }
+  return { begin, stop, sheet, drift };
 })();
