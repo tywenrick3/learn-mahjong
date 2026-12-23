@@ -1,11 +1,12 @@
-// coach.js — what is worth keeping, and what is worth playing.
+// coach.js — the points in a throw or a card, for explaining one. How to win from
+// here is worked out in think.js. Relaxed plays by the points alone, with slips.
 // Throwing away is measured: every starter is tried on the four cards kept, and
 // the crib is valued from a table made by playing many games (crib-table.js).
 
 const coach = (() => {
   const node = typeof module !== 'undefined';
   const C = node ? require('./rules.js') : crib;
-  const TABLE = node ? require('./crib-table.js') : CRIB_TABLE;
+  const T = node ? require('./think.js') : think, TABLE = node ? require('./crib-table.js') : CRIB_TABLE;
   const { rank, suit, value } = C;
 
   // What two cards add to a crib on average. whose: 0 the dealer's throw, 1 the other's
@@ -45,14 +46,15 @@ const coach = (() => {
 
   // The computer's move
   function choose(v, strong, random = Math.random) {
+    if (strong && v.phase !== 'show') return { ...T.rate(v)[0].a };
     if (v.phase === 'discard') {
       const list = throws(v.hands[v.me], v.dealer === v.me);
-      const pick = strong ? list[0] : list.find(t => random() < .45) || list[0];
+      const pick = list.find(t => random() < .45) || list[0];
       return { type: 'discard', cards: pick.throw };
     }
     if (v.phase === 'play') {
       const list = plays(v);
-      return { type: 'play', card: (strong || random() < .6 ? list[0] : list[Math.floor(random() * list.length)]).card };
+      return { type: 'play', card: (random() < .6 ? list[0] : list[Math.floor(random() * list.length)]).card };
     }
     return v.phase === 'show' ? { type: 'ready' } : null;
   }

@@ -11,7 +11,7 @@ const cribbage = {
   id: 'cribbage',
   scene: lake.scene('pier'),
   rules: crib,
-  coach,
+  coach: { choose: (v, strong) => strong && v.phase !== 'show' ? brain.rate(v).then(rated => rated[0].a) : coach.choose(v, false) },
   picked: [],     // two cards for the crib
   guess: null,    // while you count your own hand: a number
   counted: null,  // which hand you have already counted
@@ -145,20 +145,30 @@ const cribbage = {
     if (v.phase === 'play') return { title: 'Playing to 31', text: 'Fifteen, thirty-one, pairs and runs all score as the cards go down. Try a move yourself first.' };
     return this.mineToCount(v, ui) ? { title: 'Count it yourself', text: 'Look for fifteens first, then runs, then pairs. You get the points either way. This is only practice.' } : { title: 'Counting up', text: 'The player who did not deal counts first. Near the end that order can decide the game.' };
   },
-  hint(v, level) {
+  need: (v, seat = v.me) => crib.GOAL - v.scores[seat],
+  first: v => v.dealer !== v.me, // the player who did not deal counts first
+  canPlay: v => v.hands[v.me].filter(c => crib.sum(v.pile.map(p => crib.value(p.card))) + crib.value(c) <= 31),
+  asks(v) { return v.phase === 'discard' ? v.hands[v.me].length === 6 : v.phase === 'play' && v.turn === v.me && this.canPlay(v).length > 1; },
+  study(v) { if (!shell.duel.net && this.asks(v)) brain.rate(v); }, // ready before you ask
+  hint(v, level) { return this.asks(v) ? brain.rate(v).then(rated => this.advise(v, rated, level)) : null; },
+  advise(v, rated, level) {
+    const best = rated[0], close = this.close(rated), stage = close ? this.stage(v) : '';
     if (v.phase === 'discard') {
-      const best = coach.throws(v.hands[v.me], v.dealer === v.me)[0], kinds = this.strengths(best.keep);
-      return level === 1 ? { title: 'What to look for', text: kinds.length ? `There are four cards here with ${list(kinds)}. Which two are not part of it?` : 'Nothing much goes together. Keep low cards and cards next to each other, which a good starter could help.' }
-        : { title: `Throw ${pairOf(best.throw)}`, text: this.whyThrow(v, best), cards: best.throw };
+      if (level > 1) return { title: `Throw ${pairOf(best.a.cards)}`, text: this.whyThrow(v, best, rated), cards: best.a.cards };
+      const kinds = this.strengths(best.keep);
+      return { title: 'What to look for', text: stage ? `${stage} Which four cards give you the best chance from there?` : kinds.length ? `There are four cards here with ${list(kinds)}. Which two are not part of it?` : 'Nothing much goes together. Keep low cards and cards next to each other, which a good starter could help.' };
     }
-    if (v.phase === 'play') {
-      const all = coach.plays(v);
-      if (all.length < 2) return null;
-      const best = all[0], n = crib.sum(v.pile.map(p => crib.value(p.card)));
-      return level === 1 ? { title: 'What to look for', text: best.now ? 'One of your cards scores right now.' : n ? `The count is ${n}. Which of your cards leaves them the least to work with? Leaving 5 or 21 helps them, because so many cards are worth ten.` : 'You lead. Which card is hardest for them to turn into fifteen or a pair?' }
-        : { title: `Play the ${short(best.card)}`, text: this.whyPlay(v, best), cards: [best.card] };
-    }
-    return null;
+    if (level > 1) return { title: `Play the ${short(best.a.card)}`, text: this.whyPlay(v, best, rated), cards: [best.a.card] };
+    const all = coach.plays(v), scoring = all.some(p => p.now), n = crib.sum(v.pile.map(p => crib.value(p.card)));
+    return { title: 'What to look for', text: stage ? `${stage} ${scoring ? 'One of your cards scores now. Is that what you need most?' : 'Which card helps most with that?'}`
+      : all.find(p => p.card === best.a.card).now ? 'One of your cards scores right now.' : scoring ? 'One of your cards scores now, but look at what they could do next.'
+      : n ? `The count is ${n}. Which of your cards leaves them the least to work with? Leaving 5 or 21 helps them, because so many cards are worth ten.` : 'You lead. Which card is hardest for them to turn into fifteen or a pair?' };
+  },
+  close: rated => rated.some(m => m.now + m.lose > .3), // the game may well end in this deal
+  // What the score asks for, when the end is near
+  stage(v) {
+    const mine = this.need(v), theirs = this.need(v, 1 - v.me), first = this.first(v);
+    return `You need ${mine} and they need ${theirs}, and ${first ? 'you count' : 'they count'} first.`;
   },
   strengths(keep) { // what four cards have between them, before the starter
     const items = crib.count(keep.slice(0, 3), keep[3]).filter(i => i.kind !== 'nobs' && i.kind !== 'flush'), out = [], f = items.filter(i => i.kind === 'fifteen').length;
@@ -168,31 +178,48 @@ const cribbage = {
     if (items.some(i => ['pair', 'three', 'four'].includes(i.kind))) out.push('a pair');
     return out;
   },
-  whyThrow(v, t) {
-    const kinds = this.strengths(t.keep);
-    return `What you keep has ${kinds.length ? list(kinds) : 'room to improve'}, and comes to about ${t.own.toFixed(1)} points once the starter is turned. In ${v.dealer === v.me ? 'your' : 'their'} crib those two are worth about ${t.crib.toFixed(1)}.`;
+  // The score is the reason when what is best is not what brings the most points
+  byScore(v, best, other) {
+    const wins = Math.round(best.now * 100), loses = Math.round(best.lose * 100), more = wins - Math.round(other.now * 100), fewer = Math.round(other.lose * 100) - loses;
+    if (Math.max(more, fewer) < 3) return '';
+    const often = n => n < 1 ? 'hardly ever' : `about ${n} ${n === 1 ? 'time' : 'times'} in 100`;
+    return more >= fewer ? `It wins the game in this deal ${often(wins)}, against ${wins - more}.` : `They win in this deal ${often(loses)}, against ${loses + fewer}.`;
   },
-  whyPlay(v, p) {
-    const n = crib.sum(v.pile.map(x => crib.value(x.card))) + crib.value(p.card);
-    if (p.now) return `It scores ${points(p.now)} now${p.risk > 1.2 ? ', though it does give them a chance to answer' : ''}.`;
-    if (!v.pile.length) return n < 5 ? 'They cannot make fifteen after a card this small.' : `It starts the count at ${n}, and few of the cards they might hold score on that.`;
-    return `It makes ${n}. ${n > 21 ? 'Little is left before 31, so they may have to say “go”.' : 'Few of the cards they might hold score on that.'}`;
+  whyThrow(v, t, rated) {
+    const kinds = this.strengths(t.keep), most = [...rated].sort((a, b) => b.worth - a.worth)[0], gap = most.worth - t.worth, score = t === rated[0] && gap >= .1 ? this.byScore(v, t, most) : '';
+    if (score) return `${this.stage(v)} Throwing ${pairOf(most.a.cards)} brings more points on average, but this gives you the better chance here. ${score}`;
+    return `What you keep has ${kinds.length ? list(kinds) : 'room to improve'}, and comes to about ${t.own.toFixed(1)} points once the starter is turned. In ${v.dealer === v.me ? 'your' : 'their'} crib those two are worth about ${t.crib.toFixed(1)}.${t === rated[0] && gap >= .1 ? ' Another throw brings a little more on average, but this one keeps better cards for the playing.' : ''}`;
   },
-  judge(v, a) {
-    if (a.type === 'discard') {
-      const all = coach.throws(v.hands[v.me], v.dealer === v.me), best = all[0], mine = all.find(t => t.throw.every(c => a.cards.includes(c))), lost = best.worth - mine.worth;
-      if (lost < .1) return { symbol: '✓', title: 'The best throw', text: this.whyThrow(v, mine) };
-      if (lost < .8) return { symbol: '✓', title: 'A good throw', text: `${this.whyThrow(v, mine)} Throwing ${pairOf(best.throw)} is a touch better, by ${lost.toFixed(1)} on average.` };
-      return { symbol: lost < 2.5 ? '?' : '??', title: 'There was a better throw', text: `Throwing ${pairOf(best.throw)} instead is worth about ${lost.toFixed(1)} points more. ${this.whyThrow(v, best)}` };
+  whyPlay(v, m, rated) {
+    const all = coach.plays(v), p = all.find(x => x.card === m.a.card), n = crib.sum(v.pile.map(x => crib.value(x.card))) + crib.value(p.card), hand = v.hands[v.me], theirs = v.hands[1 - v.me].length;
+    if (p.now >= this.need(v)) return `It scores ${points(p.now)}, and that takes you to 121.`;
+    const most = [...rated].sort((a, b) => b.net - a.net)[0], score = m === rated[0] && most.net - m.net > .15 ? this.byScore(v, m, most) : '';
+    if (score) return `${this.stage(v)} The ${short(most.a.card)} brings more points on average, but this gives you the better chance here. ${score}`;
+    const same = hand.filter(c => crib.rank(c) === crib.rank(p.card)).length > 1 && n + 2 * crib.value(p.card) <= 31, reach = hand.find(c => c !== p.card && n + crib.value(c) === 31), least = all.every(x => p.risk <= x.risk + .001);
+    const passed = all.find(x => x.now > p.now), but = passed && passed.risk > p.risk + .1 ? 'gives them more in return' : 'is worth keeping for later', extra = same && theirs ? ` If they pair it, you have another ${short(p.card)} to make three of a kind.` : reach !== undefined && theirs ? ` If they cannot play, your ${short(reach)} makes thirty-one.` : '';
+    if (p.now) return `It scores ${points(p.now)} now${passed ? `. The ${short(passed.card)} scores more, but ${but}` : p.risk > 1.2 ? ', though it does give them a chance to answer' : ''}.${extra}`;
+    if (!theirs) return `They have no cards left, so only the order of your own matters. It makes ${n}.`;
+    if (passed) return `It makes ${n}. The ${short(passed.card)} would score ${points(passed.now)}, but it ${but}.`;
+    if (!v.pile.length && n < 5) return `They cannot make fifteen after a card this small.${extra}`;
+    if (n > 21) return `It makes ${n}. Little is left before 31, so they may have to say “go”.${extra}`;
+    return `It makes ${n}. ${least ? 'Of the cards you can play, it gives them the least chance to score.' : extra ? '' : m === most ? 'It gives them a little more to work with, but comes out ahead over the rest of the cards.' : 'There is little between your cards here.'}${extra}`.replace(/ {2,}/g, ' ');
+  },
+  judge(v, a) { return this.asks(v) ? brain.rate(v).then(rated => this.verdict(v, a, rated)) : null; },
+  verdict(v, a, rated) {
+    const best = rated[0], throwing = v.phase === 'discard', mine = rated.find(m => throwing ? m.a.cards.every(c => a.cards.includes(c)) : m.a.card === a.card);
+    if (!mine || rated.length < 2) return null;
+    const lost = best.score - mine.score, fewer = best.worth - mine.worth, out = `would win about ${Math.round(lost * 100)} more games out of 100`;
+    if (throwing) {
+      if (lost < .005) return { symbol: '✓', title: 'The best throw', text: this.whyThrow(v, mine, rated) };
+      if (lost < .02) return { symbol: '✓', title: 'A good throw', text: `${this.whyThrow(v, mine, rated)}${fewer >= .1 && fewer < 1 && !this.close(rated) ? ` Throwing ${pairOf(best.a.cards)} is a touch better, by ${fewer.toFixed(1)} on average.` : ''}` };
+      const points = fewer >= .3 && !this.close(rated); // early on, points say it best
+      return { symbol: lost < .06 ? '?' : '??', title: 'There was a better throw', text: `Throwing ${pairOf(best.a.cards)} instead ${points ? `is worth about ${fewer.toFixed(1)} points more` : out}. ${this.whyThrow(v, best, rated)}` };
     }
-    if (a.type === 'play') {
-      const all = coach.plays(v), best = all[0], mine = all.find(p => p.card === a.card);
-      if (all.length < 2 || !mine) return null;
-      if (best.now > mine.now && best.worth - mine.worth > .8) return { symbol: '?', title: 'You could have scored', text: `The ${short(best.card)} was worth ${points(best.now)} there.` };
-      if (mine.now) return { symbol: '✓', title: 'Well played', text: this.whyPlay(v, mine) };
-      if (best.worth - mine.worth > 1) return { symbol: '?', title: 'That helps them', text: `The ${short(best.card)} was safer. ${this.whyPlay(v, best)}` };
-    }
-    return null;
+    if (best.score < .02 || rated[rated.length - 1].score > .98) return null; // the game is decided
+    const now = coach.plays(v).find(p => p.card === mine.a.card).now, then = coach.plays(v).find(p => p.card === best.a.card).now;
+    if (lost < .01) return now ? { symbol: '✓', title: 'Well played', text: this.whyPlay(v, mine, rated) } : null;
+    if (lost < .025) return null;
+    return { symbol: lost < .06 ? '?' : '??', title: then > now ? 'You could have scored' : 'There was a better card', text: `The ${short(best.a.card)} ${out}. ${this.whyPlay(v, best, rated)}` };
   },
   result(v, them) {
     const won = v.winner === v.me, other = v.scores[won ? 1 - v.me : v.me], skunk = other < 91;

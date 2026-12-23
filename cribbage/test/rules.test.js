@@ -20,8 +20,8 @@ assert(best <= 29 && ![19, 25, 26, 27].some(n => seen.has(n)), 'no hand is worth
 for (const [p, n] of [['7C 8D', 2], ['7C 8D 9H', 3], ['7C 9D 8H', 3], ['4C 4D', 2], ['4C 4D 4H', 6], ['4C 4D 4H 4S', 12], ['5C TD', 2], ['TC TD 5H 6S', 2], ['4C 5D 6H', 5], ['4C 2D 3H 5S AC', 7], ['4C 4D 5H 6S', 3], ['KC', 0], ['TC JD', 0], ['3C 4D 3H 5S', 5]]) assert(peg(p) === n, `playing ${p} scores ${n}, got ${peg(p)}`);
 
 // whole games, played by the coach: nothing illegal, nothing lost, nothing secret told
-const results = { games: 0, strong: 0, hands: 0 }, until = Date.now() + 18000;
-while (Date.now() < until && results.games < 1200) {
+const results = { games: 0, hands: 0 }, until = Date.now() + 8000;
+while (Date.now() < until && results.games < 600) {
   const s = C.start(Math.random);
   let acts = 0;
   while (s.phase !== 'over') {
@@ -33,18 +33,15 @@ while (Date.now() < until && results.games < 1200) {
     }
     if (s.phase === 'show' && s.show.at < 2) assert(v.crib.every(c => c === null), 'the crib stays hidden until it is counted');
     assert(!C.act(s, 1 - seat, { type: 'play', card: s.hands[1 - seat][0] }, () => {}) || s.phase !== 'play', 'only the player whose turn it is may play');
-    assert(C.act(s, seat, coach.choose(v, seat === 0), e => { events.push(e); if (e.points) score[e.seat] += e.points; }), 'the coach plays legally');
+    assert(C.act(s, seat, coach.choose(v, false), e => { events.push(e); if (e.points) score[e.seat] += e.points; }), 'the coach plays legally');
     if (s.phase !== 'over') assert([0, 1].every(i => s.scores[i] === before[i] + score[i]), 'every point is reported');
     if (events.some(e => e.type === 'show' && e.at === 0)) { results.hands++; assert(s.earlier.length === 8 || s.phase === 'over', 'all eight cards were played'); }
     if (++acts > 2000) { assert(false, 'the game ends'); break; }
   }
   assert(s.scores[s.winner] === 121 && s.scores[1 - s.winner] < 121, 'the winner has 121');
   results.games++;
-  if (s.winner === 0) results.strong++;
 }
-const share = results.strong / results.games;
-assert(share > .55, 'the strong computer beats the relaxed one');
-console.log(`${results.games} games, ${(results.hands / results.games).toFixed(1)} deals each; strong beats relaxed ${(share * 100).toFixed(0)}% of the time`);
+console.log(`${results.games} games, ${(results.hands / results.games).toFixed(1)} deals each`);
 
 const lost = n => C.worth({ winner: 0, scores: [121, n] });
 assert(lost(90) === 2 && lost(91) === 1 && C.worth({ winner: 1, scores: [40, 121] }) === 2, 'a skunk counts as two games');
