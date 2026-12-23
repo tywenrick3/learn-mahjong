@@ -5,22 +5,40 @@
 
 const people = {
   root: typeof document === 'undefined' ? '' : new URL('../', document.currentScript.src).href,
+  version: typeof document === 'undefined' ? '' : new URL(document.currentScript.src).search,
   get me() { try { return JSON.parse(localStorage.getItem('ts-me')); } catch (err) { return null; } },
-  set me(m) { try { if (m) localStorage.setItem('ts-me', JSON.stringify({ name: m.name, picture: m.picture, asked: Date.now() })); else localStorage.removeItem('ts-me'); } catch (err) { /* full or off */ } },
+  set me(m) { try { if (m) localStorage.setItem('ts-me', JSON.stringify({ id: m.id, name: m.name, picture: m.picture, asked: Date.now() })); else localStorage.removeItem('ts-me'); } catch (err) { /* full or off */ } },
 
   say(name) { try { localStorage.setItem('ts-name', JSON.stringify(name)); } catch (err) { /* full or off */ } },
   said() { try { return JSON.parse(localStorage.getItem('ts-name')) || ''; } catch (err) { return ''; } }, // the name last used at a friend's table
 
   // Ask the server. Resolves to its answer; a refusal is thrown as an error with .code, and
-  // .code 0 means that it could not be reached
-  async ask(what, body) {
+  // .code 0 means that it could not be reached. leaving: finish it even if the page closes
+  async ask(what, body, leaving = false) {
     let r;
     try {
-      r = await fetch(`${this.root}api/me/${what}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      r = await fetch(`${this.root}api/me/${what}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: leaving });
     } catch (err) { throw Object.assign(new Error('offline'), { code: 0 }); }
     const answer = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(answer.error || 'failed'), { code: r.status, ...answer });
     return answer;
+  },
+
+  // Make sure of who is signed in. When it is nobody any more, this browser forgets them
+  async check() {
+    const { me } = await this.ask('');
+    if (!me && this.me && typeof sync !== 'undefined') sync.left();
+    this.me = me || null;
+    const holder = document.getElementById('light');
+    if (holder) this.button(holder);
+  },
+
+  // Your games on every device, once you are signed in
+  sync() {
+    if (typeof sync !== 'undefined' || document.querySelector('script[src*="js/sync.js"]')) return;
+    const s = document.createElement('script');
+    s.src = `${this.root}js/sync.js${this.version}`;
+    document.head.append(s);
   },
 
   // The button after the light picker
@@ -33,6 +51,7 @@ const people = {
     if (me) a.setAttribute('aria-label', 'Your page'); else a.removeAttribute('aria-label');
     if (location.pathname.endsWith('/you/')) a.setAttribute('aria-current', 'page');
     // now and then make sure that it is still so; this also keeps you signed in
-    else if (me && !(Date.now() - me.asked < 12 * 3600e3)) this.ask('').then(r => { this.me = r.me || null; this.button(holder); }, () => {});
+    else if (me && !(me.id && Date.now() - me.asked < 12 * 3600e3)) this.check().catch(() => {});
+    if (me) this.sync();
   },
 };

@@ -35,13 +35,47 @@ with tempfile.TemporaryDirectory() as d:
     ok(why(a.create, t, P(username='Admin')) == 'taken', 'some usernames are kept back')
     s = a.create(t, P(name="  Ana\u202e  <b>O'Neil</b> "))
     me, _ = a.who(s)
-    ok(a.me(me) == {'name': 'Ana bO’Neil/b', 'username': 'Ana42', 'picture': 'crane', 'since': '2026-12'}, 'the account, with a safe name')
+    mine = a.me(me); ok(re.fullmatch('[0-9a-f]{16}', mine.pop('id')) and mine == {'name': 'Ana bO’Neil/b', 'username': 'Ana42', 'picture': 'crane', 'since': '2026-12'}, 'the account, with a safe name')
     t = ask('ana@example.com'); s2 = a.enter(t, sent[-1][1])
     ok(s2 and a.who(s2)[0] == me and s2 != s, 'the same address comes back to the same account, on a second device')
     t = ask('bo@example.com'); a.enter(t, sent[-1][1])
     ok(why(a.create, t, P(username='aNA42')) == 'taken', 'a username is taken whatever the capitals')
     bo, _ = a.who(a.create(t, P(username='bo1', name='Bo')))
     ok(why(a.change, bo, P(username='ANA42')) == 'taken' and why(a.change, bo, P(username='BO1', name='B')) is None and a.me(bo)['username'] == 'BO1', 'changing a profile')
+
+
+    # games, lessons and settings on two devices
+    G = lambda n, what='chess-finished', **k: {'what': what, 'body': {'when': n, 'moves': ['e4'], **k}}
+    L = lambda at, *done, rest=False: {'what': 'learn-go', 'body': {'at': at, 'done': list(done), 'rest': rest}}
+    S = lambda v, what='chess-prefs': {'what': what, 'body': v}
+    got = lambda r: {(w, v.get('when') if isinstance(v, dict) else None): v for w, v in ((x['what'], json.loads(x['body'])) for x in r['rows'])}
+    ok(a.sync(me, 0, []) == {'rev': 0, 'rows': []}, 'an account begins empty')
+    r = a.sync(me, 0, [G(5), G(7), L(2, 0, 1), S('{"level":"hard"}')])
+    ok(r['rows'] == [] and r['rev'] > 0, 'what a device brings is not sent back to it')
+    p = a.sync(me, 0, [])
+    ok(set(got(p)) == {('chess-finished', 5), ('chess-finished', 7), ('learn-go', None), ('chess-prefs', None)} and got(p)['chess-prefs', None] == '{"level":"hard"}', 'a second device gets everything')
+    ok(a.sync(me, p['rev'], [])['rows'] == [] and a.sync(bo, 0, [])['rows'] == [], 'then nothing more, and nobody else gets any of it')
+    q = a.sync(me, p['rev'], [G(6), L(1, 0, 3), S('{"level":"easy"}')])
+    ok(got(q) == {('learn-go', None): {'at': 1, 'done': [0, 1, 3], 'rest': False}}, 'lessons done on either count, and the device hears of it')
+    p = a.sync(me, r['rev'], [])
+    ok(set(got(p)) == {('chess-finished', 6), ('learn-go', None), ('chess-prefs', None)} and got(p)['chess-prefs', None] == '{"level":"easy"}', 'the first device gets only what is new; the last setting counts')
+    n = p['rev']; q = a.sync(me, n, [L(1, 0)]); ok(got(q)['learn-go', None]['done'] == [0, 1, 3] and q['rev'] > n, 'a device that forgot lessons gets them back')
+    ok(a.sync(me, q['rev'], [G(6, moves=['d4'])])['rows'] == [] and got(a.sync(me, 0, []))['chess-finished', 6]['moves'] == ['e4'], 'a finished game never changes')
+    a.sync(me, 0, [{'what': 'chess-solved', 'body': ['1:2', '3:4']}]); q = a.sync(me, 0, [{'what': 'chess-solved', 'body': ['5:6']}])
+    ok(got(q)['chess-solved', None] == ['1:2', '3:4', '5:6'], 'moments solved add up')
+    ok(a.sync(me, 10 ** 9, [G(1)]) == {'again': True}, 'a browser that knows more than this copy starts again')
+    before = a.sync(me, 0, [])
+    junk = [None, 5, {}, {'what': 7}, {'what': ['chess-finished']}, S('x', 'ts-me'), S('x', 'light'), S(5), S('x' * 3000), S(None), G('5'), G(True), G(-1), G(0), G(1.5), G(2 ** 60), {'what': 'go-finished', 'body': []}, G(99, big='x' * 120000), G(98, z=float('nan')),
+            {'what': 'learn-go', 'body': {'at': 'x', 'done': []}}, {'what': 'learn-go', 'body': {'at': 1, 'done': [True]}}, {'what': 'learn-go', 'body': {'at': 1, 'done': [-1]}}, {'what': 'learn-go', 'body': {'at': 1, 'done': [0] * 500}}, {'what': 'learn-tennis', 'body': {'at': 1, 'done': []}}, {'what': 'chess-solved', 'body': [5]}, {'what': 'chess-solved', 'body': ['x' * 50]}]
+    r = a.sync(me, 0, junk + [G(8, 'go-finished')])
+    ok(got(r) == got(before) and got(a.sync(me, 0, [])).keys() - got(before).keys() == {('go-finished', 8)}, 'what makes no sense is left out, and the rest is kept')
+    a.sync(me, 0, [G(100 + i) for i in range(30)]); k = sorted(w for x, w in got(a.sync(me, 0, [])) if x == 'chess-finished')
+    ok(k == list(range(110, 130)), 'the last twenty games of each kind')
+    for w in ('bg', 'go'): a.sync(me, 0, [G(1000 + i, f'{w}-finished', x='y' * 40000) for i in range(20)])
+    size = sum(len(x['body']) for x in a.sync(me, 0, [])['rows'])
+    ok(900000 < size <= T.MAX_KEPT and ('bg-finished', 1019) in got(a.sync(me, 0, [])), f'a million letters at most, the oldest games go first: {size}')
+    now[0] += 700; ok([why(a.sync, bo, 0, []) for _ in range(301)][-2:] == [None, 'slow'], 'not without end'); now[0] += 700
+    u = a.data(me); ok('id' not in u['profile'] and len(u['games, lessons and settings']['go-finished']) > 5 and u['games, lessons and settings']['learn-go']['done'] == [0, 1, 3], 'the download has it all')
 
     t = ask('ana@example.com'); c = sent[-1][1]; w = wrong()
     ok([why(a.enter, t, x) for x in (w, None, 5, '\ud800', w)] == ['code'] * 4 + ['old'] and why(a.enter, t, c) == 'old', 'five guesses, then the code is dead')
@@ -162,6 +196,14 @@ with tempfile.TemporaryDirectory() as d:
     ok(all(b.ask(f'/api/owner/{w}', m)[0] in (400, 404) for w in ('rename', 'remove') for m in ({}, {'username': None}, {'username': 5}, [])) and b.ask('/api/owner/find')[0] == 404, 'broken requests')
     s = b.ask('/api/stats')[1]['accounts']
     ok(s['steps'] == {'asked': 2, 'new': 2, 'back': 0, 'made': 2, 'left': 1} and s['days'][-1]['made'] == 2 and s['mails']['today'] == 2 and s['mails']['failed'] == 0, 'how far people get')
+    me = b.ask('/api/me/')[1]['me']; put = [{'what': 'go-finished', 'body': {'when': 3, 'friend': '\ud83d', 'x': 'é' * 1500}}]
+    y = b.ask('/api/me/sync', {'id': me['id'], 'rev': 0, 'put': put}); z = b.ask('/api/me/sync', {'id': me['id'], 'rev': 0, 'put': []})
+    ok(y[0] == 200 and y[1]['rows'] == [] and json.loads(z[1]['rows'][0]['body']) == put[0]['body'], 'a game kept and fetched')
+    ok(b.ask('/api/me/data')[0] == 200 and len(b.ask('/api/me/data')[1]['games, lessons and settings']['go-finished']) == 1, 'and downloaded, odd letters and all')
+    ok(b.ask('/api/me/sync', {'id': 'x', 'rev': 0, 'put': []}) == (409, {'error': 'other'}) and Browser(port).ask('/api/me/sync', {'id': me['id'], 'rev': 0, 'put': ['x' * 300000]}) == (401, {'error': 'out'}), 'not for another account, nor for nobody')
+    ok([b.ask('/api/me/sync', m)[0] for m in ({'id': me['id']}, {'id': me['id'], 'rev': '0', 'put': []}, {'id': me['id'], 'rev': -1, 'put': []}, {'id': me['id'], 'rev': 0, 'put': {}}, [])] == [400] * 5 and b.ask('/api/me/sync', {'id': me['id'], 'rev': 0, 'put': []}, Sec_Fetch_Site='cross-site')[0] == 403 and b.ask('/api/me/sync')[0] == 404, 'broken requests, and other sites')
+    js = open(os.path.join(ROOT, 'js', 'sync.js')).read(); names = lambda k: set(re.findall(r"'([\w-]+)'", re.search(rf'const {k} = \[(.*?)\]', js)[1]))
+    ok(names('FINISHED') == T.FINISHED and names('SETTINGS') == T.SETTINGS and names('SOLVED') == T.SOLVED, 'the browser and the server keep the same things')
     old = dict(b.jar)
     b.ask('/api/me/code', {'email': 'ana@example.com'}); c1 = code(); first = dict(b.jar)
     b.ask('/api/me/code', {'email': 'ana@example.com'}); c2 = code()

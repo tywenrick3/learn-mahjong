@@ -228,7 +228,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             status, answer, cookies, headers = desk.answer(self, what, lambda: desk.manage(self, what, key)) if desk and self.command == 'POST' else (404, {'error': 'not found'}, [], {})
         else:
             status, answer, cookies, headers = desk.answer(self, what) if desk else (503, {'error': 'off'}, [], {})
-        body = json.dumps(answer, ensure_ascii=False, indent=2 if headers else None).encode()
+        body = json.dumps(answer, ensure_ascii=False, indent=2 if headers else None).encode('utf-8', 'replace')
         self.send_response(status)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(body)))

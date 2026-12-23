@@ -9,6 +9,7 @@ kept, only a keyed fingerprint of it, enough to know it when it is typed again.
   POST /api/me/in        {"code"}                               sign in with it
   POST /api/me/new       {"name", "username", "picture", "age"} make the account
   POST /api/me/change    {"name", "username", "picture"}
+  POST /api/me/sync      {"id", "rev", "put"}                 finished games, lessons and settings, both ways
   POST /api/me/out       {"all": true}                          sign out, here or everywhere
   POST /api/me/delete    {}
   POST /api/owner/...    for the site's owner only: claim, find, rename, remove
@@ -48,10 +49,22 @@ MAILS_A_DAY = 80             # to everyone together; Resend's free plan stops at
 PER_ADDRESS = ((3, 15 * MINUTE), (10, DAY))
 PER_CONNECTION = ((10, HOUR), (30, DAY))
 WRITES = ((30, 10 * MINUTE),)  # changes by one account
+SYNCS = ((300, 10 * MINUTE),)
+MAX_SYNC = 600000            # bytes in one request to sync
+MAX_GAME = 100000            # letters in one finished game
+MAX_KEPT = 1000000           # letters kept for one person
+GAMES_KEPT = 20              # of each game, as in the browser
 MAX_COUNTED = 20000          # addresses and connections whose requests are being counted
 
 EMAIL_RE = re.compile(r"^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*$")
 USERNAME_RE = re.compile(r'^[A-Za-z0-9]{3,20}$')
+
+# What follows people from one device to another: what the browser keeps under the same
+# names after "ts-". The browser's side is js/sync.js
+FINISHED = {'bg-finished', 'chess-finished', 'cribbage-finished', 'go-finished'}
+LEARN = {f'learn-{g}' for g in ('mahjong', 'backgammon', 'cribbage', 'hanafuda', 'go', 'chess', 'durak')}
+SOLVED = {'chess-solved'}
+SETTINGS = {'bg-prefs', 'bg-score', 'cribbage-prefs', 'hanafuda-prefs', 'go-prefs', 'chess-prefs', 'durak-prefs', 'mj-coach'}
 
 TABLES = '''
 CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, mail TEXT UNIQUE NOT NULL, username TEXT NOT NULL, handle TEXT UNIQUE NOT NULL,
@@ -61,6 +74,8 @@ CREATE INDEX IF NOT EXISTS sessions_person ON sessions (person);
 CREATE TABLE IF NOT EXISTS mails (day INTEGER PRIMARY KEY, n INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS counts (day TEXT, what TEXT, n INTEGER NOT NULL, PRIMARY KEY (day, what));
 CREATE TABLE IF NOT EXISTS owner (person INTEGER PRIMARY KEY REFERENCES people ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS kept (person INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, what TEXT NOT NULL, at INTEGER NOT NULL, body TEXT NOT NULL, rev INTEGER NOT NULL, PRIMARY KEY (person, what, at));
+CREATE TABLE IF NOT EXISTS revs (person INTEGER PRIMARY KEY REFERENCES people ON DELETE CASCADE, rev INTEGER NOT NULL);
 '''
 
 
@@ -102,6 +117,43 @@ def connection(ip):
         return str(ipaddress.ip_network(f'{a}/64', strict=False)) if a.version == 6 else str(a)
     except ValueError:
         return 'unknown'
+
+
+def whole(n, most):
+    return type(n) is int and 0 <= n <= most
+
+
+def tidy(m):
+    """One thing a browser wants kept: (what, when, value), or None if it is not what it should be."""
+    if not isinstance(m, dict) or not isinstance(m.get('what'), str):
+        return None
+    what, at, v = m['what'], 0, m.get('body')
+    if what in FINISHED:
+        if not isinstance(v, dict) or not whole(v.get('when'), 2 ** 53) or not v['when']:
+            return None
+        at, most = v['when'], MAX_GAME
+    elif what in LEARN:
+        if not isinstance(v, dict) or not isinstance(v.get('done'), list) or len(v['done']) > 100 or not all(whole(i, 99) for i in v['done']) or not whole(v.get('at'), 100):
+            return None
+        v, most = {'at': v['at'], 'done': sorted(set(v['done'])), 'rest': v.get('rest') is True}, MAX_BODY
+    elif what in SOLVED:
+        if not isinstance(v, list) or len(v) > 200 or not all(isinstance(i, str) and len(i) <= 40 for i in v):
+            return None
+        most = 60000
+    elif what in SETTINGS:
+        if not isinstance(v, str):
+            return None
+        most = MAX_BODY
+    else:
+        return None
+    try:
+        return (what, at, v) if len(pack(v)) <= most else None
+    except (ValueError, RecursionError):
+        return None  # numbers that JSON does not have, or nested without end
+
+
+def pack(v):
+    return json.dumps(v, separators=(',', ':'), allow_nan=False)
 
 
 def clean_name(name):
@@ -273,8 +325,9 @@ class Accounts:
             del self.tickets[digest(ticket)]
             return self.session(person)
 
-    def who(self, token):
-        """The account of this session token, or None. Says too whether the cookie is due a renewal."""
+    def who(self, token, visit=True):
+        """The account of this session token, or None. Says too whether the cookie is due a renewal,
+        which a visit then counts as: whoever calls it a visit must send the cookie again."""
         if not token or len(token) > 100:
             return None, False
         with self.lock:
@@ -282,7 +335,7 @@ class Accounts:
             row = self.db.execute('SELECT person, seen FROM sessions WHERE token = ?', (key,)).fetchone()
             if not row or now - row[1] > SESSION_SECONDS:
                 return None, False
-            due = now - row[1] > DAY
+            due = visit and now - row[1] > DAY
             if due:
                 with self.db:
                     self.db.execute('UPDATE sessions SET seen = ? WHERE token = ?', (now, key))
@@ -292,7 +345,8 @@ class Accounts:
         with self.lock:
             row = self.db.execute('SELECT name, username, picture, since FROM people WHERE id = ?', (person,)).fetchone()
             owner = self.owns(person)
-        return {**dict(zip(('name', 'username', 'picture', 'since'), row)), **({'owner': True} if owner else {})} if row else None
+        # id: for the browser to know whose games it holds. It says nothing about the account
+        return {'id': self.fingerprint(f'account {person}')[:16], **dict(zip(('name', 'username', 'picture', 'since'), row)), **({'owner': True} if owner else {})} if row else None
 
     def change(self, person, m):
         values = self.profile(m)
@@ -304,6 +358,51 @@ class Accounts:
                     self.db.execute('UPDATE people SET username = ?, handle = ?, name = ?, picture = ? WHERE id = ?', (*values, person))
             except sqlite3.IntegrityError:
                 raise Refused('taken', 409) from None
+
+    # ---- games, lessons and settings on every device ----
+    def sync(self, person, rev, put):
+        """Keep what a browser brings, and return what it has not seen: everything changed after rev,
+        apart from what it brought itself. Finished games only ever add up, and so do lessons
+        done; of the rest the last to arrive counts."""
+        put = [t for t in map(tidy, put) if t]
+        with self.lock:
+            if not self.limits.ok(f'sync {person}', SYNCS):
+                raise Refused('slow', 429)
+            q = lambda sql, *a: self.db.execute(sql, a)
+            with self.db:
+                last = (q('SELECT rev FROM revs WHERE person = ?', person).fetchone() or (0,))[0]
+                if rev > last:
+                    return {'again': True}  # this is an older copy than the browser knew: it should bring everything
+                now, own = last, set()
+                for what, at, v in put:
+                    old = q('SELECT body FROM kept WHERE person = ? AND what = ? AND at = ?', person, what, at).fetchone()
+                    if old and what in FINISHED:
+                        continue
+                    new = v
+                    if old and what in LEARN:
+                        new = {**v, 'done': sorted({*v['done'], *json.loads(old[0])['done']})}
+                    elif old and what in SOLVED:
+                        new = list(dict.fromkeys([*json.loads(old[0]), *v]))[-200:]
+                    if new == v:
+                        own.add((what, at))
+                    if not old or pack(new) != old[0]:
+                        now = last + 1
+                        q('INSERT INTO kept VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET body = excluded.body, rev = excluded.rev', person, what, at, pack(new), now)
+                    elif new != v:
+                        q('UPDATE kept SET rev = ? WHERE person = ? AND what = ? AND at = ?', last + 1, person, what, at)
+                        now = last + 1  # nothing new, but this browser has less than there is
+                if now > last:
+                    q('INSERT INTO revs VALUES (?, ?) ON CONFLICT DO UPDATE SET rev = excluded.rev', person, now)
+                    for what in {w for w, _, _ in put} & FINISHED:
+                        q('DELETE FROM kept WHERE person = ? AND what = ? AND at NOT IN (SELECT at FROM kept WHERE person = ? AND what = ? ORDER BY at DESC LIMIT ?)', person, what, person, what, GAMES_KEPT)
+                    size = q('SELECT SUM(LENGTH(body)) FROM kept WHERE person = ?', person).fetchone()[0]
+                    for what, at, n in q('SELECT what, at, LENGTH(body) FROM kept WHERE person = ? AND at > 0 ORDER BY at', person).fetchall():
+                        if size <= MAX_KEPT:
+                            break
+                        q('DELETE FROM kept WHERE person = ? AND what = ? AND at = ?', person, what, at)
+                        size -= n
+            rows = q('SELECT what, at, body FROM kept WHERE person = ? AND rev > ? ORDER BY what, at', person, rev).fetchall()
+        return {'rev': now, 'rows': [{'what': w, 'body': b} for w, at, b in rows if (w, at) not in own]}
 
     def leave(self, token, everywhere=False):
         with self.lock, self.db:
@@ -378,7 +477,15 @@ class Accounts:
     def data(self, person):
         with self.lock:
             seen = [r[0] for r in self.db.execute('SELECT seen FROM sessions WHERE person = ? ORDER BY seen', (person,))]
-        return {'profile': self.me(person), 'devices': [{'last visit': time.strftime('%Y-%m-%d', time.gmtime(s))} for s in seen],
+            kept = {}
+            for what, at, body in self.db.execute('SELECT what, at, body FROM kept WHERE person = ? ORDER BY what, at', (person,)):
+                if at:
+                    kept.setdefault(what, []).append(json.loads(body))
+                else:
+                    kept[what] = json.loads(body)
+        profile = self.me(person)
+        del profile['id']
+        return {'profile': profile, 'games, lessons and settings': kept, 'devices': [{'last visit': time.strftime('%Y-%m-%d', time.gmtime(s))} for s in seen],
                 'email': 'Not kept. We only have a scrambled form of it, which recognises you when you sign in.'}
 
 
@@ -415,7 +522,7 @@ class Desk:
 
     def get(self, h, what):
         token, ticket = self.cookies(h)
-        person, due = self.accounts.who(token)
+        person, due = self.accounts.who(token, what == '')
         me = person and self.accounts.me(person)
         if what == 'data':
             if not me:
@@ -428,7 +535,7 @@ class Desk:
         return ({'new': True} if self.accounts.newcomer(ticket) else {}), [self.cookie('in', '', 0)] if token else [], {}
 
     def person(self, h):
-        return self.accounts.who(self.cookies(h)[0])[0]
+        return self.accounts.who(self.cookies(h)[0], False)[0]
 
     def owner(self, h):
         person = self.person(h)
@@ -458,14 +565,14 @@ class Desk:
             return {}, [], {}
         raise Refused('not found', 404)
 
-    def read(self, h):
+    def read(self, h, most=MAX_BODY):
         if not self.ours(h):
             raise Refused('not from here', 403)
         try:
             length = int(h.headers.get('Content-Length', '0'))
         except ValueError:
             length = -1
-        if not 0 <= length <= MAX_BODY:
+        if not 0 <= length <= most:
             raise Refused('too large', 413)
         try:
             m = json.loads(h.rfile.read(length))
@@ -475,9 +582,30 @@ class Desk:
             raise Refused('bad message')
         return m
 
+    @staticmethod
+    def skip(h):
+        """Hear a request out without keeping it, or the browser takes the answer for a lost connection."""
+        try:
+            left = min(int(h.headers.get('Content-Length', '0')), MAX_SYNC)
+        except ValueError:
+            return
+        while left > 0 and (part := h.rfile.read(min(left, 65536))):
+            left -= len(part)
+
     def post(self, h, what):
-        m = self.read(h)
         a, (token, ticket) = self.accounts, self.cookies(h)
+        if what == 'sync':  # much longer than the rest, so first see who it is
+            person, due = a.who(token, self.ours(h))
+            if not person:
+                self.skip(h)
+                raise Refused('out', 401)
+            m = self.read(h, MAX_SYNC)
+            if m.get('id') != a.me(person)['id']:
+                raise Refused('other', 409)  # another account was signed in to meanwhile
+            if not whole(m.get('rev'), 2 ** 53) or not isinstance(m.get('put'), list):
+                raise Refused('bad message')
+            return a.sync(person, m['rev'], m['put']), [self.cookie('in', token, SESSION_SECONDS)] if due else [], {}
+        m = self.read(h)
         if what == 'code':
             new = a.ask(m.get('email'), self.ip(h), a.waiting(ticket))
             a.forget(ticket)  # only the newest code works
@@ -495,7 +623,7 @@ class Desk:
             return {}, gone, {}
         if what not in ('change', 'delete'):
             raise Refused('not found', 404)
-        person, _ = a.who(token)
+        person, _ = a.who(token, False)
         if not person:
             raise Refused('out', 401)
         if what == 'delete':

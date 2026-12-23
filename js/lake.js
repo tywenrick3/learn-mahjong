@@ -148,14 +148,14 @@ const lake = {
     });
   },
 
-  // A question before something is lost. Resolves to true for yes.
+  // A question before something is lost. Resolves to true for yes, false for no, and null if it was closed without an answer.
   ask({ title, text, yes, no }) {
     return new Promise(done => {
       const d = document.createElement('dialog');
       d.className = 'lk-ask lk-paper';
       d.setAttribute('aria-label', title);
       d.innerHTML = `<h2>${title}</h2><p>${text}</p><form method="dialog"><button class="lk-btn primary" value="no">${no}</button><button class="lk-btn" value="yes">${yes}</button></form>`;
-      d.addEventListener('close', () => { d.remove(); done(d.returnValue === 'yes'); });
+      d.addEventListener('close', () => { d.remove(); done(d.returnValue ? d.returnValue === 'yes' : null); });
       document.body.append(d);
       d.showModal();
     });
