@@ -19,7 +19,7 @@ kept, only a keyed fingerprint of it, enough to know it when it is typed again.
   POST /api/me/unfriend  {"username"}      block, unblock      the same
   POST /api/me/set       {"findable", "online"}
   POST /api/me/link      {}                                    a new friend link; the old one stops working
-  POST /api/me/out       {"all": true}                          sign out, here or everywhere
+  POST /api/me/out       {}                                     sign out in this browser
   POST /api/me/delete    {}
   POST /api/owner/...    for the site's owner only: claim, find, rename, remove
 
@@ -435,12 +435,9 @@ class Accounts:
             rows = q("SELECT what, at, body FROM kept WHERE person = ? AND rev > ? AND what != 'played' ORDER BY what, at", person, rev).fetchall()
         return {'rev': now, 'rows': [{'what': w, 'body': b} for w, at, b in rows if (w, at) not in own]}
 
-    def leave(self, token, everywhere=False):
+    def leave(self, token):
         with self.lock, self.db:
-            if everywhere:
-                self.db.execute('DELETE FROM sessions WHERE person = (SELECT person FROM sessions WHERE token = ?)', (digest(token),))
-            else:
-                self.db.execute('DELETE FROM sessions WHERE token = ?', (digest(token),))
+            self.db.execute('DELETE FROM sessions WHERE token = ?', (digest(token),))
 
     def delete(self, person):
         with self.lock, self.db:
@@ -553,12 +550,12 @@ class Accounts:
                 how = self.between(me, other)
                 if how == 'you':
                     raise Refused('yourself', 409)
+                if how == 'none' and not self.social_findable(other):  # blocking would show their name and picture
+                    raise Refused('nobody', 404)
                 if what == 'ask':
                     if how == 'asks':
                         self.join(me, other)
                     elif how == 'none':
-                        if not self.social_findable(other):
-                            raise Refused('nobody', 404)
                         if self.one('SELECT COUNT(*) FROM asks WHERE person = ?', me)[0] >= MAX_ASKED:
                             raise Refused('asked', 409)
                         if self.one('SELECT COUNT(*) FROM asks WHERE whom = ? AND NOT refused', other)[0] >= MAX_ASKS:
@@ -853,7 +850,7 @@ class Desk:
             return a.look(a.who(token, False)[0], m, self.ip(h)), [], {}
         gone = [self.cookie('in', '', 0), self.cookie('code', '', 0)]
         if what == 'out':
-            a.leave(token, m.get('all') is True)
+            a.leave(token)
             return {}, gone, {}
         if what not in ('change', 'delete', 'here', 'ask', 'answer', 'befriend', 'unfriend', 'block', 'unblock', 'set', 'link'):
             raise Refused('not found', 404)

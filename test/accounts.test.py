@@ -101,6 +101,9 @@ with tempfile.TemporaryDirectory() as d:
     ok('here' not in g and 'last' not in g and a.company(f2)['findable'] is True, 'unless they would rather not say')
     a.choose(f2, {'online': True, 'findable': False})
     ok(why(look, f3, 'gus') == 'nobody' and why(do, f3, 'ask', 'gus') == 'nobody' and look(f1, 'gus') == 'friend', 'not to be found, except by friends')
+    ok([why(do, f3, w, 'gus') for w in ('block', 'unfriend', 'answer')] == ['nobody'] * 3 and names(f3, 'blocked') == [], 'nor by blocking, which would show the name and picture')
+    do(f2, 'ask', 'hal'); do(f3, 'block', 'gus'); ok(names(f3, 'blocked') == ['gus'] and names(f3, 'asks') == [], 'but somebody who asks can be blocked')
+    do(f3, 'unblock', 'gus'); ok(names(f3, 'blocked') == [] and why(do, f3, 'block', 'gus') == 'nobody', 'and once unblocked is not to be found again')
     link = a.company(f2)['link']
     ok(a.look(None, {'link': link}, '1.1.1.1')['person'] == {'username': 'gus', 'name': 'Gus', 'picture': 'crane', 'how': 'none'} and why(a.look, None, {'username': 'fay'}, '1.1.1.1') == 'out', 'a link says whose it is, a username only to those signed in')
     a.befriend(f3, 'befriend', {'link': link}); a.befriend(f2, 'befriend', {'link': link})
@@ -166,8 +169,7 @@ with tempfile.TemporaryDirectory() as d:
     for i in range(22):
         now[0] += 9100; t = ask('bo@example.com'); many.append(a.enter(t, sent[-1][1]))
     ok(a.who(many[0])[0] is None and a.who(many[1])[0] is None and a.who(many[2])[0] == bo and a.who(many[-1])[0] == bo, 'twenty devices at most')
-    a.leave(many[-1]); ok(a.who(many[-1])[0] is None and a.who(many[-2])[0] == bo, 'signing out here only')
-    a.leave(many[-2], True); ok(all(a.who(x)[0] is None for x in many) and a.who(s)[0] == me, 'signing out everywhere, and nobody else')
+    a.leave(many[-1]); ok(a.who(many[-1])[0] is None and a.who(many[-2])[0] == bo and a.who(s)[0] == me, 'signing out here only, and nobody else')
     ok([why(a.change, bo, P(username='bo1')) for _ in range(31)][-1] == 'slow', 'thirty changes in ten minutes')
     ok(a.data(me)['profile']['username'] == 'Ana42' and 'example' not in json.dumps(a.data(me)), 'the download')
     raw = lambda: open(os.path.join(d, 'accounts.db'), 'rb').read()

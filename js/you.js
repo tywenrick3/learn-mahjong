@@ -159,7 +159,7 @@
           <form data-form="find"><label class="head" for="find">Or look them up by username</label><div class="yo-row"><input id="find" name="username" maxlength="21" required autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"><button class="lk-btn">Look up</button></div>${wrong()}</form></section>
         <section><h2>What others see</h2><p>Friends see your name, username and picture${most(me.favourites) ? `, and the games you play most: ${most(me.favourites)}` : ', and the games you play most once you have finished some'}.</p><div class="yo-set">${tick('findable', me.findable, 'People can find me by my username')}${tick('online', me.online, 'Friends can see when I am here')}</div>
           ${me.blocked.length ? `<h3>Blocked</h3><ul class="yo-blocked">${me.blocked.map(f => `<li><span>${clean(f.name)} (@${clean(f.username)})</span><button type="button" class="yo-link" data-do="unblock" data-who="${clean(f.username)}">Unblock</button></li>`).join('')}</ul>` : ''}</section>` : ''}
-        <section><h2>Your account</h2><div class="yo-acts">${me.owner ? '<a class="lk-btn" href="../stats/">Visitors and games</a>' : ''}<button type="button" class="lk-btn" data-do="out">Sign out</button><button type="button" class="lk-btn" data-do="outAll">Sign out on every device</button><button type="button" class="lk-btn" data-do="download">Download my data</button><button type="button" class="lk-btn" data-do="remove">Delete my account</button></div>
+        <section><h2>Your account</h2><div class="yo-acts">${me.owner ? '<a class="lk-btn" href="../stats/">Visitors and games</a>' : ''}<button type="button" class="lk-btn" data-do="out">Sign out</button><button type="button" class="lk-btn" data-do="download">Download my data</button><button type="button" class="lk-btn" data-do="remove">Delete my account</button></div>
           <p style="margin-top:14px"><a href="../privacy/">What we keep about you</a></p></section>
       </div></div>`;
   }
@@ -239,7 +239,6 @@
       sync.left(clear);
       out();
     },
-    outAll: async () => { if (await lake.ask({ title: 'Sign out on every device?', text: 'You will need a new code to sign in again on each of them, this one too.', yes: 'Sign out everywhere', no: 'Stay signed in' })) { if (sync.joined(page.me)) await sync.now(); await people.ask('out', { all: true }); sync.left(); out(); } },
     download: () => { location.href = `${people.root}api/me/data`; },
     remove: async () => { if (await lake.ask({ title: 'Delete your account?', text: `Your profile and everything saved with it will be deleted for good. ${sync.apart ? 'Your games go from this browser too.' : 'The games kept in this browser stay here.'}`, yes: 'Delete my account', no: 'Keep my account' })) { await people.ask('delete', {}); sync.forget(); out(); } },
   };
