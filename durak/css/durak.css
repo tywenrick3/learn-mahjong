@@ -91,3 +91,4 @@
   .several.dk-others .dk-them { grid-row: auto; width: calc(var(--card) * 3.4); } .several.dk-others .dk-seat p { font-size: .75rem; }
 }
 .dl-settings .off { opacity: .55; }
+.several .dk-seat p { max-width: 100%; } .several .dk-seat p:first-of-type { display: flex; gap: .35em; justify-content: center; } .several .dk-seat b { overflow: hidden; text-overflow: ellipsis; min-width: 0; } /* a friend's long name */

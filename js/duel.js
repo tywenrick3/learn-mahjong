@@ -48,6 +48,10 @@ class Duel {
     this.tell(this.net.host, { do: 'act', action, n: this.seen.n });
     return true;
   }
+  // Does the computer play this seat?
+  minds(seat) { return !this.net && seat !== 0; }
+  // Who has said yes to another game, and who has yet to
+  get votes() { const [mine, theirs] = this.again; return { mine, yes: theirs ? [this.them] : [], no: theirs ? [] : [this.them] }; }
   // A computer player's move, when playing alone. Some games have more than one of them
   answer(action, seat = 1) { return !this.net && this.apply(seat, action); }
 

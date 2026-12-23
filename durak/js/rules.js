@@ -251,7 +251,10 @@ const durak = (() => {
     } catch (err) { return false; }
   }
 
-  return { HAND, MOST, PACK, rank, suit, high, beats, start, moves, act, copy, view, waiting, check, canPass, canSwap, after, faces, together, adders, over: s => s.phase === 'over', winner: s => s.winner, deals: s => s.fool };
+  return { HAND, MOST, PACK, rank, suit, high, beats, start, moves, act, copy, view, waiting, check, canPass, canSwap, after, faces, together, adders, over: s => s.phase === 'over', winner: s => s.winner, deals: s => s.fool,
+    // which seats a finished game is counted for: the winner of two, the winning team, or the fool
+    tally: s => s.fool === null ? [] : s.teams ? s.hands.map((h, i) => i).filter(i => !together(s, i, s.fool)) : [s.hands.length > 2 ? s.fool : s.winner],
+    loose: a => a.type === 'swap' }; // swapping does not disturb what others are doing
 })();
 
 if (typeof module !== 'undefined') module.exports = durak;

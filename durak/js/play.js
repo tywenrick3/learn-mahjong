@@ -2,7 +2,7 @@
 
 const { name: nameOf, names: namesOf, count: countOf, several } = coach;
 // Who sits where, by name. With two it is the computer or your friend
-const who = (v, seat) => seat === v.me ? 'you' : several(v) ? coach.called(v, seat) : shell.them();
+const who = (v, seat) => seat === v.me ? 'you' : several(v) ? shell.duel.net ? shell.duel.nameOf(seat) : coach.called(v, seat) : shell.them();
 const dealt = v => 36 - 6 * v.hands.length; // left in the deck once everyone has their cards
 
 const game = {
@@ -10,9 +10,20 @@ const game = {
   scene: lake.scene('birch'),
   rules: durak,
   coach: { choose: (v, strong) => strong && v.bouts <= 60 ? brain.rate(v).then(rated => rated[0].a) : strong ? coach.choose(v, true) : coach.choose(v, false) },
-  options: forTwo => { const n = forTwo ? '2' : shell.pref('players'); return { transfer: shell.pref('transfer'), swap: shell.pref('swap'), teams: n === 'teams', players: n === 'teams' ? 4 : Number(n) }; },
-  friendly: 'You each see your own cards, and the attack between you. Passing an attack back and swapping the six of trumps are chosen beside the table, before you invite them.',
-  note: v => `Attacks ${v.transfer ? 'can' : 'cannot'} be passed back, and the six of trumps ${v.swap ? 'can' : 'cannot'} be swapped.`,
+  options: () => { const n = shell.pref('players'); return { transfer: shell.pref('transfer'), swap: shell.pref('swap'), teams: n === 'teams', players: n === 'teams' ? 4 : Number(n) }; },
+  friendly: 'You each see your own cards, and the attack on the table. Passing an attack on and swapping the six of trumps are chosen beside the table, before you invite them.',
+  party: {
+    choose: 'players',
+    bots: coach.PEOPLE,
+    first: o => o.teams ? [2, 1, 3] : [1, 2, 3], // the first friend to come is your partner
+    side: (v, i) => v.teams && i !== v.me && i % 2 === v.me % 2 ? 'partner' : '',
+    tallied(v, tally, name) {
+      if (!tally.some(Boolean)) return 'First game.';
+      if (v.teams) return `Games won: your team ${tally[v.me]}, the other team ${tally[(v.me + 1) % 4]}.`;
+      return `Left as the fool: ${tally.map((x, i) => `${name(i)} ${x}`).join(', ')}.`;
+    },
+  },
+  note: v => `Attacks ${v.transfer ? 'can' : 'cannot'} be passed ${several(v) ? 'on' : 'back'}, and the six of trumps ${v.swap ? 'can' : 'cannot'} be swapped.`,
   picked: [],     // cards you have lifted, when a tap could mean more than one thing
 
   clean: -1,      // the count of your moves when this game was new
@@ -36,7 +47,7 @@ const game = {
   speed: v => !several(v) ? 1 : v.phase !== 'over' && [v.attacker, v.defender].includes(v.me) ? .85 : .6,
   aside: v => `${who(v, v.waiting[0])} to play.`,
   slow: () => `${who(shell.shown, shell.shown.waiting[0])} is thinking…`,
-  extra: s => durak.canSwap(s, s.six) && s.six !== 0 ? [{ type: 'swap' }, s.six] : null,
+  extra: s => durak.canSwap(s, s.six) && shell.duel.minds(s.six) ? [{ type: 'swap' }, s.six] : null,
   standing(v) {
     if (durak.canSwap(v, v.me) && !shell.wished && !this.picked.length) return [['Swap your six', () => { this.picked = []; shell.wish({ type: 'swap' }); }]];
     return v.out.includes(v.me) && !shell.rush && !shell.duel.net ? [['Skip to the end', () => shell.skipAhead()]] : [];
@@ -166,7 +177,7 @@ const game = {
 };
 shell.start(game);
 // a new choice of version counts at once if nobody has played yet
-for (const b of document.querySelectorAll('[data-new]')) b.addEventListener('change', () => { if (shell.duel.net) return; if (!shell.duel.t.n || shell.acts === game.clean) return shell.solo(true); shell.said = 'That counts from the next game.'; shell.render(); });
+for (const b of document.querySelectorAll('[data-new]')) b.addEventListener('change', () => { if (shell.duel.net || shell.hold) return; if (!shell.duel.t.n || shell.acts === game.clean) return shell.solo(true); shell.said = 'That counts from the next game.'; shell.render(); });
 // attacks are never passed on in teams
 const teamsOnly = () => { const b = document.querySelector('[data-pref="transfer"]'); b.disabled = shell.pref('players') === 'teams'; b.parentNode.classList.toggle('off', b.disabled); };
 document.querySelector('[data-pref="players"]').addEventListener('change', teamsOnly);
