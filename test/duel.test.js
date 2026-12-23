@@ -73,9 +73,20 @@ for (const game of ['cribbage', 'hanafuda', 'go', 'chess', 'durak']) {
     room.on.get('g').h.onMessage('h', { type: 'duel', game, do: 'table', n: 1e6, other: 'x', wins: [0, 0], again: [false, false], first: true, frames: [{ e: null, v: { me: 1, phase: '<img>' } }] });
     assert(JSON.stringify(guest.view) === seen, 'a badly shaped table is ignored');
     room.drop('g'); room.run(); room.drop('x');
-    const fourth = room.join('y', opts('Di')); room.run();
+    let fourth = room.join('y', opts('Di')); room.run();
     assert(host.knock && host.knock.name === 'Di' && !fourth.playing, 'the host is asked before a place is given away');
-    host.letIn(true); room.run();
+    const shown = host.offer;
+    room.join('g', opts('Bo')); room.run();
+    assert(!host.knock && fourth.full, 'nobody is asked to give away the place of someone who is back');
+    host.letIn(true, shown); room.run();
+    assert(host.them === 'Bo' && !fourth.playing, 'and a late yes gives nothing away');
+    room.drop('g'); room.run(); room.drop('y');
+    const fifth = room.join('v', opts('Eve')); room.run();
+    host.letIn(true, shown); room.run();
+    assert(host.knock && !fifth.playing, 'a yes is only for the person who was shown');
+    room.drop('v'); room.run();
+    fourth = room.join('y', opts('Di')); room.run();
+    host.letIn(true, host.offer); room.run();
     assert(fourth.playing && host.them === 'Di', 'and can say yes');
     games++;
   }

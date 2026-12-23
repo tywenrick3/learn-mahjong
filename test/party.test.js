@@ -138,6 +138,18 @@ for (let k = 0; Date.now() < until; k++) {
   assert(g.host.everyone[1].is === 'away' && !g.host.minds(1) && g.host.minds(2), 'the computer waits a little before playing for you');
   g.sit('a'); g.room.run(); assert(g.host.everyone[1].is === 'here' && !g.host.minds(1), 'and you are back');
 }
+{ // someone asks for a place, and things change before the host answers
+  const g = table({ players: 4, swap: true }, 3), { room } = g; g.host.start(); room.run();
+  const ask = (id, name) => { g.names[id] = name; const p = room.join(id, g.make(name)); room.run(); return p; };
+  room.drop('a'); room.run(); const z = ask('z', 'Zoe'), first = g.host.offer;
+  g.sit('a'); room.run(); assert(!g.host.knock && !g.host.offer && z.full, 'the player is back, so nobody is asked');
+  g.host.letIn(true, first); room.run(); assert(!z.playing && g.at('a').playing && g.host.everyone[1].name === 'Bo', 'and a late yes gives nothing away');
+  room.drop('z'); room.drop('a'); room.run(); const y = ask('y', 'Yan'), w = ask('w', 'Wim'), shown = g.host.offer;
+  room.drop('y'); room.run(); g.host.letIn(true, shown); room.run(); assert(!w.playing && g.host.knock && g.host.knock.name === 'Wim', 'a yes is only for the person who was shown');
+  room.drop('b'); room.run(); const other = g.host.offer; g.sit('a'); room.run();
+  g.host.letIn(true, other); room.run(); assert(!w.playing && g.host.offer.seat === 2, 'and only for the seat that was shown');
+  g.host.letIn(true, g.host.offer); room.run(); assert(w.playing && w.me === 2 && !g.host.knock, 'then it works'); agree(g, 'after letting someone in');
+}
 console.log(`${games} games, ${moves} moves, ${drops} dropouts`);
 console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

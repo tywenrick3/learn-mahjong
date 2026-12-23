@@ -170,6 +170,7 @@ class Party extends Duel {
   // After someone came or went: tell everyone, and go on if only they were being waited for
   settle() {
     const { t } = this;
+    if (this.knocks.length && this.spare() < 0) for (const k of this.knocks.splice(0)) this.tell(k.cid, { do: 'full' }); // no place is free any more
     this.keep(t);
     this.tellPeople();
     if (t.s && this.many && this.rules.over(t.s) && this.agreed()) {
@@ -251,13 +252,14 @@ class Party extends Duel {
     const { seats } = this.t, i = seats.findIndex(p => p.cid && p.away);
     return i > 0 || !this.many ? i : seats.findIndex((p, j) => j && !p.cid);
   }
-  letIn(yes) {
-    const k = this.knocks.shift();
-    if (!k) return;
-    const i = yes ? this.spare() : -1;
-    if (i > 0) { this.place(i, k.cid, k.name); this.settle(); this.inform(i); }
-    else this.tell(k.cid, { do: 'full' });
-    if (this.spare() < 0) for (const x of this.knocks.splice(0)) this.tell(x.cid, { do: 'full' });
+  get offer() { const { knock } = this; return knock && { cid: knock.cid, seat: this.spare() }; }
+  // offer: who and which seat the host was shown. If that has changed since, they are asked again
+  letIn(yes, offer = this.offer) {
+    const k = this.knock, i = k ? this.spare() : -1;
+    if (k && offer && offer.cid === k.cid && (!yes || (i > 0 && offer.seat === i))) {
+      this.knocks.shift();
+      if (yes) { this.place(i, k.cid, k.name); this.settle(); this.inform(i); } else this.tell(k.cid, { do: 'full' });
+    }
     this.change();
   }
 

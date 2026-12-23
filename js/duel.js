@@ -130,7 +130,7 @@ class Duel {
       if (data.do === 'left' && t.cid && from === t.cid) { t.cid = null; this.left = true; this.keep(t); this.change(); return; }
       if (data.do === 'hello') {
         const name = cleanName(data.name) || 'Guest';
-        if (t.cid === from) { this.left = false; t.other = name; this.keep(t); this.inform(); }
+        if (t.cid === from) { this.left = false; t.other = name; this.keep(t); this.inform(); if (this.knock) { this.tell(this.knock.cid, { do: 'full' }); this.knock = null; } }
         else if (!t.cid) this.seat(from, name);
         else if (!this.net.peers.includes(t.cid)) { this.knock = { cid: from, name }; this.tell(from, { do: 'wait' }); }
         else this.tell(from, { do: 'full' });
@@ -166,8 +166,11 @@ class Duel {
     this.show([{ e: null, v: this.view }]);
   }
   // Someone new asks for the place of the player who dropped out
-  letIn(yes) {
+  get offer() { return this.knock && { cid: this.knock.cid, seat: 1 }; }
+  // offer: what the host was shown. If that has changed since, they are asked again
+  letIn(yes, offer = this.offer) {
     const k = this.knock;
+    if (!k || !offer || offer.cid !== k.cid) { this.change(); return; }
     this.knock = null;
     if (k && yes) this.seat(k.cid, k.name);
     else if (k) this.tell(k.cid, { do: 'full' });

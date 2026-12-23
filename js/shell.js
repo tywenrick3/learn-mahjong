@@ -390,6 +390,7 @@ const shell = {
   link() { return `${location.origin}${location.pathname}?room=${this.code}`; },
   friendPanel() {
     const d = this.duel, name = d.them || 'your friend';
+    this.offer = d.offer; // who the buttons below let in, and where
     if (this.hold || !d.playing) return `<h2>${this.game.party ? 'Play with friends' : 'Play a friend'}</h2><p>${this.game.friendly || 'You each see your own cards, and the table between you.'}</p>`;
     const knock = d.knock ? `<p><strong>${d.knock.name} would like to take ${name}’s place.</strong> If ${name} opened the link again on another device, this may be them.</p>
       <div class="dl-buttons"><button type="button" class="lk-btn primary" data-do="letIn">Let them in</button><button type="button" class="lk-btn" data-do="turnAway">No</button></div>` : '';
@@ -416,8 +417,8 @@ const shell = {
   },
   startTable() { this.friend.start(); },
   shiftSeats() { this.friend.shift(); this.invitation('wait'); },
-  letIn() { this.duel.letIn(true); },
-  turnAway() { this.duel.letIn(false); },
+  letIn() { this.duel.letIn(true, this.offer); },
+  turnAway() { this.duel.letIn(false, this.offer); },
   invite() { this.linked = false; this.backdrop(); this.invitation('invite'); },
   sit(name, saved = null, host = null) {
     const keep = (table, host = null) => {
