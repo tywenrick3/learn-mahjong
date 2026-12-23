@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cribbage game review | Table Sense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="icon" href="../icons/cribbage.png" sizes="48x48">
+  <link rel="icon" href="../icons/cribbage.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/cribbage-touch.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Old+Mincho:wght@500;700&display=swap">
+  <link rel="stylesheet" href="../css/lake.css">
+  <link rel="stylesheet" href="../css/duel.css">
+  <link rel="stylesheet" href="css/cribbage.css">
+  <link rel="stylesheet" href="../css/review.css">
+  <script src="../js/lake.js"></script>
+  <script src="../js/count.js"></script>
+</head>
+<body>
+  <header class="lk-bar">
+    <a class="lk-brand" href="../">Table Sense</a>
+    <span class="lk-game">Cribbage</span>
+    <nav class="lk-tabs" aria-label="Cribbage"><a href="learn.html">Learn</a><a href="./">Play</a><a href="history.html">History</a></nav>
+    <a class="lk-btn rv-done" href="./">Done</a>
+    <div class="lk-light" id="light"></div>
+  </header>
+  <main class="dl-main rv-cards rv-crib">
+    <section class="dl-table" aria-label="Game review">
+      <div id="graph" tabindex="0" role="slider" aria-label="Your chance of winning, card by card"></div>
+      <div id="table"></div>
+      <div class="dl-foot"><p id="status" role="status"></p><div class="dl-buttons" id="actions"></div></div>
+    </section>
+    <aside class="dl-side">
+      <section class="lk-paper" id="panel" aria-live="polite"></section>
+      <div class="dl-settings">
+        <label id="pick">Game <select id="games"></select></label>
+        <a class="lk-btn rv-back" href="./">Back to playing</a>
+      </div>
+    </aside>
+  </main>
+  <script src="../js/sound.js" data-game="cards"></script>
+  <script src="../js/ridge.js"></script>
+  <script src="../js/card.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/crib-table.js"></script>
+  <script src="js/win-table.js"></script>
+  <script src="js/think.js"></script>
+  <script src="js/brain.js"></script>
+  <script src="js/coach.js"></script>
+  <script src="../js/cards.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/talk.js"></script>
+  <script src="js/analysis.js"></script>
+  <script src="js/review.js"></script>
+</body>
+</html>

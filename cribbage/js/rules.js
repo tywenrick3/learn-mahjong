@@ -60,9 +60,10 @@ const crib = (() => {
     Object.assign(s, { phase: 'discard', hands: [d.slice(0, 6).sort(byRank), d.slice(6, 12).sort(byRank)], deck: d.slice(12), kept: [[], []], thrown: [[], []],
       crib: [], starter: null, pile: [], earlier: [], turn: 1 - s.dealer, last: null, gone: false, show: null, ready: [false, false] });
     s.round++;
+    if (s.log) s.log.push({ dealer: s.dealer, hands: [[...s.hands[0]], [...s.hands[1]]], thrown: [[], []], starter: null, plays: [] });
   }
   function start(random, dealer = random() < .5 ? 0 : 1) {
-    const s = { scores: [0, 0], back: [0, 0], dealer, round: 0, winner: null };
+    const s = { scores: [0, 0], back: [0, 0], dealer, round: 0, winner: null, log: [] }; // log: every deal, for looking back at the game
     deal(s, random);
     return s;
   }
@@ -97,6 +98,8 @@ const crib = (() => {
     emit({ type: 'show', seat, at, points: total(items) });
   }
 
+  const noted = s => s.log && s.log.length ? s.log[s.log.length - 1] : { thrown: [], plays: [] }; // a game begun before games were kept has no log
+
   // Returns false if this is not allowed now. emit({ type, … }) reports each
   // thing that happens, in order; nothing secret goes in there.
   function act(s, seat, a, emit, random = Math.random) {
@@ -106,11 +109,13 @@ const crib = (() => {
       if (!Array.isArray(c) || c.length !== 2 || c[0] === c[1] || s.hands[seat].length !== 6 || !c.every(x => s.hands[seat].includes(x))) return false;
       s.hands[seat] = s.hands[seat].filter(x => !c.includes(x));
       s.thrown[seat] = [...c];
+      noted(s).thrown[seat] = [...c];
       s.crib.push(...c);
       emit({ type: 'discard', seat });
       if (s.crib.length < 4) return true;
       s.kept = [[...s.hands[0]], [...s.hands[1]]];
       s.starter = s.deck[Math.floor(random() * s.deck.length)];
+      noted(s).starter = s.starter;
       s.phase = 'play';
       const heels = rank(s.starter) === 10;
       if (heels) add(s, s.dealer, 2);
@@ -121,6 +126,7 @@ const crib = (() => {
       if (s.turn !== seat || !s.hands[seat].includes(a.card) || countOf(s) + value(a.card) > 31) return false;
       s.hands[seat] = s.hands[seat].filter(x => x !== a.card);
       s.pile.push({ seat, card: a.card });
+      noted(s).plays.push(a.card);
       s.last = seat;
       const items = peg(s.pile.map(p => p.card)), n = countOf(s), won = add(s, seat, total(items));
       const next = !won && n < 31 && (can(s, 1 - seat) ? 1 - seat : can(s, seat) ? seat : null);
@@ -154,12 +160,19 @@ const crib = (() => {
     return [];
   }
 
-  // What one seat may see: never the other hand, the crib or the deck
+  // What one seat may see: never the other hand, the crib or the deck. Once the game is over, everything
   function view(s, seat) {
     const open = s.phase === 'show' || (s.phase === 'over' && s.show);
-    const { deck, kept, thrown, crib, hands, ...rest } = s;
+    const { deck, kept, thrown, crib, hands, log, ...rest } = s;
     return JSON.parse(JSON.stringify({ ...rest, me: seat, hands: hands.map((h, i) => i === seat || open ? h : h.map(() => null)), thrown: thrown[seat],
-      crib: s.show && s.show.at === 2 ? crib : crib.map(() => null), waiting: waiting(s) }));
+      crib: s.show && s.show.at === 2 ? crib : crib.map(() => null), waiting: waiting(s), ...(s.phase === 'over' && log && { log }) }));
+  }
+
+  // Is this a list of deals, as kept in the log?
+  function dealt(log) {
+    const card = c => Number.isInteger(c) && c >= 0 && c < 52, cards = (l, most) => Array.isArray(l) && l.length <= most && l.every(card), two = (l, ok) => Array.isArray(l) && l.length === 2 && l.every(ok);
+    return Array.isArray(log) && log.length > 0 && log.length < 100 && log.every(d => d && (d.dealer === 0 || d.dealer === 1) && two(d.hands, h => cards(h, 6) && h.length === 6) && new Set(d.hands.flat()).size === 12
+      && two(d.thrown, t => cards(t, 2)) && (d.starter === null || card(d.starter)) && cards(d.plays, 8));
   }
 
   // A view from another browser: is it shaped like a game?
@@ -172,12 +185,12 @@ const crib = (() => {
         && pair(v.scores, num) && pair(v.back, num) && pair(v.hands, h => cards(h, 6, true)) && cards(v.hands[v.me], 6) && cards(v.thrown, 2) && cards(v.crib, 4, true)
         && (v.starter === null || card(v.starter)) && plays(v.pile) && plays(v.earlier) && pair(v.ready, x => typeof x === 'boolean')
         && (v.winner === null || seat(v.winner)) && Array.isArray(v.waiting) && v.waiting.every(seat)
-        && (v.phase !== 'show' || v.show) && (!v.show || (seat(v.show.seat) && [0, 1, 2].includes(v.show.at) && cards(v.show.cards, 4) && Array.isArray(v.show.items)
+        && (v.log === undefined || dealt(v.log)) && (v.phase !== 'show' || v.show) && (!v.show || (seat(v.show.seat) && [0, 1, 2].includes(v.show.at) && cards(v.show.cards, 4) && Array.isArray(v.show.items)
           && v.show.items.length < 30 && v.show.items.every(i => typeof i.kind === 'string' && num(i.points) && cards(i.cards, 5))));
     } catch (err) { return false; }
   }
 
-  return { GOAL, rank, suit, value, sum, count, total, peg, start, act, view, waiting, check, byRank, over: s => s.phase === 'over', winner: s => s.winner,
+  return { GOAL, rank, suit, value, sum, count, total, peg, start, act, view, waiting, check, dealt, byRank, over: s => s.phase === 'over', winner: s => s.winner,
     worth: s => s.scores[1 - s.winner] < 91 ? 2 : 1 }; // a skunk counts as two games
 })();
 
