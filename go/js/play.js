@@ -16,10 +16,14 @@ const goGame = {
 
   coach: {
     async choose(v, strong) {
-      const look = await kata.read(v).catch(() => null);
+      const late = new Promise(done => setTimeout(done, 20000, null)); // on a very slow connection, play on without it
+      const look = await Promise.race([kata.read(v).catch(() => null), late]);
       return coach.choose(v, strong, look ? $('level').value : 'first', look);
     },
   },
+
+  // Said while the computer has not answered yet
+  slow: () => kata.known.size ? 'The computer is thinking…' : 'The computer is getting ready. The first move can take a little while.',
 
   reset() { this.held = this.fresh = null; this.land(); },
 
@@ -122,7 +126,8 @@ const goGame = {
     const p = Number(what);
     this.spot = p;
     if (v.phase === 'count') { if (v.suggested && v.board[p]) { sfx.play('lift', { option: 'go' }); shell.act({ type: 'mark', p }); } return; }
-    if (v.phase !== 'play' || v.board[p]) return;
+    if (v.phase !== 'play') return;
+    if (v.board[p]) { this.held = null; shell.said = 'There is already a stone there.'; shell.render(); return; }
     if (v.shut.includes(p)) {
       this.held = null;
       shell.said = v.again.includes(p) ? `${go.name(p, v.size)} would repeat the board from a moment ago. Play somewhere else first.` : `A stone at ${go.name(p, v.size)} would have no free side.`;
@@ -138,7 +143,7 @@ const goGame = {
     if (v.phase === 'count') return v.suggested ? `${v.dead.length ? 'Faded stones count as captured.' : 'No stones count as captured.'} Tap a group to change it.` : 'Working out which stones are captured…';
     if (v.phase !== 'play') return '';
     if (this.held !== null) return `Tap ${go.name(this.held, v.size)} again to place your stone.`;
-    return v.moves.length && v.moves[v.moves.length - 1] < 0 ? 'Pass too if nothing is left to gain, and the board is counted.' : 'Your turn.';
+    return v.moves.length > (v.resumed || 0) && v.moves[v.moves.length - 1] < 0 ? 'Pass too if nothing is left to gain, and the board is counted.' : 'Your turn.';
   },
   actions(v) {
     if (v.phase === 'count') return [['Count the board', () => shell.act({ type: 'agree' }), true, !v.suggested], ['Keep playing', () => shell.act({ type: 'resume' })]];
@@ -188,11 +193,11 @@ const goGame = {
     if (kata.broken) return { title: 'The coach cannot start here', text: 'This browser cannot run it. You can still play, and the computer will play like a beginner.' };
     if (v.phase === 'over') return { title: 'Good game', text: 'Look at the squares: each one is a point that somebody surrounded.' };
     if (v.phase === 'count') return { title: 'Counting', text: 'Each side scores its stones on the board and the empty points only it surrounds. Stones that could not avoid capture are taken off first.' };
-    if (v.moves.length < 2) return { title: 'Hold more of the board', text: 'You score your stones and the points they surround. A group is taken when it has no empty point beside it. Ask me whenever you are unsure.' };
+    if (v.moves.length < 2) return { title: 'Hold more of the board', text: 'You score your stones and the points they surround. A group is taken when it has no free side left. Ask me whenever you are unsure.' };
     return { title: 'Your move', text: 'Before you play, check whether any group, yours or theirs, is running out of free sides.' };
   },
   asks: v => v.phase === 'play' && !kata.broken,
-  hint: (v, lv) => kata.read(v).then(look => coach.hint(v, look, lv), () => ({ title: 'The coach has stopped', text: 'Something went wrong on this device. Reload the page to try again.' })),
+  hint: (v, lv) => kata.read(v).then(look => coach.hint(v, look, lv), () => ({ title: 'The coach has stopped', text: 'It did not load. Check your connection, then ask again in a moment.' })),
   judge(v, a) {
     if (a.type !== 'play' && a.type !== 'pass') return null;
     return Promise.all([kata.read(v), kata.look([...v.moves, a.type === 'pass' ? -1 : a.p], v.size)]).then(([before, after]) => coach.judge(v, a, before, after), () => null);
@@ -209,7 +214,7 @@ const goGame = {
 
 shell.giveUp = async function () {
   if (!this.duel.playing || this.shown.phase === 'over') return;
-  if (await lake.ask({ title: 'Give up this game?', text: `${this.them()} will win it.`, yes: 'Give up', no: 'Keep playing' })) this.duel.act({ type: 'resign' });
+  if (await lake.ask({ title: 'Give up this game?', text: `${this.them()} will win it.${this.duel.net ? '' : ' You can still review it afterwards.'}`, yes: 'Give up', no: 'Keep playing' })) this.duel.act({ type: 'resign' });
 };
 
 document.addEventListener('pointerdown', e => {

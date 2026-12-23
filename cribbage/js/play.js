@@ -62,7 +62,7 @@ const cribbage = {
   // ---- drawing ----
   draw(v, ui) {
     const me = v.me, them = 1 - me, name = ui.label(), hiding = this.mineToCount(v, ui);
-    const score = [me, them].map(i => hiding && i === me ? v.back[i] : v.scores[i]), back = [me, them].map((i, k) => hiding && i === me ? v.back[i] : v.back[i]);
+    const score = [me, them].map(i => hiding && i === me && crib.total(v.show.items) ? v.back[i] : v.scores[i]), back = [me, them].map((i, k) => hiding && i === me ? v.back[i] : v.back[i]);
     const top = `${draw.board(score, back, ['You', name])}<div class="cb-who"><span><i></i>You<b>${score[0]}</b>${v.dealer === me ? ' <small>dealer</small>' : ''}</span><span>${v.dealer === them ? '<small>dealer</small> ' : ''}<i></i>${name}<b>${score[1]}</b></span></div>`;
     if (v.show) return top + this.drawShow(v, ui, hiding);
     const playable = c => v.phase === 'play' && v.turn === me && crib.sum(v.pile.map(p => crib.value(p.card))) + crib.value(c) <= 31;
@@ -99,21 +99,22 @@ const cribbage = {
   status(v, ui) {
     if (v.phase === 'discard') return `Choose two cards for ${v.dealer === v.me ? 'your' : 'their'} crib.`;
     if (v.phase === 'play') return 'Your turn: play a card.';
-    if (v.phase === 'show') return this.mineToCount(v, ui) ? 'Count your cards.' : '';
+    if (this.mineToCount(v, ui)) return 'Count your cards.'; // also when these points win the game
     return '';
   },
   actions(v, ui) {
     if (v.phase === 'discard') return [[v.dealer === v.me ? 'Throw to my crib' : 'Throw to their crib', () => { const cards = this.picked; this.picked = []; shell.act({ type: 'discard', cards }); }, true, this.picked.length !== 2]];
-    if (v.phase !== 'show') return [];
     if (this.mineToCount(v, ui)) return [['That’s my count', () => this.check(v), true]];
+    if (v.phase !== 'show') return [];
     return [[v.show.at === 2 ? 'Next deal' : `On to ${v.dealer === v.me ? 'my' : 'their'} ${v.show.at ? 'crib' : 'hand'}`, () => { this.lit = null; this.guess = null; shell.act({ type: 'ready' }); }, true]];
   },
   check(v) {
     const right = crib.total(v.show.items), n = this.guess || 0;
     this.counted = `${v.round}-${v.show.at}`;
+    if (v.phase === 'over' && !shell.duel.net) store.set('ts-cribbage-game', null); // nothing left to come back to
     const missed = v.show.items.map(i => (KIND[i.kind] || '').toLowerCase());
-    shell.advice = n === right ? { symbol: '✓', title: 'You counted it exactly', text: right ? `${points(right)}, all found.` : 'Nothing there, and you saw it.' }
-      : { title: `It is worth ${right}`, text: n < right ? `You found ${n}. Go down the list and tap each line to see its cards: ${list([...new Set(missed)])}. Going in the same order every time, fifteens, then runs, then pairs, stops you missing any.` : `You counted ${n}. Something was counted twice, or a set does not quite add up. Tap a line to see its cards.` };
+    shell.advice = n === right ? { symbol: '✓', title: 'You counted it exactly', text: right ? `${points(right)}, all found.` : 'Right, it scores nothing.' }
+      : { title: `It is worth ${right}`, text: n < right ? `You found ${n}. Go down the list and tap each line to see its cards: ${list([...new Set(missed)])}. Going in the same order every time, fifteens, then runs, then pairs, stops you missing any.` : !right ? `You counted ${n}, but nothing here makes a score.` : `You counted ${n}. Something was counted twice, or a set does not quite add up. Tap a line to see its cards.` };
     sfx.play('peg');
     shell.render();
   },
@@ -139,8 +140,8 @@ const cribbage = {
 
   // ---- the coach ----
   intro(v, ui) {
-    if (v.phase === 'over') return { title: 'Good game', text: 'Counting and throwing both get faster with practice.' };
-    if (v.phase === 'discard') return { title: v.dealer === v.me ? 'This crib is yours' : 'This crib is theirs', text: v.dealer === v.me ? 'The four cards thrown away come back to you at the end, so throw something that might score.' : 'Whatever you throw, they get to count. Keep your best four, and be stingy with fives and pairs.' };
+    if (v.phase === 'over' && !this.mineToCount(v, shell)) return { title: 'Good game', text: 'Counting and throwing both get faster with practice.' };
+    if (v.phase === 'discard') return { title: v.dealer === v.me ? 'This crib is yours' : 'This crib is theirs', text: v.dealer === v.me ? 'The four cards thrown away come back to you at the end, so throw something that might score.' : 'Whatever you throw, they get to count. Keep your best four, and do not throw fives or pairs if you can help it.' };
     if (v.phase === 'play') return { title: 'Playing to 31', text: 'Fifteen, thirty-one, pairs and runs all score as the cards go down. Try a move yourself first.' };
     return this.mineToCount(v, ui) ? { title: 'Count it yourself', text: 'Look for fifteens first, then runs, then pairs. You get the points either way. This is only practice.' } : { title: 'Counting up', text: 'The player who did not deal counts first. Near the end that order can decide the game.' };
   },
@@ -154,13 +155,14 @@ const cribbage = {
       const all = coach.plays(v);
       if (all.length < 2) return null;
       const best = all[0], n = crib.sum(v.pile.map(p => crib.value(p.card)));
-      return level === 1 ? { title: 'What to look for', text: best.now ? 'One of your cards scores right now.' : n ? `The count is ${n}. Which of your cards leaves them the least to work with? Leaving 5 or 21 helps them, because so many cards are worth ten.` : 'You lead. Which card cannot be turned into fifteen straight away?' }
+      return level === 1 ? { title: 'What to look for', text: best.now ? 'One of your cards scores right now.' : n ? `The count is ${n}. Which of your cards leaves them the least to work with? Leaving 5 or 21 helps them, because so many cards are worth ten.` : 'You lead. Which card is hardest for them to turn into fifteen or a pair?' }
         : { title: `Play the ${short(best.card)}`, text: this.whyPlay(v, best), cards: [best.card] };
     }
     return null;
   },
   strengths(keep) { // what four cards have between them, before the starter
     const items = crib.count(keep.slice(0, 3), keep[3]).filter(i => i.kind !== 'nobs' && i.kind !== 'flush'), out = [], f = items.filter(i => i.kind === 'fifteen').length;
+    if (keep.every(c => crib.suit(c) === crib.suit(keep[0]))) out.push('a flush');
     if (f) out.push(f > 1 ? `${['two', 'three', 'four'][f - 2] || 'several'} fifteens` : 'a fifteen');
     if (items.some(i => i.kind === 'run')) out.push('a run');
     if (items.some(i => ['pair', 'three', 'four'].includes(i.kind))) out.push('a pair');
@@ -195,7 +197,7 @@ const cribbage = {
   result(v, them) {
     const won = v.winner === v.me, other = v.scores[won ? 1 - v.me : v.me], skunk = other < 91;
     return won ? { title: 'You win', text: `You reached 121 with ${them === 'The computer' ? 'the computer' : them} on ${other}.${skunk ? ' More than thirty clear: that is called a skunk, and it counts as two games.' : ''}` }
-      : { title: `${them} wins`, text: `You finished on ${other}.${skunk ? ' Below 91 is called being skunked. It happens to everyone.' : other > 110 ? ' That was close.' : ''}` };
+      : { title: `${them} wins`, text: `You finished on ${other}.${skunk ? ' Below 91 is called being skunked.' : other > 110 ? ' That was close.' : ''}` };
   },
 };
 shell.start(cribbage);

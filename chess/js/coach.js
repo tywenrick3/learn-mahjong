@@ -161,18 +161,25 @@ const coach = (() => {
   // ---- how good a move was ----
   // The chance of winning that a score stands for, for White: what people make of a lead, not a promise
   const chance = score => mated(score) ? (score > 0 ? 1 : 0) : 1 / (1 + Math.exp(-.0037 * score));
-  const grade = lost => lost >= .22 ? 'blunder' : lost >= .1 ? 'mistake' : lost >= .04 ? 'fine' : 'good';
+  // When a game is already going badly the chance hardly moves, so there a piece given away counts by itself.
+  const grade = (lost, dropped = 0, had = 1) => lost >= .22 ? 'blunder' : lost >= .1 || (had < .4 && dropped >= 250) ? 'mistake' : lost >= .04 || dropped >= 250 ? 'fine' : 'good';
+  // How much worse one score is than another for `side`, in hundredths of a pawn; nothing once mate is in sight
+  const drop = (before, after, side) => mated(before) || mated(after) ? 0 : Math.max(0, side * (before - after));
 
   // What is wrong with a move, going by the best answer to it. Does not say what was better.
   function trouble(v, text, before, after) {
     const p = at(v), side = p.turn, f = facts(p, text), reply = after.best[0], had = before.best[0], missed = facts(p, had.m);
+    if (!reply && p.make(f.m)) {
+      const stuck = !p.check() && !p.legal().length;
+      p.undo();
+      return stuck ? 'They have no move and are not in check, so the game is a draw. When you are far ahead, make sure their king always has a move until you give checkmate.' : 'The game ends in a draw here.';
+    }
     if (mated(after.score) && after.score * side < 0) { const n = movesTo(after.score); return n === 1 ? 'They can give checkmate with their next move.' : `They can now force checkmate in ${n} moves.`; }
     if (mated(had.score) && had.score * side > 0) return movesTo(had.score) === 1 ? 'You had checkmate on the board.' : `You had a way to force checkmate in ${movesTo(had.score)} moves.`;
-    if (!reply) return p.make(f.m) && !p.check() ? 'They have no move and are not in check, so the game is a draw.' : '';
     p.make(f.m);
     const r = facts(p, reply.m), target = name(p, r.to), by = name(p, r.from), was = r.took && Math.abs(p.b[r.to]);
     let t = '';
-    if (r.took && r.won > 0) t = `Their ${by} can take your ${target}${r.risk > 0 ? `, which is worth more than what you take back` : was && !p.attacked(r.to, side) ? ', and nothing protects it' : ''}.`;
+    if (r.took && r.won > 0) t = `Their ${by} can take your ${target}${r.risk > 0 ? `, which is worth more than what you take back` : was && !p.attacked(r.to, side) ? ', and nothing protects it' : ''}.${r.fork.length ? ` From there it attacks your ${list(r.fork.slice(0, 3).map(x => NAMES[x.piece]))}${r.fork.length > 1 ? ' at once' : ''}.` : ''}`;
     else if (r.fork.length) t = `Their ${by} can go to ${sq(r.to)} and attack your ${list(r.fork.slice(0, 3).map(x => NAMES[x.piece]))} at once.`;
     else if (f.left.length) t = `Your ${name(p, f.left[0].s)} is in danger.`;
     p.undo();
@@ -183,21 +190,21 @@ const coach = (() => {
   // What to say after a move, from a look before it and one after. Null when there is nothing to add.
   function judge(v, a, before, after) {
     if (a.type !== 'move') return null;
-    const p = at(v), side = p.turn, f = facts(p, a.m), high = s => side > 0 ? chance(s) : 1 - chance(s), lost = high(before.score) - high(after.score);
+    const p = at(v), side = p.turn, f = facts(p, a.m), high = s => side > 0 ? chance(s) : 1 - chance(s), ends = !after.best.length, lost = high(before.score) - (ends ? .5 : high(after.score)), how = grade(lost, ends ? 0 : drop(before.score, after.score, side), high(before.score));
     if (f.mate) return { symbol: '✓', title: 'Checkmate', text: 'Their king is attacked and has nowhere to go.' };
-    if (lost < .04) {
+    if (how === 'good') {
       const why = reasons(p, f), next = before.best[1], only = before.best[0].m === a.m && next && high(before.best[0].score) - high(next.score) > .15;
       return (f.took && f.won > 0) || f.fork.length || f.saved.some(x => x.loss > 1) || f.castles || only ? { symbol: '✓', title: 'Well played', text: why ? `That ${why}.` : f.wasCheck ? 'That was the way out of check.' : 'The other moves here were much worse.' } : null;
     }
-    if (lost < .1) return null;
-    const costly = grade(lost) === 'blunder';
-    return { symbol: costly ? '??' : '?', title: costly ? 'Look again' : 'Something to watch', text: `${trouble(v, a.m, before, after)} You can take the move back and try another.` };
+    if (how === 'fine') return null;
+    const costly = how === 'blunder';
+    return { symbol: costly ? '??' : '?', title: costly ? 'Look again' : 'Something to watch', text: `${trouble(v, a.m, before, after)}${ends ? '' : ' You can take the move back and try another.'}` };
   }
 
   // Pieces of the person looking that could be won from them now
   const danger = v => loose(at(v), v.me === v.white ? 1 : -1).map(x => B.narrow(x.s));
 
-  return { NAMES, WORTH, LEVELS, choose, novice, facts, loose, danger, hint, judge, trouble, reasons, say, chance, grade, mated, movesTo, capital };
+  return { NAMES, WORTH, LEVELS, choose, novice, facts, loose, danger, hint, judge, trouble, reasons, say, chance, grade, drop, mated, movesTo, capital };
 })();
 
 if (typeof module !== 'undefined') module.exports = coach;

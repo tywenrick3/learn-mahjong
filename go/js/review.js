@@ -76,6 +76,7 @@ const review = {
 
   // Put every position to KataGo in turn, or take the answers kept from last time
   async study() {
+    kata.failed = 0;
     const { item, views } = this, kept = store.get('ts-go-reviews') || {}, had = kept[item.when];
     this.failed = false;
     if (Array.isArray(had) && had.length === views.length && had.every(l => 'after' in l)) { // older ones did not check passing
@@ -183,7 +184,7 @@ const review = {
     if (focused) $('table').querySelector(`[data-tap="${this.spot}"]`).focus({ preventScroll: true });
 
     const total = this.views.length - 1, r = item.result, won = r.winner === item.me, p = at !== null && this.last().moves[at];
-    $('status').textContent = a ? (!this.trying() ? '' : a.note || (a.held !== null ? `Tap ${go.name(a.held, size)} again to place your stone.` : 'Find a better place for this stone.'))
+    $('status').textContent = a ? (!this.trying() ? this.verdict(a) : a.note || (a.held !== null ? `Tap ${go.name(a.held, size)} again to place your stone.` : 'Find a better place for this stone.'))
       : at === null ? `${won ? 'You' : this.them(true)} won ${r.why === 'resign' ? `after ${count(total, 'move')}, when ${won ? this.them() : 'you'} gave up` : `by ${half(r.by)} points, in ${count(total, 'move')}`}.`
       : this.better ? (best < 0 ? 'The better choice was to pass.' : `The better move was ${go.name(best, size)}.`)
       : `Move ${at + 1}: ${this.mine(at) ? 'you' : this.them()} ${p < 0 ? 'passed' : `played ${go.name(p, size)}`}.`;
@@ -191,6 +192,9 @@ const review = {
       : at === null ? btn('next', 'Step through', true)
       : btn('back', 'Previous', false, !at) + btn('next', 'Next', true, at === total - 1);
   },
+
+  // Said beside the board too: on a phone the panel is out of sight below it
+  verdict(a) { return a.failed ? '' : a.busy ? 'Checking your move…' : a.grade === 'best' ? 'You found it.' : !analysis.bad(a) ? 'That works too.' : a.p === this.turns[this.at].p ? 'That is the move you played.' : a.cost < this.turns[this.at].cost - 1 ? 'Better, but not there yet.' : 'Not that one.'; },
 
   // How far ahead the person was, in points
   lead(black) { return this.item.black === this.item.me ? black : -black; },
@@ -248,7 +252,7 @@ const review = {
     if (!mine) return `${title(t.grade, LABEL[t.grade])}<p>${bad ? `${this.them(true)} gave up ${about(t.cost)} here.` : t.p < 0 ? 'There was nothing important left to gain.' : `${this.them(true)} played this well.`}</p>${path}${buttons(home)}`;
     if (!bad) return `${title(t.grade, LABEL[t.grade])}<p>${t.p < 0 ? 'There was nothing important left to gain.' : why(t.p) || (t.grade === 'fine' ? `It was within ${count(Math.ceil(t.cost), 'point')} of the best move.` : 'Nothing else on the board was worth more.')}</p>${path}${buttons(home)}`;
     const cost = t.p < 0 ? `Passing gave up ${about(t.cost)}.` : `${coach.trouble(v, t.p, this.looks[i], this.looks[i + 1])} It cost you ${about(t.cost)}.`;
-    if (this.better) { const h = coach.hint(v, this.looks[i], 2); return `<h2>${h.title}</h2><p>${h.text}</p>${path}${buttons(btn('showPlayed', 'See what you played'), btn('retry', 'Try it yourself'), home)}`; }
+    if (this.better) { const h = coach.hint(v, this.looks[i], 2); return `<h2>${h.title}</h2><p>${h.text}</p><dl class="rv-path"><dt>Your move</dt><dd>${this.standing(t.lead)}</dd><dt>The better one</dt><dd>${this.standing(t.before)}</dd></dl>${buttons(btn('showPlayed', 'See what you played'), btn('retry', 'Try it yourself'), home)}`; }
     return `${title(t.grade, LABEL[t.grade])}<p>${cost}${this.seen.has(i) ? '' : ' Can you find a better one?'}</p>${path}${buttons(btn('retry', 'Try it again', true), btn('showBetter', this.seen.has(i) ? 'See the better move' : 'Show me'), home)}`;
   },
 };

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found | Table Sense</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Old+Mincho:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/css/lake.css">
+  <link rel="stylesheet" href="/css/duel.css">
+  <link rel="stylesheet" href="/css/history.css">
+  <script src="/js/lake.js"></script>
+</head>
+<body>
+  <header class="lk-bar">
+    <a class="lk-brand" href="/">Table Sense</a>
+    <div class="lk-light" id="light"></div>
+  </header>
+  <main class="hs-main">
+    <header class="hs-top">
+      <div class="hs-scene" id="scene"></div>
+      <div class="hs-words">
+        <h1>There is no page here</h1>
+        <p>The address may be mistyped, or the page may have moved.</p>
+        <p style="margin-top: 18px"><a class="lk-btn primary" href="/">See all the games</a></p>
+      </div>
+    </header>
+  </main>
+  <script>lake.picker(document.getElementById('light')); document.getElementById('scene').innerHTML = lake.scene('keep');</script>
+</body>
+</html>

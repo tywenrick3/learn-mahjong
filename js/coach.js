@@ -88,12 +88,25 @@ const coach = (() => {
   const friends = (tile, hand) => isHonor(tile) ? [] : [-1, 1, -2, 2].map(d => tile[0] + (+tile[1] + d)).filter(t => isTileId(t) && hand.includes(t));
   const alone = (tile, hand) => !friends(tile, hand).length && countTiles(hand)[tile] === 1;
 
+  // The tiles left over once as many finished sets as possible are taken out
+  function leftOver(hand, sets) {
+    if (!sets) return hand;
+    for (const t of new Set(hand)) {
+      const run = isHonor(t) ? [] : [t, t[0] + (+t[1] + 1), t[0] + (+t[1] + 2)];
+      for (const set of [[t, t, t], run]) {
+        if (!set.length || !(set[0] === set[1] ? countTiles(hand)[t] > 2 : set.every(x => hand.includes(x)))) continue;
+        const rest = leftOver(without(hand, ...set), sets - 1);
+        if (rest) return rest;
+      }
+    }
+    return null;
+  }
   // What the hand looks like, without saying what to do about it
   function describe(hand, called) {
-    const sets = read(hand).sets + called, lone = hand.filter(t => alone(t, hand)).length;
-    const pairs = Object.values(countTiles(hand)).filter(n => n === 2).length;
+    const done = read(hand).sets, sets = done + called, rest = leftOver(hand, done) || hand, lone = rest.filter(t => alone(t, rest)).length;
+    const pairs = Object.values(countTiles(rest)).filter(n => n === 2).length;
     const have = [sets && many(sets, 'finished set'), pairs && many(pairs, 'pair')].filter(Boolean).join(' and ');
-    return `${have ? `You have ${have}.` : 'No finished sets or pairs yet.'} ${lone ? `${cap(many(lone, 'tile'))} ${lone === 1 ? 'stands' : 'stand'} alone, with nothing near ${lone === 1 ? 'it' : 'them'}.` : 'Every tile has something near it.'}`;
+    return `${have ? `You have ${have}.` : 'No finished sets or pairs yet.'} ${lone ? `${cap(many(lone, 'tile'))} ${lone === 1 ? 'stands' : 'stand'} alone, ${done ? 'outside your sets' : `with nothing near ${lone === 1 ? 'it' : 'them'}`}.` : done ? 'Every other tile has something near it.' : 'Every tile has something near it.'}`;
   }
 
   function nudge(choices, hand) {
@@ -108,7 +121,7 @@ const coach = (() => {
 
   function reason({ tile, away, count }, hand) {
     const why = !alone(tile, hand) ? 'The rest of your hand works better without it.'
-      : isHonor(tile) ? 'A single wind or dragon can’t join a sequence, so it only helps if you draw two more.'
+      : isHonor(tile) ? 'A single wind or dragon can’t join a sequence, and it needs a match before it is any use.'
         : 'Nothing else in your hand is close enough to join it.';
     return away === 0 ? `${why} It leaves you one tile from winning.` : `${why} After it, ${count} tiles you haven’t seen would bring you closer.`;
   }
@@ -144,8 +157,9 @@ const coach = (() => {
 
   // Someone discarded a tile you could take as a set
   function claimAdvice(hand, tile, left, wind, called) {
+    if (countTiles(hand)[tile] > 2) return 'Pass, unless you want the extra tile. Calling pon would only show everyone a set you already have.';
     const now = read(hand).away, then = judge(without(hand, tile, tile), left, wind)[0].away;
-    if (then < now) return `Taking it brings you a step closer.${scores(tile, wind) ? ` A set of ${tileName(tile)} also scores, so it’s a good one to take.` : called ? '' : ' The price is the han for a concealed hand.'}`;
+    if (then < now) return `Taking it brings you a step closer.${scores(tile, wind) ? ` A set of ${tileName(tile)} also scores, so it’s a good one to take.` : called ? '' : ' It costs you the 1 han for a concealed hand.'}`;
     return scores(tile, wind) ? `It doesn’t bring you closer to winning, but a set of ${tileName(tile)} scores, so it can still be worth taking.`
       : 'It doesn’t bring you any closer. Passing keeps your options open.';
   }
@@ -153,7 +167,7 @@ const coach = (() => {
   // ---- how much help you want ----
   // 'guided' shows each move, then backs off as you find them yourself;
   // 'quiet' waits to be asked; 'off' says nothing about your play.
-  const store = typeof localStorage === 'undefined' ? null : localStorage;
+  const store = (() => { try { return localStorage; } catch (err) { return null; } })(); // blocked in some browsers
   const NEEDS = { shown: 4, found: 3 };
   let saved = null;
   try { saved = JSON.parse(store.getItem('ts-mj-coach')); } catch (err) { /* nothing saved, or storage is blocked */ }

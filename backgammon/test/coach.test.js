@@ -71,7 +71,7 @@ assert(compared >= 50 && !wrong, `${compared} random positions give the same cou
 for (const [roll, title, ...steps] of [
   ['3-1', 'Make your 5-point', [8, 5], [6, 5]],
   ['4-2', 'Make your 4-point', [8, 4], [6, 4]],
-  ['6-1', 'Make your bar-point', [13, 7], [8, 7]],
+  ['6-1', 'Make your 7-point', [13, 7], [8, 7]],
   ['5-3', 'Make your 3-point', [8, 3], [6, 3]],
   ['6-5', 'Run a back checker', [24, 18], [18, 13]],
 ]) {
@@ -110,18 +110,18 @@ const NUMBERS = { a: 1, two: 2, three: 3, four: 4 };
 let moves = 0, bad = 0, slowest = 0;
 const wrongClaims = (before, after, { title, text }) => {
   const out = [], all = `${title} ${text}`;
-  const point = m => m[1] === 'your' ? (m[2] === 'bar' ? 7 : Number(m[2])) : 25 - m[2];
+  const point = m => Number(m[2]);
   const hits = before[0] - after[0];
   if (!title || !text) out.push('empty');
   if (/undefined|NaN|null|!|\u2014|blot|\[object/.test(all)) out.push('bad wording');
   if (text.split(/\.(?: |$)/).filter(Boolean).length > 2) out.push('too long');
   if (/\bHit\b/.test(title) !== hits > 0) out.push('hit');
-  const gone = text.match(/Their checker on (your|their) (\d+|bar)-point/);
+  const gone = text.match(/Their checker on (your|the) (\d+)-point/);
   if (gone && !(before[point(gone)] === -1 && after[point(gone)] >= 0)) out.push('hit place');
-  for (const m of all.matchAll(/(?:[Mm]akes?|and) (your|their) (\d+|bar)-point/g)) {
+  for (const m of all.matchAll(/(?:[Mm]akes?|and) (your|the) (\d+)-point/g)) {
     if (!(before[point(m)] < 2 && after[point(m)] >= 2)) out.push('point made');
   }
-  const lost = text.match(/give up (your|their) (\d+|bar)-point/);
+  const lost = text.match(/give up (your|the) (\d+)-point/);
   if (lost && !(before[point(lost)] >= 2 && after[point(lost)] < 2)) out.push('point lost');
   const risk = text.match(/(\d+) of 36 rolls (?:that )?can (hit|send)/), real = coach.shots(after), costly = coach.shots(after, 15);
   if (risk && Number(risk[1]) !== costly) out.push('risk');
@@ -140,12 +140,12 @@ const wrongClaims = (before, after, { title, text }) => {
 // The same for a review of `played` against `best`.
 const wrongReview = (before, best, played, text) => {
   const out = [];
-  const point = m => m[1] === 'your' ? (m[2] === 'bar' ? 7 : Number(m[2])) : 25 - m[2];
-  const hit = text.match(/better move (?:also )?hit their lone checker on (your|their) (\d+|bar)-point/);
+  const point = m => Number(m[2]);
+  const hit = text.match(/better move (?:also )?hit their lone checker on (your|the) (\d+)-point/);
   if (hit && !(before[point(hit)] === -1 && best[point(hit)] >= 0 && played[0] === before[0])) out.push('review hit');
-  const made = text.match(/better move (?:also )?made (your|their) (\d+|bar)-point/);
+  const made = text.match(/better move (?:also )?made (your|the) (\d+)-point/);
   if (made && !(before[point(made)] < 2 && best[point(made)] >= 2 && played[point(made)] < 2)) out.push('review point');
-  const lost = text.match(/gave up (your|their) (\d+|bar)-point/);
+  const lost = text.match(/gave up (your|the) (\d+)-point/);
   if (lost && !(before[point(lost)] >= 2 && best[point(lost)] >= 2 && played[point(lost)] < 2)) out.push('review point lost');
   const risk = text.match(/left (\d+) of 36 rolls that can (hit|send).*, and the better move left (\d+|none)/);
   if (risk && [played, best].some((p, i) => (Number(risk[i ? 3 : 1]) || 0) !== coach.shots(p, 15) || (risk[2] === 'hit' && coach.shots(p) !== coach.shots(p, 15)))) out.push('review risk');

@@ -71,6 +71,7 @@
 }
 a.lk-btn { display: inline-block; text-decoration: none; }
 .lk-btn.primary { background: var(--ink); color: var(--paper); border-color: var(--paper); }
+.lk-paper .lk-btn.primary { border-color: var(--ink); }
 .lk-btn:disabled { opacity: .45; cursor: default; }
 
 /* checkboxes, drawn so that they show in every light */

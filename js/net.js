@@ -19,11 +19,12 @@ const net = {
 
   myKey() {
     // per tab, and kept across a reload so you get your seat back
-    let key = sessionStorage.getItem('mj-key');
+    let key = this.key;
+    try { key = sessionStorage.getItem('mj-key') || key; } catch (err) { /* blocked: the key lasts as long as the page */ }
     if (!key) {
       const bytes = crypto.getRandomValues(new Uint8Array(28));
       key = Array.from(bytes, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
-      sessionStorage.setItem('mj-key', key);
+      try { sessionStorage.setItem('mj-key', key); } catch (err) { /* same */ }
     }
     return key;
   },
@@ -42,6 +43,26 @@ const net = {
     return { code: saved && saved.code, saved };
   },
 
+  // What the game keeps about the table, or null to forget it. The browser has a copy too,
+  // so that the same link still leads back to your place after the tab was closed.
+  keep(key, data) {
+    const mine = this.myKey();
+    try { if (data) sessionStorage.setItem(key, JSON.stringify(data)); else sessionStorage.removeItem(key); } catch (err) { /* full or off */ }
+    try {
+      if (data) localStorage.setItem(`${key}-last`, JSON.stringify({ key: mine, data }));
+      else if ((JSON.parse(localStorage.getItem(`${key}-last`)) || {}).key === mine) localStorage.removeItem(`${key}-last`);
+    } catch (err) { /* full or off */ }
+  },
+  // Your old place at this table, if you had one and no open tab is using it
+  async back(key, code) {
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem(`${key}-last`)); } catch (err) { /* nothing kept */ }
+    if (!last || !last.data || last.data.code !== code || !/^[a-z0-9]{28}$/.test(last.key)) return null;
+    try { if (!await navigator.locks.request(`ts-seat-${last.key}`, { ifAvailable: true }, lock => Boolean(lock))) return null; } catch (err) { return null; }
+    sessionStorage.setItem('mj-key', last.key);
+    return last.data;
+  },
+
   // handlers: { onOpen(), onRoster(), onMessage(from, data), onDown() }
   // was: who ran the game when we were last here. If everyone left, the table waits for them.
   join(code, handlers, was = null) {
@@ -51,6 +72,7 @@ const net = {
     this.id = null;
     this.handlers = handlers;
     this.was = was;
+    if (navigator.locks) navigator.locks.request(`ts-seat-${this.key}`, () => new Promise(done => { this.letGo = done; })).catch(() => {}); // this tab has the seat
     this.connect();
   },
 
@@ -89,8 +111,13 @@ const net = {
     this.stream = null;
   },
 
+  // Wait a moment for what we just said to go out
+  async sent() { for (let i = 0; i < 20 && this.es && (this.sending || this.outbox.length); i++) await new Promise(r => setTimeout(r, 50)); },
+
   leave() {
     this.bye();
+    if (this.letGo) this.letGo();
+    this.letGo = null;
     if (this.es) this.es.close();
     this.es = null;
     this.outbox = [];

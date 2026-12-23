@@ -207,8 +207,9 @@ const board = (() => {
     }
   }
 
-  // The place under a point on the board, as a tap would find it
+  // The place under a point on the board, as a tap would find it; null beside the board
   function placeAt({ x, y }) {
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) return null;
     if (x > TRAY) return 0;
     if (Math.abs(x - barX) < BARW / 2) return 25;
     const c = Math.max(0, Math.min(11, Math.floor((x - SIDE - (x > barX ? BARW : 0)) / PW)));

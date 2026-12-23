@@ -14,7 +14,7 @@ const game = {
 
   reset() { this.picked = []; },
   along: v => Math.min(1, (24 - v.left) / 24 * .65 + v.gone.length / 36 * .35),
-  lost: s => `You hold ${countOf(s.hands[0].length, 'card')} and the computer holds ${countOf(s.hands[1].length, 'card')}. This game will be put away.`,
+  lost: s => `You hold ${countOf(s.hands[0].length, 'card')} and the computer holds ${countOf(s.hands[1].length, 'card')}. Starting a new game ends this one.`,
 
   // When you are out first, birch leaves drift down. The house lights up too, see .dk-home
   finale(v) {
@@ -118,4 +118,4 @@ const game = {
 };
 shell.start(game);
 // a new choice of version counts at once if nobody has played yet
-document.querySelector('[data-pref="transfer"]').addEventListener('change', () => { if (!shell.duel.net && !shell.duel.t.n) shell.solo(true); });
+document.querySelector('[data-pref="transfer"]').addEventListener('change', () => { if (shell.duel.net) return; if (!shell.duel.t.n) return shell.solo(true); shell.said = 'That counts from the next game.'; shell.render(); });

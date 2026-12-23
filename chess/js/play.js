@@ -89,6 +89,9 @@ const chessGame = {
     if (v.offer === 1 - v.me) return `${shell.them()} offers a draw. Make a move to say no.`;
     return v.check >= 0 ? 'Your king is in check.' : v.seen === 2 ? 'This position has come up twice. A third time makes it a draw.' : 'Your turn.';
   },
+  // While your friend is to move, you can still answer their offer
+  aside(v) { return v.offer === 1 - v.me ? `${shell.them()} offers a draw. You can accept, or wait for their move and play on.` : ''; },
+  anytime(v) { return v.phase === 'play' && v.offer === 1 - v.me ? [['Accept the draw', () => shell.duel.act({ type: 'offer' })]] : []; },
   actions(v) {
     if (v.phase !== 'play') return [];
     if (this.rise) return [['Queen', 'q', true], ['Knight', 'n'], ['Rook', 'r'], ['Bishop', 'b']].map(([label, l, first]) => [label, () => this.become(l), first]);
@@ -179,7 +182,7 @@ const chessGame = {
 
 shell.giveUp = async function () {
   if (!this.duel.playing || this.shown.phase === 'over') return;
-  if (await lake.ask({ title: 'Give up this game?', text: `${this.them()} will win it.`, yes: 'Give up', no: 'Keep playing' })) this.duel.act({ type: 'resign' });
+  if (await lake.ask({ title: 'Give up this game?', text: `${this.them()} will win it.${this.duel.net ? '' : ' You can still review it afterwards.'}`, yes: 'Give up', no: 'Keep playing' })) this.duel.act({ type: 'resign' });
 };
 
 document.addEventListener('pointerdown', () => { sfx.wake().then(() => Promise.all([['place', 'chess'], ['lift', 'chess'], ['hit', 'capture']].map(a => sfx.load(...a)))).catch(() => {}); }, true);

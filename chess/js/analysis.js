@@ -27,7 +27,7 @@ const analysis = (() => {
     const out = [], { moves } = views[views.length - 1];
     for (let i = 0; i < views.length - 1 && looks[i] && looks[i + 1]; i++) {
       const v = views[i], white = v.me === v.white, high = score => white ? C.chance(score) : 1 - C.chance(score), m = moves[i], best = looks[i].best[0].m;
-      const drawn = i === views.length - 2 && views[i + 1].phase === 'over' && views[i + 1].winner === null, before = high(looks[i].score), after = drawn ? .5 : high(looks[i + 1].score), cost = Math.max(0, before - after), grade = C.grade(cost);
+      const drawn = i === views.length - 2 && views[i + 1].phase === 'over' && views[i + 1].winner === null, before = high(looks[i].score), after = drawn ? .5 : high(looks[i + 1].score), cost = Math.max(0, before - after), grade = C.grade(cost, drawn ? 0 : C.drop(looks[i].score, looks[i + 1].score, white ? 1 : -1), before);
       out.push({ player: v.me, m, best, before, after, cost, white: white ? after : 1 - after, grade: m !== best ? grade : cost < .1 ? 'best' : 'missed' });
     }
     return out;

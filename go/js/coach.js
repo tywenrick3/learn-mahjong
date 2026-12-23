@@ -118,7 +118,7 @@ const coach = (() => {
     if (slipped.length) return `Your stones around ${G.name(slipped[0], v.size)} are now in danger.`;
     if (k * after.own[p] < -.4) return `${name} is deep in their area, where a stone will have trouble finding room.`;
     const best = top(v, before), place = best && where(best.p, v.size);
-    return !best ? 'It was not needed.' : place === where(p, v.size) ? 'There was a better point close by.' : `Something bigger was waiting around ${place}.`;
+    return !best ? 'It was not needed.' : place === where(p, v.size) ? 'There was a better point close by.' : `A move around ${place} was worth more.`;
   }
 
   // What a move gave away, from a look before it and one after

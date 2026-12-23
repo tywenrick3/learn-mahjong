@@ -199,10 +199,13 @@ const ui = {
     const before = this.game.board(this.me);
     if (!(this.table ? this.table.act('play', { from, to }) : this.game.play(from, to))) return;
     this.selected = null;
-    this.hint = null;
+    const told = this.hint ? this.hint.findIndex(s => s.from === from && s.to === to) : -1; // while you follow the coach, its other arrows stay
+    this.hint = told < 0 || this.hint.length < 2 ? null : this.hint.filter((s, i) => i !== told);
     this.save();
     this.render();
     this.show({ from, to: to === 0 ? 'off' : to }, before, true, at);
+    const run = this.run;
+    if (checkersOff(this.game.board(this.me)) === 15) setTimeout(() => { if (run === this.run) this.finish(); }, PACE.slide + 260); // you have won: nothing left to confirm
   },
 
   // Show and sound a step that has just been played. Numbered as the person sees it.
@@ -223,7 +226,7 @@ const ui = {
 
   undo() {
     if (!this.ready() || !(this.table ? this.table.act('undo') : this.game.undo())) return;
-    this.selected = null;
+    this.selected = this.hint = null;
     this.save();
     this.render();
   },
@@ -264,9 +267,11 @@ const ui = {
     this.renderCoach();
     try {
       const moves = await (this.thinking || engine.analyze(g.start, g.dice));
-      if (run !== this.run || turns !== g.record.length || g.steps.length) return;
+      if (run !== this.run || turns !== g.record.length) return;
+      if (g.steps.length) { this.advice = null; this.renderCoach(); return; } // you moved before it had an answer
       this.hint = this.stepsTo(moves[0].position);
       this.advice = coach.explain(g.start, moves[0].position);
+      if ($('board').getBoundingClientRect().top < 0) $('board').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
     } catch (err) {
       this.thinking = null;
       this.advice = { title: 'The coach is not available', text: 'The engine did not load. Check your connection, then ask again. You can keep playing in the meantime.' };
@@ -461,13 +466,26 @@ const ui = {
   statusText(options) {
     const g = this.game;
     if (g.phase === 'over' || this.hold) return '';
+    if (this.table && this.table.down) return 'Your connection dropped. Trying again…';
+    if (this.table && this.table.left) return `${friends.name()} left the table.`;
+    if (this.table && !this.table.here(1 - this.table.me) && !this.opening && !this.mine()) return `${friends.name()} is away. The game waits for them.`;
     if (this.rolling || (this.table && this.table.asking)) return 'Rolling…';
     if (this.opening) return this.table ? 'Either of you can roll to see who goes first.' : 'Roll to see who goes first.';
     if (!this.mine()) return g.phase === 'move' && !g.steps.length && !g.options().length ? `${this.them(true)} has no legal move.` : `${this.them(true)} is ${this.table && g.phase === 'roll' ? 'about to roll' : 'playing'}…`;
     if (g.phase === 'roll') return this.passed ? `${this.them(true)} could not move. Throw the dice.` : 'Your turn. Throw the dice.';
-    if (g.canFinish()) return g.steps.length ? 'Happy with that?' : 'You have no legal move this time.';
+    if (g.canFinish()) return g.steps.length ? 'Finish your turn, or undo it.' : 'You have no legal move this time.';
     if (this.selected !== null) return 'Choose where it goes.';
     return this.game.start[25] && options.every(o => o.from === 25) ? 'Bring your checker in from the bar.' : 'Choose a checker to move.';
+  },
+
+  // Why a roll cannot be played, or not in full
+  why() {
+    const g = this.game;
+    if (!this.ready() || g.phase !== 'move' || !g.dice) return '';
+    const [a, b] = g.dice, most = Math.max(0, ...legalSequences(g.start, a, b).map(t => t.steps.length));
+    if (!most) return g.start[25] ? 'Your checker on the bar has to come in first, and the points you rolled are held by two or more of theirs. Your turn passes.' : 'Everywhere your checkers could land with this roll is held by two or more of theirs, or needs all your checkers home first. Your turn passes.';
+    if (most === 1 && a !== b && !g.steps.length) return `Only one of your dice can be played this time. ${g.options().every(o => o.die === Math.max(a, b)) ? 'If either would do, the rule is to play the higher one.' : 'Play that one.'}`;
+    return '';
   },
 
   renderCoach() {
@@ -475,7 +493,7 @@ const ui = {
     const g = this.game, done = g.phase === 'over', a = this.advice;
     const canAsk = this.ready() && !g.steps.length && g.options().length && !this.hint;
     $('coach').innerHTML = `<h2>${a && a.symbol ? `<span class="verdict" aria-hidden="true">${a.symbol}</span>` : ''}${a ? a.title : done ? 'Good game' : 'Your coach'}</h2>
-      <p>${a ? a.text : canAsk ? 'Try to find a good move yourself first. If you get stuck, I can show you one and explain it.' : done ? 'The review shows which moves mattered most.' : 'I will look at each roll with you.'}</p>
+      <p>${a ? a.text : canAsk ? this.why() || 'Try to find a good move yourself first. If you get stuck, I can show you one and explain it.' : done ? 'The review shows which moves mattered most.' : this.why() || 'Once you have rolled, you can ask me for a good move.'}</p>
       ${canAsk ? '<button type="button" class="lk-btn primary" data-do="ask">Show me a good move</button>' : ''}`;
   },
 

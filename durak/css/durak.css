@@ -24,7 +24,8 @@
 
 .dk-hand { display: flex; justify-content: center; min-height: calc(var(--card) * 1.4 + 20px); padding-top: 20px; }
 .dk-hand .dk-row { flex: 0 1 auto; min-width: 0; width: 100%; }
-.dk-hand.many { display: block; } 
+.dk-hand.many { display: block; }
+.dk-hand.many .under { display: inline; } /* the cards overlap too far to show the suit in the corner */
 @media (min-width: 601px) { .dk-hand.many { display: flex; } .dk-hand.many .dk-row { display: contents; } .dk-hand.many .dk-row:first-child .dk-slot:last-child { flex: 0 1 calc(var(--card) + var(--gap)); width: auto; } }
 
 @media (max-width: 760px) { .dk-mid { grid-template-columns: 7.4rem minmax(0, 1fr) 5rem; gap: 8px; --card: 66px; } }
@@ -38,16 +39,16 @@
   .dk-hand.many { --card: 48px; } .dk-hand.many .dk-row + .dk-row { margin-top: -36px; position: relative; }
 }
 @media (max-height: 840px) and (min-width: 601px) {
-  .dk-top { --card: min(48px, 5.4vh); } .dk-mid { --card: min(80px, 9.6vh); height: calc(var(--card) * 2.8 + 46px); }
+  .dk-top { --card: min(48px, 5.4svh); } .dk-mid { --card: min(80px, 9.6svh); height: calc(var(--card) * 2.8 + 46px); }
 }
 @media (max-height: 700px) and (max-width: 600px) { .dk-top { --card: 28px; } .dk-mid { --card: 42px; height: calc(var(--card) * 2.8 + 36px); } }
 /* a phone held sideways: the six attacks in one line */
 @media (max-height: 480px) and (min-width: 561px) {
-  .dk-top { --card: 9vh; display: flex; justify-content: center; align-items: center; gap: 14px; } .dk-them { width: auto; flex: 0 1 60%; } .dk-top p { white-space: nowrap; }
-  .dk-mid { --card: 14.5vh; height: calc(var(--card) * 1.4 + 38px); grid-template-columns: auto minmax(0, 1fr) auto; margin: 6px 0; }
-  .dk-attack { flex-wrap: nowrap; gap: 6px; max-width: none; } .dk-pair { flex: 0 1 auto; width: calc(var(--card) * 1.2); } .dk-gone { width: calc(var(--card) * 1.1); }
+  .dk-top { --card: 9svh; display: flex; justify-content: center; align-items: center; gap: 14px; } .dk-them { width: auto; flex: 0 1 60%; } .dk-top p { white-space: nowrap; }
+  .dk-mid { --card: 14.5svh; height: calc(var(--card) * 1.4 + 38px); grid-template-columns: auto minmax(0, 1fr) auto; margin: 6px 0; }
+  .dk-attack { flex-wrap: nowrap; gap: 6px; width: 100%; min-width: 0; max-width: none; } .dk-pair { flex: 0 1 calc(var(--card) * 1.2); min-width: 0; } .dk-pair:last-child { flex-shrink: 0; } .dk-gone { width: calc(var(--card) * 1.1); }
   .dk-spot { font-size: .8rem; } .dk-spot p { margin-top: 4px; } .dk-suit { width: 40px; height: 40px; padding: 5px; }
-  .dk-hand { --card: 19vh; min-height: 0; padding-top: 12px; }
+  .dk-hand { --card: 19svh; min-height: 0; padding-top: 12px; }
 }
 @media (min-height: 481px), (max-width: 560px) { #over:not(:empty) { padding-top: 10px; } }
 

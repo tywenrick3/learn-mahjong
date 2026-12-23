@@ -109,7 +109,8 @@ const shell = {
   deal: null,      // cards on their way out, or the end of a game playing out: { over, skip }
   due: false,      // a game has just ended, and its last moment is still to play
   sung: false,     // the sound of winning or losing has been heard
-  skipped: false,  // the press that ended a deal should do nothing else
+  skipped: false,  // the press that ended a deal should do nothing else, nor a second one straight after it
+  skipAt: 0,
   acts: 0,         // the person's moves, so that a late comment knows it is too late
 
   start(game) {
@@ -125,7 +126,8 @@ const shell = {
     [$('level'), ...boxes].forEach(b => b.addEventListener('change', keep));
     sfx.box($('sound'), game.sample || 'place');
     window.addEventListener('pointerdown', () => { this.keys = false; });
-    for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { this.skipped = Boolean(this.deal); if (this.deal) this.deal.skip(); }, true);
+    for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { this.skipped = Boolean(this.deal) || Date.now() - this.skipAt < 400; if (this.deal) { this.skipAt = Date.now(); this.deal.skip(); } }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && ['invite', 'join'].includes(this.cardKind)) this.leaveTable(); });
     document.addEventListener('click', e => {
       const b = e.target.closest('[data-tap], [data-do], [data-act]'), { skipped } = this;
       this.skipped = false;
@@ -138,7 +140,8 @@ const shell = {
     if (code) {
       this.code = code;
       this.backdrop();
-      if (saved) this.sit(saved.name, saved.table, saved.host); else this.invitation('join');
+      if (saved) this.sit(saved.name, saved.table, saved.host);
+      else net.back(`${this.key}-table`, code).then(old => { if (old) this.sit(old.name, old.table, old.host); else { this.linked = true; this.invitation('join'); } });
     } else this.solo();
   },
   pref(name) { const b = document.querySelector(`[data-pref="${name}"]`); return b ? b.checked : false; },
@@ -150,7 +153,12 @@ const shell = {
     this.open(new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, saved: fresh ? null : this.saved(), keep: t => store.set(`${this.key}-game`, t), show: f => this.take(f), change: () => this.render() }));
     if (fresh) this.duel.keep(this.duel.t);
   },
-  saved() { const t = store.get(`${this.key}-game`); return t && t.s && this.game.rules.over(t.s) ? null : t; }, // a finished game is not carried on
+  // A finished game is not carried on, unless you still have your last cards to count
+  saved() {
+    const t = store.get(`${this.key}-game`), { game } = this;
+    if (!t || !t.s || !game.rules.over(t.s)) return t;
+    try { return game.covering && game.covering(game.rules.view(t.s, 0)) ? t : null; } catch (err) { return null; }
+  },
   async newGame() {
     const { t } = this.duel;
     if (t.n && !this.game.rules.over(t.s) && !await lake.ask({ title: 'Start a new game?', text: this.game.lost ? this.game.lost(t.s) : `You have ${t.s.scores[0]} and the computer has ${t.s.scores[1]}. This game will be lost.`, yes: 'Start a new game', no: 'Keep playing' })) return;
@@ -171,7 +179,7 @@ const shell = {
   },
 
   // ---- what happens, one thing at a time ----
-  ready() { return !this.busy && !this.hold && this.shown && this.duel.playing && this.shown.waiting.includes(this.shown.me); },
+  ready() { return !this.busy && !this.hold && this.shown && this.duel.playing && this.duel.open && this.shown.waiting.includes(this.shown.me); },
   take(frames) { this.queue.push(...frames); if (!this.busy) this.next(); },
   async next() {
     const run = this.run;
@@ -207,7 +215,10 @@ const shell = {
     if (this.duel.net || this.hold || !this.shown.waiting.includes(1)) return;
     await wait(this.shown.phase === 'show' ? 0 : 650);
     if (run !== this.run || this.busy) return;
-    const { rules, coach } = this.game, { n } = this.duel.t, choice = await coach.choose(rules.view(this.duel.t.s, 1), $('level').value === 'strong');
+    const { rules, coach } = this.game, { n } = this.duel.t;
+    const slow = setTimeout(() => { if (run === this.run && !this.busy && this.duel.t.n === n) $('status').textContent = this.game.slow ? this.game.slow() : 'The computer is thinking…'; }, 1200);
+    const choice = await coach.choose(rules.view(this.duel.t.s, 1), $('level').value === 'strong');
+    clearTimeout(slow);
     if (run === this.run && this.duel.t.n === n) this.duel.answer(choice);
   },
   // A new hand goes out card by card. Null if there is nothing to deal.
@@ -248,9 +259,11 @@ const shell = {
     this.whereKeys();
     redraw($('table'), game.draw(v, this), card => event ? game.from(card, event, v) : null);
     if (game.along) lake.along(this.hold ? null : v.phase === 'over' ? 1 : game.along(v));
-    const mine = this.ready();
-    $('status').textContent = this.hold ? '' : mine || !this.said ? [this.said, game.status(v, this)].filter(Boolean).join(' ') : this.said;
-    this.buttons = mine ? game.actions(v, this) : [];
+    const mine = this.ready(), still = mine || (!this.busy && game.covering && game.covering(v)); // you may have something to finish after the last card
+    const theirs = Array.isArray(v.waiting) && v.waiting.length && !v.waiting.includes(v.me);
+    const stall = this.hold || !duel.net || v.phase === 'over' ? '' : duel.down ? 'Your connection dropped. Trying again…' : duel.left ? `${this.them()} left the table.` : !duel.here && (theirs || !duel.hosting) ? `${this.them()} is away. The game waits for them.` : '';
+    $('status').textContent = this.hold ? '' : stall || (still || !this.said ? [this.said, theirs ? (game.aside && game.aside(v)) || `${this.them()} to play.` : game.status(v, this)].filter(Boolean).join(' ') : this.said);
+    this.buttons = still ? game.actions(v, this) : theirs && !this.busy && game.anytime && duel.net && duel.open ? game.anytime(v) : [];
     $('actions').innerHTML = this.buttons.map(([label, , primary, off], i) => `<button type="button" class="lk-btn ${primary ? 'primary' : ''}" data-act="${i}" ${off ? 'disabled' : ''}>${label}</button>`).join('');
     this.renderOver();
     $('coach').innerHTML = this.hold || duel.net ? this.friendPanel() : this.coachPanel(v, mine);
@@ -334,14 +347,15 @@ const shell = {
     const knock = d.knock ? `<p><strong>${d.knock.name} would like to take ${name}’s place.</strong> If ${name} opened the link again on another device, this may be them.</p>
       <div class="dl-buttons"><button type="button" class="lk-btn primary" data-do="letIn">Let them in</button><button type="button" class="lk-btn" data-do="turnAway">No</button></div>` : '';
     const place = d.down ? '<p><strong>Your connection dropped.</strong> Trying to get back to the table…</p>'
-      : !d.here ? `<p><strong>${name} has dropped out.</strong> Their place is kept. They can come back with the same link:</p><p><input readonly value="${this.link()}" aria-label="Link to this table" onfocus="this.select()"></p>` : '';
-    return `<h2>Playing ${name}</h2>${knock || place}<p>${d.wins[0] + d.wins[1] ? `Games won: you ${d.wins[0]}, ${name} ${d.wins[1]}.` : 'First game.'} ${this.game.note ? `${this.game.note(this.shown)} ` : ''}The coach sits this one out.</p>`;
+      : d.left ? `<p><strong>${name} left the table.</strong> ${d.hosting ? 'They can take their place again with the same link.' : 'Ask them for a new link to play again.'}</p>`
+      : !d.here ? `<p><strong>${name} is away.</strong> Their place is kept. They can come back with the same link:</p><p><input readonly value="${this.link()}" aria-label="Link to this table" onfocus="this.select()"></p>` : '';
+    return `<h2>Playing ${name}</h2>${knock || place}<p>${d.wins[0] + d.wins[1] ? `Games won: you ${d.wins[0]}, ${name} ${d.wins[1]}.` : 'First game.'} ${this.game.note ? `${this.game.note(this.shown)} ` : ''}There is no coach when you play a friend.</p>`;
   },
   letIn() { this.duel.letIn(true); },
   turnAway() { this.duel.letIn(false); },
-  invite() { this.backdrop(); this.invitation('invite'); },
+  invite() { this.linked = false; this.backdrop(); this.invitation('invite'); },
   sit(name, saved = null, host = null) {
-    const keep = (table, host = null) => { try { sessionStorage.setItem(`${this.key}-table`, JSON.stringify({ code: this.code, name, table, host })); } catch (err) { /* off */ } };
+    const keep = (table, host = null) => { net.keep(`${this.key}-table`, { code: this.code, name, table, host }); };
     keep(saved, host);
     const duel = new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, net, name, saved, keep, change: () => { if (duel === this.duel) this.render(); if (duel === this.friend && !this.shownFriend) this.invitation('wait'); },
       show: frames => {
@@ -358,18 +372,25 @@ const shell = {
     this.invitation('wait');
     net.join(this.code, duel.handlers(), host);
   },
-  leaveTable() {
+  async leaveTable() {
+    const d = this.friend, playing = d && this.shownFriend && d.playing && !d.left;
+    if (playing && !this.game.rules.over(d.hosting ? d.t.s : d.view) && !await lake.ask({ title: 'Leave the table?', text: `This ends your game with ${d.them}.`, yes: 'Leave the table', no: 'Keep playing' })) return;
+    if (playing) await d.leave();
+    if (d !== this.friend) return;
     if (this.friend) this.friend.stop();
     net.leave();
     this.friend = this.code = null;
-    try { sessionStorage.removeItem(`${this.key}-table`); } catch (err) { /* off */ }
+    net.keep(`${this.key}-table`, null);
     history.replaceState(null, '', location.pathname);
     this.invitation(null);
     this.solo();
+    const again = document.querySelector('[data-do="invite"]');
+    if (again && document.activeElement === document.body) again.focus({ preventScroll: true });
   },
 
   // The card over the table
   invitation(card) {
+    this.cardKind = card;
     const el = $('invite'), d = this.friend, cancel = label => `<button type="button" class="lk-btn" data-do="leaveTable">${label}</button>`;
     const name = '<label>Your name <input id="friend-name" maxlength="16" autocomplete="nickname" placeholder="Player"></label>';
     let html = '';
@@ -377,6 +398,7 @@ const shell = {
     if (card === 'join') html = `<h2>A friend has invited you</h2><p>Pick a name and take your place at the table.</p><form>${name}<div class="dl-buttons"><button class="lk-btn primary">Join the game</button>${cancel('Play the computer')}</div></form>`;
     if (card === 'wait') html = d.full ? `<h2>This table is full</h2><p>Two people are already playing here. Ask your friend for a new link, or open a table of your own.</p><div class="dl-buttons">${cancel('Play the computer')}</div>`
       : d.waiting ? `<h2>Asking to join…</h2><p>A game is under way and one player has dropped out. The other player can let you take their place.</p><div class="dl-buttons">${cancel('Cancel')}</div>`
+      : d.t && !d.down && this.linked ? `<h2>Nobody else is here yet</h2><p>The game starts when your friend is back at the table. If they have closed it, ask them for a new link.</p><div class="dl-buttons">${cancel('Play the computer')}</div>`
       : d.t && !d.down ? `<h2>Waiting for your friend</h2><p>Send them this link. The game starts as soon as they join, and it runs in this tab, so keep it open.</p><label>Link to this table <input readonly value="${this.link()}"></label>
         <div class="dl-buttons"><button type="button" class="lk-btn primary" data-copy>Copy link</button>${cancel('Cancel')}</div>`
         : net.host && !d.down && !d.here ? `<h2>Your friend is away</h2><p>The game carries on when they come back to the table.</p><div class="dl-buttons">${cancel('Leave the table')}</div>`

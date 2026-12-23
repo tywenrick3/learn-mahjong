@@ -87,11 +87,12 @@ const learn = {
         state.pick = Number(b.dataset.pick);
         Object.assign(state, { right: true, kind: state.pick === s.answer ? 'right' : 'wrong', text: s.why || '' });
         panel();
+        $('panel').querySelector('[data-go="next"]').focus({ preventScroll: true });
       }
     });
     $('lessons').addEventListener('click', e => {
       const b = e.target.closest('[data-lesson]');
-      if (b) { at = Number(b.dataset.lesson); step = 0; show(); $('stage').scrollIntoView({ block: 'nearest' }); }
+      if (b) { at = Number(b.dataset.lesson); step = 0; show(); $('stage').scrollIntoView({ block: 'nearest' }); const h = $('panel').querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true }); }
     });
     show();
   },

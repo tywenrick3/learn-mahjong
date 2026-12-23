@@ -42,7 +42,7 @@
     }
     if (step.stone) {
       const at = go.point(step.stone, size), right = board[at] ? go.group(board, at, size).stones : [at];
-      if (!right.includes(p)) return say.hint(step.no); // tapping changes nothing, so just look again
+      if (!right.includes(p)) return say.hint(board[p] === 1 ? 'Those are black stones. Look at the white ones.' : !board[p] ? 'There is no stone there. Tap one of the white ones.' : step.no); // tapping changes nothing, so just look again
       now.done = true;
       now.found = right;
       show();

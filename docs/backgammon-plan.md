@@ -25,8 +25,7 @@ that shows which moves cost you and why.
 
 - **Feel.** Dice are thrown by hand (`dice.js`): the game picks the numbers
   first and the throw is turned to land on them, so a flick never changes a
-  roll. Checkers can be dragged or tapped. Sounds are made in `js/sound.js`;
-  choose them on `docs/sound-options.html`. Mahjong's
+  roll. Checkers can be dragged or tapped. Sounds are chosen in `js/sound.js`. Mahjong's
   shuffle, walls, deal, draws, discards, calls and wins are animated in
   `js/motion.js`, which only watches the table and never changes the game.
 

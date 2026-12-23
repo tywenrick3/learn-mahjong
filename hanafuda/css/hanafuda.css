@@ -27,6 +27,7 @@
 .hf-end .row { --card: 44px; --gap: 4px; flex-wrap: wrap; justify-content: center; }
 .hf-sets { list-style: none; padding: 0; display: grid; gap: 2px; margin-top: 10px; font-size: .97rem; }
 .hf-sets li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.hf-sets .more { display: block; border: 0; color: var(--muted); font-size: .9rem; }
 .hf-sets .head { border: 0; color: var(--muted); font-size: .9rem; }
 .hf-sets .gone { opacity: .6; text-decoration: line-through; } .hf-sets .done { font-weight: 700; }
 #sets summary { cursor: pointer; font-weight: 700; min-height: 32px; }
@@ -43,34 +44,35 @@
 }
 /* short windows, see duel.css */
 @media (max-height: 840px) and (min-width: 601px) {
-  #table { --card: min(76px, 9.4vh); }
-  .hf-field { --card: min(68px, 8.6vh); }
-  .hf-taken { --card: min(40px, 5vh); min-height: calc(var(--card) * 1.6 + 4px); }
+  #table { --card: min(76px, 9.4svh); }
+  .hf-field { --card: min(68px, 8.6svh); }
+  .hf-taken { --card: min(40px, 5svh); min-height: calc(var(--card) * 1.6 + 4px); }
   .hf-side { min-height: 58px; }
   .hf-mid { margin: 4px 0 2px; padding: 8px 0; }
   .hf-hand { padding-top: 16px; min-height: calc(var(--card) * 1.6 + 16px); }
-  .hf-end { min-height: min(470px, 62vh); }
+  .hf-end { min-height: min(470px, 62svh); }
 }
 @media (max-height: 700px) and (max-width: 600px) {
   .hf-side { min-height: 48px; }
   .hf-taken { --card: 23px; min-height: 38px; }
   .hf-mid { grid-template-columns: 34px minmax(0, 1fr); margin: 4px 0 0; padding: 6px 0; gap: 8px; }
   .hf-deck { display: block; line-height: 1.2; } .hf-deck .card { margin: 0 auto 4px; }
-  .hf-field { --card: min(calc((100vw - 28px - 42px - 5 * 6px) / 6), 7.6vh); gap: 6px; }
+  .hf-field { --card: min(calc((100vw - 28px - 42px - 5 * 6px) / 6), 7.6svh); gap: 6px; }
   .hf-hand { padding-top: 16px; min-height: calc(var(--card) * 1.6 + 16px); }
   .hf-end { min-height: 300px; gap: 8px; } .hf-end .row { --card: 26px; }
 }
 @media (max-height: 480px) and (min-width: 561px) {
-  #table { --card: min(12.8vh, calc((71vw - 90px) / 8)); }
+  #table { --card: min(12.8svh, calc((71vw - 90px) / 8)); }
   .hf-side { min-height: 0; gap: 10px; grid-template-columns: 11.5em minmax(0, 1fr); }
   .hf-who { line-height: 1.15; } .hf-who b { font-size: 1.2rem; } .hf-who small { display: inline; margin-left: 6px; font-size: .8rem; white-space: nowrap; }
   .hf-back { --card: 9px; margin-top: 2px; }
-  .hf-taken { --card: 6.6vh; min-height: calc(var(--card) * 1.6 + 2px); }
-  .hf-mid { gap: 12px; margin: 3px 0; padding: 5px 0; } .hf-deck { font-size: .8rem; line-height: 1.2; } .hf-deck .card { --card: 7vh; margin: 0 auto 4px; }
-  .hf-field { --card: 9.8vh; gap: 6px; min-height: calc(var(--card) * 3.2 + 6px); }
+  .hf-taken { --card: 6.6svh; min-height: calc(var(--card) * 1.6 + 2px); }
+  .hf-mid { gap: 12px; margin: 3px 0; padding: 5px 0; } .hf-deck { font-size: .8rem; line-height: 1.2; } .hf-deck .card { --card: 7svh; margin: 0 auto 4px; }
+  .hf-field { --card: 9.8svh; gap: 6px; min-height: calc(var(--card) * 3.2 + 6px); }
   .hf-hand { padding-top: 6px; min-height: 0; }
   .hf-hand .card.up { transform: translateY(-8px); }
-  .hf-end { min-height: 100%; gap: 6px; } .hf-end h2 { font-size: 1.4rem; } .hf-end ul { gap: 6px; } .hf-end .row { --card: 9vh; }
+  .hf-end { min-height: 100%; gap: 6px; } .hf-end h2 { font-size: 1.4rem; } .hf-end ul { gap: 6px; } .hf-end .row { --card: 9svh; }
 }
+@media (max-height: 330px) and (min-width: 561px) { #table { padding-top: 2px; } .hf-mid { margin: 0; padding: 3px 0; } .hf-side { gap: 6px; } .hf-hand { --card: 11.6svh; } }
 /* blossom, when you win */
 .hf-petal { position: absolute; top: 0; background: var(--snow); border: 1px solid var(--near); border-radius: 80% 12% 80% 24%; }

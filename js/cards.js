@@ -24,7 +24,7 @@ const faces = (() => {
   function face(c) {
     const r = rank(c), h = hue(c);
     return `<svg viewBox="0 0 100 140" aria-hidden="true"><text x="${r === 9 ? 24 : 21}" y="40" text-anchor="middle" font-family="'Zen Old Mincho', Palatino, serif" font-weight="700" font-size="40" ${r === 9 ? 'textLength="38" lengthAdjust="spacingAndGlyphs"' : ''} fill="${h}">${RANKS[r]}</text>
-      ${pip(c, 80, 26, 1.15)}${COURT[r] ? COURT[r](h) : pip(c, 50, 94, 2.9)}</svg>`;
+      ${pip(c, 80, 26, 1.15)}<g class="under" display="none">${pip(c, 21, 55, .85)}</g>${COURT[r] ? COURT[r](h) : pip(c, 50, 94, 2.9)}</svg>`;
   }
   // tap: make it a button. more: extra classes
   function card(c, { tap = false, more = '', off = false, label = '' } = {}) {

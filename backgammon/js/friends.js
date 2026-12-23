@@ -20,16 +20,16 @@ const friends = {
     this.code = code;
     ui.backdrop();
     if (saved) this.sit(saved.name, saved.table);
-    else this.show('join');
+    else net.back('ts-bg-table', code).then(old => { if (old) this.sit(old.name, old.table); else { this.linked = true; this.show('join'); } });
     return true;
   },
 
-  invite() { ui.backdrop(); this.show('invite'); },
+  invite() { this.linked = false; ui.backdrop(); this.show('invite'); },
 
   // Take a place: a new table, the one in the link, or the one from before a reload
   sit(name, saved = null) {
     if (this.table) this.table.stop();
-    const keep = table => { try { sessionStorage.setItem('ts-bg-table', JSON.stringify({ code: this.code, name, table })); } catch (err) { /* off */ } };
+    const keep = table => { net.keep('ts-bg-table', { code: this.code, name, table }); };
     const table = this.table = new Table({ net, name, saved, keep, view: {
       jump: () => { if (!table.playing) { this.refresh(); return; } this.show(null); ui.jump(table); },
       show: (act, mine, before) => ui.showAct(act, mine, before),
@@ -49,14 +49,20 @@ const friends = {
     if (this.table.playing) { if (ui.table === this.table) ui.render(); } else this.show('wait');
   },
 
-  leave() {
+  async leave() {
+    const t = this.table, playing = t && t.playing && !t.left;
+    if (playing && t.t.game.phase !== 'over' && !await lake.ask({ title: 'Leave the table?', text: `This ends your game with ${this.name()}.`, yes: 'Leave the table', no: 'Keep playing' })) return;
+    if (playing) await t.leave();
+    if (t !== this.table) return;
     if (this.table) this.table.stop();
     net.leave();
     this.table = this.code = null;
-    try { sessionStorage.removeItem('ts-bg-table'); } catch (err) { /* off */ }
+    net.keep('ts-bg-table', null);
     history.replaceState(null, '', location.pathname);
     this.show(null);
     ui.solo();
+    const again = document.querySelector('[data-do="invite"]');
+    if (again && document.activeElement === document.body) again.focus({ preventScroll: true });
   },
 
   // ---- the card over the board ----
@@ -72,6 +78,7 @@ const friends = {
       <form>${name}<div class="bg-buttons"><button class="lk-btn primary">Join the game</button>${cancel('Play the computer')}</div></form>`;
     if (card === 'wait') html = t.full ? `<h2>This table is full</h2><p>Two people are already playing here. Ask your friend for a new link, or open a table of your own.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
       : t.knocking ? `<h2>Asking to join…</h2><p>A game is under way and one player has dropped out. The other player can let you take their place.</p><div class="bg-buttons">${cancel('Cancel')}</div>`
+      : t.t && !t.down && this.linked ? `<h2>Nobody else is here yet</h2><p>The game starts when your friend is back at the table. If they have closed it, ask them for a new link.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
       : t.t && !t.down ? `<h2>Waiting for your friend</h2><p>Send them this link. The game starts as soon as they join.</p>
         <label>Link to this table <input readonly value="${this.link()}"></label>
         <div class="bg-buttons"><button type="button" class="lk-btn primary" data-copy>Copy link</button>${cancel('Cancel')}</div>`
@@ -105,10 +112,11 @@ const friends = {
     if (!t || !t.playing) return '<h2>Play a friend</h2><p>You each see the same board and the same dice, from your own side.</p>';
     const them = this.name(), [mine, theirs] = [t.t.score[t.me], t.t.score[1 - t.me]];
     const place = t.down ? '<p><strong>Your connection dropped.</strong> Trying to get back to the table…</p>'
-      : !t.here(1 - t.me) ? `<p><strong>${them} has dropped out.</strong> Their place is kept. They can come back with the same link:</p><p><input readonly value="${this.link()}" aria-label="Link to this table" onfocus="this.select()"></p>` : '';
+      : t.left ? `<p><strong>${them} left the table.</strong> You can open a new one to play again.</p>`
+      : !t.here(1 - t.me) ? `<p><strong>${them} is away.</strong> Their place is kept. They can come back with the same link:</p><p><input readonly value="${this.link()}" aria-label="Link to this table" onfocus="this.select()"></p>` : '';
     const knock = t.knock ? `<p><strong>${t.knock.name} would like to take ${them}’s place.</strong> If ${them} opened the link again on another device, this may be them.</p>
       <div class="bg-buttons"><button type="button" class="lk-btn primary" data-do="letIn">Let them in</button><button type="button" class="lk-btn" data-do="turnAway">No</button></div>` : '';
-    return `<h2>Playing ${them}</h2>${knock || place}<p>${mine + theirs ? `Games won: you ${mine}, ${them} ${theirs}.` : 'First game.'} The coach sits this one out.</p>`;
+    return `<h2>Playing ${them}</h2>${knock || place}<p>${mine + theirs ? `Games won: you ${mine}, ${them} ${theirs}.` : 'First game.'} There is no coach when you play a friend.</p>`;
   },
 
   again() {
@@ -117,3 +125,5 @@ const friends = {
       button: mine ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>' };
   },
 };
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ['invite', 'join'].includes(friends.card)) friends.leave(); });

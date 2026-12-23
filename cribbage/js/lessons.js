@@ -10,16 +10,16 @@ const LESSONS = (() => {
 
   return [
     { title: 'The race', steps: [
-      { title: 'First to 121', text: 'Cribbage is a race. You are the dark pegs, your opponent has the light ones, and every point moves you one hole along the pier. First to 121 wins.', board: [[46, 38], [41, 36]] },
-      { title: 'Two pegs each', text: 'Your front peg shows your score. The back one shows where you were before your last points, so anyone can check them. Here you are on 46 and your back peg is on 41. How many did you just score?',
-        board: [[46, 38], [41, 36]], options: ['5', '41', '46'], answer: 0, why: '46 less 41 is 5. When you score again, the back peg jumps ahead of the front one.' },
+      { title: 'First to 121', text: 'Cribbage is a race. You are the dark pegs, your opponent has the light ones, and every point moves you one hole along the pier. You start at the top left, turn at the far end and come back. First to 121 wins.', board: [[26, 18], [21, 16]] },
+      { title: 'Two pegs each', text: 'Your front peg shows your score. The back one shows where you were before your last points, so anyone can check them. Here you are on 26 and your back peg is on 21. How many did you just score?',
+        board: [[26, 18], [21, 16]], options: ['5', '21', '26'], answer: 0, why: '26 less 21 is 5. When you score again, the back peg jumps ahead of the front one.' },
       { title: 'What a card is worth', text: 'For adding up, an ace is 1, number cards are their number, and jack, queen and king are 10 each. What do these three add up to?',
         rows: [{ cards: cards('AS 6D KC') }], options: ['17', '20', '19'], answer: 0, why: '1 and 6 and 10. The jack here is a boat, the queen the moon and the king the mountain.' },
     ] },
     { title: 'Fifteens', steps: [
       { title: 'Make fifteen', text: 'Any cards that add up to exactly 15 score 2 points. Tap two cards that make 15.',
         task: true, pick: 2, rows: [{ cards: cards('3H 7C 8D QS'), tap: true }], goal: p => adds(p) === 15, ok: '7 and 8 make 15, for 2 points.', no: p => `Those add up to ${adds(p)}.` },
-      { title: 'Fives are gold', text: 'So many cards are worth ten that a 5 is the best card to hold. Tap the two cards that make 15 here.',
+      { title: 'Keep your fives', text: 'So many cards are worth ten that a 5 is the best card to hold. Tap the two cards that make 15 here.',
         task: true, pick: 2, rows: [{ cards: cards('2C 5H 9D KS'), tap: true }], goal: is('5H', 'KS'), ok: 'A 5 goes with every ten, jack, queen and king: sixteen cards out of 52.', no: p => `Those add up to ${adds(p)}.` },
       { title: 'Three cards count too', text: 'A fifteen can use any number of cards. Tap three that make 15.',
         task: true, pick: 3, rows: [{ cards: cards('2S 4D 6C 9H KD'), tap: true }], goal: p => adds(p) === 15, ok: 'Still 2 points, however many cards it takes.', no: p => `Those add up to ${adds(p)}. Try to find two small cards that go with the 9.` },
@@ -34,7 +34,7 @@ const LESSONS = (() => {
       { title: 'A pair inside a run', text: 'With 7, 8, 8, 9 there are two ways to make the run, one with each 8. What do the runs and the pair score together?',
         rows: [{ cards: cards('7D 8C 8H 9S') }], options: ['5', '8', '6'], answer: 1, why: 'Two runs of 3, and 2 for the pair. The fifteens come on top: this is one of the best hands to be dealt.' },
       { title: 'All one suit', text: 'If all four cards in your hand share a suit you score 4 for a flush, or 5 if the starter matches too. And if you hold the jack of the starter’s suit you score 1 more. How much is the jack worth here?',
-        rows: [{ label: 'Your hand', cards: cards('2C 6S 7D JH') }, { label: 'Starter', cards: cards('KH') }], options: ['Nothing', '1 point', '2 points'], answer: 1, why: 'The jack is a heart and so is the starter. It is easy to forget, so look for it last.' },
+        rows: [{ label: 'Your hand', cards: cards('2C 6S 7D JH') }, { label: 'Starter', cards: cards('KH') }], options: ['Nothing', '1 point', '2 points'], answer: 1, why: 'The jack is a heart and so is the starter. It is easy to forget, so look for it last. And if the starter itself is a jack, the dealer scores 2 at once.' },
     ] },
     { title: 'Count a hand', steps: [
       { title: 'Four cards and the starter', text: 'You count your four cards together with one shared card, the starter. Go in order: fifteens first. How many fifteens can you find?',
@@ -75,5 +75,5 @@ if (typeof module !== 'undefined') module.exports = { LESSONS };
 if (typeof document !== 'undefined') cardStage.start({
   key: 'ts-learn-cribbage', scene: 'pier', lessons: LESSONS, card: draw.card,
   above: s => s.board ? draw.board(...s.board, ['You', 'they']) : '',
-  ready: { title: 'You are ready to play', text: 'Your first game is against the computer, playing relaxed, with the coach beside you. Counting feels slow at first and becomes second nature within a few deals.', links: [['Play a game', './']] },
+  ready: { title: 'You are ready to play', text: 'Your first game is against the computer, playing relaxed, with the coach beside you. Counting is slow at first and gets quicker after a few deals.', links: [['Play a game', './']] },
 });

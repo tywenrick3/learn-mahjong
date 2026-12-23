@@ -123,6 +123,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
         super().end_headers()
 
+    def send_error(self, code, message=None, explain=None):
+        # a wrong address gets a page that leads back to the games
+        if code != 404 or self.command not in ('GET', 'HEAD'):
+            return super().send_error(code, message, explain)
+        try:
+            with open(os.path.join(self.directory, '404.html'), 'rb') as f:
+                body = f.read()
+        except OSError:
+            return super().send_error(code, message, explain)
+        self.send_response(404)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        if self.command == 'GET':
+            self.wfile.write(body)
+
     def reply(self, code, obj):
         body = json.dumps(obj).encode()
         self.send_response(code)

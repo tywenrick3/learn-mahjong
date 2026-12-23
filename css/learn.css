@@ -35,7 +35,7 @@
 
 /* A phone held sideways: the stage stays in sight on the left while the words scroll beside it */
 @media (max-height: 480px) and (min-width: 561px) {
-  .ln-main { --tall: calc(100vh - 42px); --tall: calc(100svh - 42px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 0 14px 20px 0; }
+  .ln-main { --tall: calc(100svh - 42px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 0 14px 20px 0; }
   .ln-side { gap: 14px; }
   .ln-side .lk-paper { padding: 12px 16px; }
   .ln-stage { position: sticky; top: 0; }

@@ -24,7 +24,7 @@ const stage = {
     });
     learn.start({
       key: 'ts-learn-backgammon', lessons: LESSONS, draw: (step, say) => this.show(step, say),
-      ready: { title: 'You are ready to play', text: 'Your first game is against the computer, playing relaxed, with the coach beside you. Lose it happily: the review afterwards is where you learn the most.', links: [['Play a game', './']] },
+      ready: { title: 'You are ready to play', text: 'Your first game is against the computer, playing relaxed, with the coach beside you. Afterwards, the review shows which of your moves cost the most.', links: [['Play a game', './']] },
     });
   },
 

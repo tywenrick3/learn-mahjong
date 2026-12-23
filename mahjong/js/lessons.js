@@ -16,7 +16,7 @@ const LESSONS = (() => {
         rows: [{ label: 'Characters: the top symbol is the number', cards: T('m1 m2 m3 m4 m5 m6 m7 m8 m9'), tap: true }, { label: 'Dots: count the circles', cards: T('p1 p2 p3 p4 p5 p6 p7 p8 p9'), tap: true }, { label: 'Bamboo: count the sticks', cards: T('s1 s2 s3 s4 s5 s6 s7 s8 s9'), tap: true }] },
       { title: 'Winds and dragons', text: 'The other tiles have no number. There are four winds and three dragons. Tap one to see its name.', look: true,
         rows: [{ label: 'Winds: East, South, West, North', cards: T('wE wS wW wN'), tap: true }, { label: 'Dragons: Red, Green, White', cards: T('dR dG dW'), tap: true }] },
-      { title: 'Find the 5 of Dots', text: 'Tap the 5 of Dots.', task: true, pick: 1, rows: [{ cards: T('s5 m5 p5 p4'), tap: true }], goal: only('p5'), ok: 'Five circles. You can always count them.', no: p => `That is the ${tileName(p[0])}. Dots are the round ones.` },
+      { title: 'Find the 5 of Dots', text: 'Tap the 5 of Dots.', task: true, pick: 1, rows: [{ cards: T('s5 m5 p5 p4'), tap: true }], goal: only('p5'), ok: 'Five circles. You can always count them.', no: p => `That is the ${tileName(p[0])}. ${p[0] === 'p4' ? 'Count the circles: you want five.' : 'Dots are the round ones.'}` },
       { title: 'Find the East Wind', text: 'Tap the East Wind.', task: true, pick: 1, rows: [{ cards: T('dR wN m1 wE'), tap: true }], goal: only('wE'), ok: 'The winds have a letter in the corner: E, S, W or N.', no: p => `That is the ${tileName(p[0])}. Look for the E in the corner.` },
     ] },
     { title: 'Build sets', steps: [
@@ -70,9 +70,9 @@ const LESSONS = (() => {
       { title: 'Keep it simple', text: 'Your hand is all simples so far. Tap the tile that would spoil it.',
         task: true, pick: 1, rows: [{ cards: T('m5 p2 s9 s8'), tap: true }], goal: only('s9'), ok: 'Simples are 2 to 8.', no: p => `The ${tileName(p[0])} is fine: simples are 2 to 8.` },
       { title: 'Sets and shapes that pay', text: 'A set of dragons or of your own wind is 1 han. All triplets are 2. One suit with winds and dragons is 2, and one suit alone is 5. Only winds and dragons is 8. The result screen lists what you earned. Which of these would add the most?',
-        rows: [{ label: 'A set of dragons', cards: T('dW dW dW') }, { label: 'All triplets', cards: T('m3 m3 m3 p9 p9 p9') }, { label: 'One suit only', cards: T('s1 s2 s3 s5 s5 s5') }], options: ['A set of dragons', 'All triplets', 'One suit only'], answer: 2, why: '5 han, but it takes patience: every tile from the other suits has to go.' },
+        rows: [{ label: 'A set of dragons', cards: T('dW dW dW') }, { label: 'All triplets', cards: T('m3 m3 m3 p9 p9 p9') }, { label: 'One suit only', cards: T('s1 s2 s3 s5 s5 s5') }], options: ['A set of dragons', 'All triplets', 'One suit only'], answer: 2, why: 'It scores 5 han, but you have to discard every tile from the other two suits.' },
       { title: 'Han into points', text: 'After a ron, the discarder pays 1,000 points for each han. After a tsumo, each of the other three pays 400 for each han. You win by ron with 3 han. What happens?',
-        rows: [{ label: 'Your hand: never called, all simples', cards: SIMPLE.slice(0, 13) }, { label: 'Someone discards', cards: SIMPLE.slice(13) }], options: ['The discarder pays you 3,000', 'Everyone pays you 1,000', 'The discarder pays you 1,200'], answer: 0, why: 'Everyone starts with 25,000.' },
+        rows: [{ label: 'Your hand: never called, all simples', cards: SIMPLE.slice(0, 13) }, { label: 'Someone discards', cards: SIMPLE.slice(13) }], options: ['The discarder pays you 3,000', 'Everyone pays you 1,000', 'The discarder pays you 1,200'], answer: 0, why: 'After a ron only the discarder pays: 1,000 for each of your 3 han. Everyone starts with 25,000 points.' },
     ] },
     { title: 'Your first game', steps: [
       { title: 'Your coach', text: 'In your first round the coach marks good moves. As you find them yourself it steps back, and waits until you ask. You can change how much it helps beside the table.',

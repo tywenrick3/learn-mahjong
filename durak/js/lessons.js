@@ -15,7 +15,7 @@ const LESSONS = (() => {
 
   return [
     { title: 'Cards and trumps', steps: [
-      { title: 'Get rid of your cards', text: 'Durak is Russian for fool. Both players try to run out of cards, and the last one still holding some is the fool. Nobody wins, but somebody loses.', table: table('9H', 24), rows: [hand('6C JC 8D QD 7S KH')] },
+      { title: 'Get rid of your cards', text: 'Durak is Russian for fool. Both players try to run out of cards, and the last one still holding some is the fool. The game has a loser but no winner.', table: table('9H', 24), rows: [hand('6C JC 8D QD 7S KH')] },
       { title: 'Six up to ace', text: 'The twos to fives are left out, which makes 36 cards. Six is the lowest and ace is the highest. The jack is drawn as a boat, the queen as the moon and the king as a mountain. Tap the highest card here.',
         ...pick('TD QS KC 9H'), goal: is('KC'), ok: 'Only an ace is higher than a king.', no: ([c]) => `That is ${name(c)}. From the top it goes ace, king, queen, jack, ten.` },
       { title: 'The trump suit', text: 'You are each dealt six cards. The next card is turned up under the deck, and its suit is trumps for the whole game. Trumps beat every other suit. Tap your trump.',

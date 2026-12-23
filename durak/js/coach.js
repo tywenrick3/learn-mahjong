@@ -44,23 +44,35 @@ const coach = (() => {
     if (a.type === 'done') return v.phase === 'taking' ? 'What you could add is worth more in your own hand than in theirs.' : 'The cards you could add are worth keeping.';
     if (a.type === 'transfer') return 'You get rid of a card, and they have to answer the attack instead of you.';
     if (a.type === 'beat') {
+      const cheaper = m.over && ` ${name(m.over.a.card)[0].toUpperCase()}${name(m.over.a.card).slice(1)} would also do it, but this wins about ${Math.max(1, Math.round((score - m.over.score) * 100))} more games out of 100.`;
+      if (isTrump(a.on)) return `Only a higher trump beats a trump.${cheaper || ''}`;
+      if (cheaper) return cheaper.trim();
       if (!isTrump(a.card)) return 'It is the right suit, so it costs you no trump.';
       return hand.some(c => D.beats(c, a.on, suit(v.trump)) && !isTrump(c)) ? 'It keeps the higher card of the suit for later.' : `You have nothing higher in that suit, so it takes a trump. ${count(trumpsOut(v), 'other trump')[0].toUpperCase()}${count(trumpsOut(v), 'other trump').slice(1)} ${trumpsOut(v) === 1 ? 'is' : 'are'} still out.`;
     }
     if (v.phase === 'taking') return 'They are taking the cards anyway, so this gets rid of one you do not need.';
-    if (v.table.length) return 'It matches a rank on the table, and it makes them find another answer.';
+    if (v.table.length) return 'It matches a rank on the table, so now they must beat it too.';
     if (a.cards.length > 1) return 'They have to answer all of them, and it is harder to pass the attack back.';
     if (isTrump(a.cards[0])) return 'It is a trump, so only a higher trump can beat it.';
-    return hand.some(c => c !== a.cards[0] && rank(c) === rank(a.cards[0])) ? 'It is low, and you hold another of the same rank to add if they beat it.' : 'It is a card you can spare, and it may draw out a better one.';
+    return hand.some(c => c !== a.cards[0] && rank(c) === rank(a.cards[0])) ? `${low(a.cards[0]) ? 'It is low, and you' : 'You'} hold another of the same rank to add if they beat it.` : 'It is a card you can spare, and it may draw out a better one.';
+  }
+
+  const low = c => rank(c) >= 5 && rank(c) <= 8; // six to nine; the ace is 0 and high
+  // The best move, or a cheaper card of the same suit that does as well. If a dearer one is really better, it says over which.
+  function advise(v, rated) {
+    const best = rated[0], high = c => (rank(c) + 12) % 13;
+    if (best.a.type !== 'beat') return best;
+    const less = rated.filter(m => m.a.type === 'beat' && m.a.on === best.a.on && suit(m.a.card) === suit(best.a.card) && high(m.a.card) < high(best.a.card)).sort((x, y) => high(x.a.card) - high(y.a.card));
+    return less.find(m => best.score - m.score < .03) || (less.length ? { ...best, over: less[0] } : best);
   }
 
   // First something to look for, then the move
   function hint(v, rated, level) {
-    const best = rated[0];
+    const best = advise(v, rated);
     if (rated.length < 2) return { title: 'Only one choice', text: `${label(v, best.a)}. There is nothing else you can do here.`, cards: cardsOf(best.a) };
     if (level > 1) return { title: label(v, best.a), text: why(v, best), cards: cardsOf(best.a) };
     const text = v.phase === 'defend' ? (best.a.type === 'take' ? 'What would it cost you to beat this? Compare that card with the ones you would pick up.'
-      : rated.some(m => m.a.type === 'transfer') ? 'You can beat it, or pass it back with a card of the same rank. Which leaves you with the better hand?' : 'Which is the cheapest card that beats it? Look in the same suit before you spend a trump.')
+      : rated.some(m => m.a.type === 'transfer') ? 'You can beat it, or pass it back with a card of the same rank. Which leaves you with the better hand?' : best.over ? 'More than one card of the same suit beats this. The cheapest is not the best answer this time.' : 'Which is the cheapest card that beats it? Look in the same suit before you spend a trump.')
       : v.phase === 'taking' ? 'They are picking these up. Is there a matching card you would like to be rid of?'
         : v.table.length ? 'Look for a card that matches a rank on the table. Would you miss it if you added it?'
           : !v.left ? `The deck is gone, so every card you have not seen is in their hand. They hold ${count(v.hands[1 - v.me].length, 'card')}. Which of yours can they not beat?`
@@ -74,7 +86,7 @@ const coach = (() => {
     const lost = best.score - mine.score, better = label(v, best.a), instead = `${better[0].toLowerCase()}${better.slice(1)}`;
     if (lost < .05) return { symbol: '✓', title: 'Well played', text: why(v, mine) };
     if (lost < .1) return null;
-    const cost = mine.sure ? (best.score === 1 ? 'That would have got you out first whatever they did.' : 'That would have held them to a draw.') : `It does better in about ${Math.round(lost * 100)} games out of 100.`;
+    const cost = mine.sure ? (best.score === 1 ? 'That would have got you out first whatever they did.' : 'That would have held them to a draw.') : `It wins about ${Math.round(lost * 100)} more games out of 100.`;
     return { symbol: lost < .22 ? '?' : '??', title: lost < .22 ? 'There was a better choice' : 'That was costly', text: [`You could ${instead}. ${cost}`, why(v, best)] };
   }
 

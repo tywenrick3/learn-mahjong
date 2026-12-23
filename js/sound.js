@@ -3,45 +3,32 @@
 // is made here from a few fading tones. Each action has one chosen option.
 
 const sfx = (() => {
-  // clips: how many recordings, picked at random so repeats sound natural.
+  // Each action has the recordings chosen for it, and on some pages another
+  // game's. clips: how many, picked at random so repeats sound natural.
   // whole: a recording of an entire throw; the others play once per bounce.
   const FELT = { name: 'Felt', felt: true };
-  const MOVE = { chess: { name: 'Chess piece', clips: 1 }, crisp: { name: 'Game piece, crisp', clips: 3 }, soft: { name: 'Game piece, soft', clips: 4 },
-    low: { name: 'Deep wooden tap', clips: 5 }, disc: { name: 'Wooden disc', clips: 6 }, go: { name: 'Go stone', clips: 5 }, domino: { name: 'Domino', clips: 3 }, felt: FELT };
-  const TILE = { go: { name: 'Go stone', clips: 5 }, domino: { name: 'Domino', clips: 4 }, crisp: { name: 'Game piece, crisp', clips: 3 }, chess: { name: 'Chess piece', clips: 1 }, low: { name: 'Deep wooden tap', clips: 5 }, felt: FELT };
+  const PIECE = { disc: { name: 'Wooden disc', clips: 6 }, go: { name: 'Go stone', clips: 5 }, chess: { name: 'Chess piece', clips: 1 } };
   const ACTIONS = {
-    shuffle: { game: 'mahjong', name: 'Shuffle', about: 'Tiles washed around the table', options: {
-      go: { name: 'Stones and dominoes', clips: 2 }, domino: { name: 'Dominoes', clips: 2 }, pieces: { name: 'Game pieces', clips: 2 }, felt: FELT } },
-    deal: { game: 'mahjong', name: 'Deal', about: 'Tiles arriving a few at a time', options: {
-      go: { name: 'Go stones', clips: 3 }, domino: { name: 'Dominoes', clips: 3 }, pieces: { name: 'Game pieces', clips: 3 }, felt: FELT } },
-    draw: { game: 'mahjong', name: 'Draw a tile', about: 'Light, as it comes every turn', options: TILE },
-    discard: { game: 'mahjong', name: 'Discard', about: 'The one you hear most', options: TILE },
-    call: { game: 'mahjong', name: 'Pon and kan', about: 'A set snaps together', options: {
-      go: { name: 'Go stones', clips: 2 }, domino: { name: 'Dominoes', clips: 2 }, pieces: { name: 'Game pieces', clips: 2 }, capture: { name: 'Chess capture', clips: 1 }, felt: FELT } },
-    dice: { game: 'backgammon', name: 'Dice', about: 'A throw across the board', options: {
-      wood: { name: 'Throw on wood', clips: 6, whole: true }, tumble: { name: 'Long tumble', clips: 1, whole: true }, hand: { name: 'Quick drop', clips: 3, whole: true }, rattle: { name: 'Loose rattle', clips: 2, whole: true },
-      bounce: { name: 'Each bounce, dice', clips: 5 }, cube: { name: 'Each bounce, wooden cube', clips: 6 }, felt: FELT } },
-    lift: { game: 'backgammon', name: 'Pick up a checker', about: 'A light touch', options: MOVE },
-    place: { game: 'backgammon', name: 'Set a checker down', about: 'The one you hear most', options: MOVE },
-    hit: { game: 'backgammon', name: 'Hit', about: 'A checker is knocked to the bar', options: {
-      capture: { name: 'Chess capture', clips: 1 }, pair: { name: 'Two chess pieces', clips: 1 }, disc: { name: 'Disc strikes disc', clips: 2 }, clatter: { name: 'Clatter', clips: 2 },
-      crisp: { name: 'Knock and roll', clips: 2 }, go: { name: 'Go stones', clips: 2 }, felt: FELT } },
-    off: { game: 'backgammon', name: 'Bear off', about: 'A checker drops into the tray', options: {
-      box: { name: 'Pieces on a board', clips: 1 }, disc: { name: 'Wooden disc', clips: 2 }, crisp: { name: 'Bouncing piece, crisp', clips: 1 }, low: { name: 'Bouncing piece, deep', clips: 1 },
-      go: { name: 'Go stone', clips: 1 }, domino: { name: 'Dominoes', clips: 2 }, felt: FELT } },
-    turn: { game: 'backgammon', name: 'Your turn', about: 'When the computer has finished', options: {
-      knock: { name: 'Two soft knocks', clips: 1 }, marimba: { name: 'Marimba', clips: 1 }, thumb: { name: 'Thumb piano', clips: 1 }, kalimba: { name: 'Kalimba', clips: 1 }, felt: FELT } },
+    shuffle: { game: 'mahjong', name: 'Shuffle', options: { go: { name: 'Stones and dominoes', clips: 2 } } },
+    deal: { game: 'mahjong', name: 'Deal', options: { domino: { name: 'Dominoes', clips: 3 } } },
+    draw: { game: 'mahjong', name: 'Draw a tile', options: { domino: { name: 'Domino', clips: 4 } } },
+    discard: { game: 'mahjong', name: 'Discard', options: { domino: { name: 'Domino', clips: 4 } } },
+    call: { game: 'mahjong', name: 'Pon and kan', options: { go: { name: 'Go stones', clips: 2 } } },
+    dice: { game: 'backgammon', name: 'Dice', options: { wood: { name: 'Throw on wood', clips: 6, whole: true }, bounce: { name: 'Each bounce, for shaking them in the hand', clips: 5 } } },
+    lift: { game: 'backgammon', name: 'Pick up a piece', options: PIECE },
+    place: { game: 'backgammon', name: 'Set a piece down', options: PIECE },
+    hit: { game: 'backgammon', name: 'Hit or capture', options: { crisp: { name: 'Knock and roll', clips: 2 }, go: { name: 'Go stones', clips: 2 }, capture: { name: 'Chess capture', clips: 1 } } },
+    off: { game: 'backgammon', name: 'Bear off', options: { crisp: { name: 'Bouncing piece, crisp', clips: 1 } } },
+    turn: { game: 'backgammon', name: 'Your turn', options: { felt: FELT } },
     // cards: paper and a table, and one shuffle made from nothing but noise and fading tones
-    cardshuffle: { game: 'cards', name: 'Shuffle', about: 'Small packets, hand to hand', options: { hand: { name: 'Hand to hand', clips: 1 } } },
-    card: { game: 'cards', name: 'Play a card', about: 'Also each card of the deal, very quietly', options: { table: { name: 'Card on a table', clips: 4 } } },
-    cardlift: { game: 'cards', name: 'Pick up a card', about: 'Nearly silent', options: { paper: { name: 'Paper brush', clips: 1 } } },
-    cardturn: { game: 'cards', name: 'Turn over a card', about: 'From the deck', options: { page: { name: 'Thick page', clips: 1 } } },
-    cardtake: { game: 'cards', name: 'Take cards', about: 'One card takes another', options: { two: { name: 'Card on a table, twice', clips: 4 } } },
-    peg: { game: 'cards', name: 'Move a peg', about: 'Points in cribbage', options: { wood: { name: 'Deep wooden tap', clips: 5 } } },
-    win: { name: 'You win', about: 'In both games', options: {
-      marimba: { name: 'Marimba', clips: 1 }, thumb: { name: 'Thumb piano', clips: 1 }, kalimba: { name: 'Kalimba', clips: 1 }, felt: FELT } },
-    lose: { name: 'You lose', about: 'In both games', options: {
-      marimba: { name: 'Marimba', clips: 1 }, thumb: { name: 'Thumb piano', clips: 1 }, kalimba: { name: 'Kalimba', clips: 1 }, felt: FELT } },
+    cardshuffle: { game: 'cards', name: 'Shuffle', options: { hand: { name: 'Hand to hand', clips: 1 } } },
+    card: { game: 'cards', name: 'Play a card, and very quietly each card of the deal', options: { table: { name: 'Card on a table', clips: 4 } } },
+    cardlift: { game: 'cards', name: 'Pick up a card', options: { paper: { name: 'Paper brush', clips: 1 } } },
+    cardturn: { game: 'cards', name: 'Turn over a card', options: { page: { name: 'Thick page', clips: 1 } } },
+    cardtake: { game: 'cards', name: 'Take cards', options: { two: { name: 'Card on a table, twice', clips: 4 } } },
+    peg: { game: 'cards', name: 'Move a peg', options: { wood: { name: 'Deep wooden tap', clips: 5 } } },
+    win: { name: 'You win', options: { felt: FELT } },
+    lose: { name: 'You lose', options: { felt: FELT } },
   };
   const SUGGESTED = { shuffle: 'go', deal: 'domino', draw: 'domino', discard: 'domino', call: 'go', dice: 'wood', lift: 'disc', place: 'disc', hit: 'crisp', off: 'crisp', turn: 'felt', win: 'felt', lose: 'felt',
     cardshuffle: 'hand', card: 'table', cardlift: 'paper', cardturn: 'page', cardtake: 'two', peg: 'wood' };
@@ -110,16 +97,14 @@ const sfx = (() => {
   const KEY = 'ts-sound';
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (err) { /* no storage: use the suggestions */ }
-  const prefs = { on: saved.on !== false, picks: { ...SUGGESTED } };
-  // 'none' is silence by choice; 'retry' means that no option was good enough yet, and is silent too
-  for (const a of Object.keys(ACTIONS)) { const p = (saved.picks || {})[a]; if (p === 'none' || p === 'retry' || Object.hasOwn(ACTIONS[a].options, p || '')) prefs.picks[a] = p; }
+  const prefs = { on: saved.on !== false };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (err) { /* lasts for this visit */ } };
 
   // ---- playing ----
   const GAME = typeof document === 'undefined' ? null : document.currentScript.dataset.game; // none: a page about every game
   const borrowed = BORROWS[GAME] || {};
   const needed = Object.keys(ACTIONS).filter(a => !GAME || !ACTIONS[a].game || ACTIONS[a].game === GAME || a in borrowed);
-  const picked = a => borrowed[a] || prefs.picks[a];
+  const picked = a => borrowed[a] || SUGGESTED[a];
   const HERE = typeof document === 'undefined' ? '' : new URL('../sounds/', document.currentScript.src).href;
   let ctx = null, thrown = null, clock = null; // clock: { at, time }, to notice an engine that has stopped
   const loaded = {}; // 'place-go' -> promise of its buffers; ready ones are also in `ready`

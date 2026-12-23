@@ -60,6 +60,32 @@ function canFormMelds(counts) {
   return false;
 }
 
+// A finished hand laid out as people read it: its sets, then its pair.
+// Null if the tiles are not a finished hand.
+function splitHand(tiles) {
+  const sets = left => {
+    if (!left.length) return [];
+    const [a] = left, n = Number(a.slice(1));
+    const runs = 'mps'.includes(a[0]) && n <= 7 ? [[a, a[0] + (n + 1), a[0] + (n + 2)]] : [];
+    for (const set of [[a, a, a], ...runs]) {
+      const rest = [...left];
+      if (!set.every(t => { const i = rest.indexOf(t); return i >= 0 && rest.splice(i, 1); })) continue;
+      const more = sets(rest);
+      if (more) return [set, ...more];
+    }
+    return null;
+  };
+  const all = sortHand(tiles);
+  for (const p of new Set(all)) {
+    if (all.filter(t => t === p).length < 2) continue;
+    const rest = [...all];
+    rest.splice(rest.indexOf(p), 2);
+    const found = sets(rest);
+    if (found) return [...found, [p, p]];
+  }
+  return null;
+}
+
 // Which tiles would complete the hand? (for hints / "tenpai" display)
 function winningTiles(hand13) {
   const allIds = allTileIds();

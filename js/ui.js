@@ -61,6 +61,7 @@ const ui = {
   // saved carries on with a table from before; keep is told after every change.
   // The last two let a host pass everything on to the other players.
   startGame(opts = {}) {
+    this.putAway(); // or the last game would go on playing underneath
     this.logEl.innerHTML = '';
     this.seat = 0;
     this.remote = null;
@@ -131,7 +132,7 @@ const ui = {
     const fine = mine === list[0] || (mine.away === list[0].away && mine.count >= list[0].worth * .7);
     if (coach.learned(step, fine)) {
       document.getElementById('help').value = 'quiet';
-      if (!said || said.kind === 'good') said = { kind: 'good', text: 'You’re finding these yourself now, so I’ll go quiet. Ask for a hint whenever you want one.' };
+      if (!said || said.kind === 'good') said = { kind: 'good', text: 'You are finding these yourself now, so I will stop marking tiles. Ask for a hint whenever you want one.' };
     }
     if (!said) return null;
     const back = said.kind === 'costly' && this.engine && !this.shared ? { table: this.engine.save(), tile } : null;
@@ -183,7 +184,7 @@ const ui = {
     const active = engine.current === i && !engine.roundOver;
     return `<div class="seat seat-${this.posOf(i)} ${active ? 'active' : ''}">
       <div class="plate">
-        <span class="wind" title="${w.name} seat">${w.symbol}</span>
+        <span class="wind" title="${w.name} seat">${w.symbol}<i>${w.key}</i></span>
         <span class="who"><strong>${p.name}</strong>${active ? '<span class="sr">playing now</span>' : ''}<span class="pts">${Number(engine.scores[i]).toLocaleString()}</span></span>
       </div>
       <div class="backs" aria-label="${p.hand.length} hidden tiles">${tileBackHTML().repeat(p.hand.length)}</div>
@@ -208,7 +209,7 @@ const ui = {
     };
     return `<div class="compass">
       ${cell(2)}${cell(3)}${cell(1)}${cell(0)}
-      <div class="c-mid"><strong>${Number(engine.wallLeft)}</strong><span>tiles left</span></div>
+      <div class="c-mid"><strong>${Number(engine.wallLeft)}</strong><span><i>tiles </i>left</span></div>
     </div>`;
   },
 
@@ -258,7 +259,7 @@ const ui = {
       const from = engine.players[claim.from].name;
       const o = claim.options;
       actions = `<div class="prompt">
-        <span class="prompt-text">${from} discarded ${tileHTML(claim.tile)} ${o.ron ? 'and it completes your hand.' : 'and you hold two of them.'}</span>
+        <span class="prompt-text">${from} discarded ${tileHTML(claim.tile)} ${o.ron ? 'and it completes your hand.' : `and you hold ${you.hand.filter(t => t === claim.tile).length > 2 ? 'three' : 'two'} of them.`}</span>
         ${o.ron ? `<button class="lk-btn primary" data-act="ron">Win with it (ron)</button>` : ''}
         ${o.pon ? `<button class="lk-btn call" data-act="pon">Take it as a set (pon)</button>` : ''}
         ${o.kan ? `<button class="lk-btn call" data-act="kan">Take it as four (kan)</button>` : ''}
@@ -278,6 +279,11 @@ const ui = {
       actions = `<div class="prompt waiting"><span class="prompt-text">${engine.players[engine.current].name} is playing…</span></div>`;
     }
 
+    // the same in words, for a screen reader
+    const last = engine.lastDiscard, heard = engine.roundOver ? '' : [last && last.from !== me && `${engine.players[last.from].name} discarded ${tileName(last.tile)}.`,
+      claim ? `You can take it${claim.options.ron ? ' and win' : ''}, or pass.` : canTsumo ? 'The tile you drew completes your hand.' : myTurn && `Your turn.${drawn ? ` You drew ${tileName(drawn)}.` : ''}`].filter(Boolean).join(' '), says = document.getElementById('turn-says');
+    if (says && heard && says.textContent !== heard) says.textContent = heard;
+
     const w0 = this.windOf(you);
     lake.along((engine.roundNum - (engine.roundOver ? 0 : Number(engine.wallLeft) / 70)) / engine.rounds);
     lake.keep(board, () => { board.innerHTML = `
@@ -295,7 +301,7 @@ const ui = {
         <div class="you ${engine.current === me && !engine.roundOver ? 'active' : ''}">
           <div class="you-top">
             <div class="plate">
-              <span class="wind" title="${w0.name} seat">${w0.symbol}</span>
+              <span class="wind" title="${w0.name} seat">${w0.symbol}<i>${w0.key}</i></span>
               <span class="who"><strong>You</strong><span class="pts">${Number(engine.scores[me]).toLocaleString()}</span></span>
             </div>
             ${actions}
@@ -357,11 +363,11 @@ const ui = {
         ? `${name} drew the winning tile (tsumo). Everyone else pays.`
         : `${name} won on ${w.from === this.seat ? 'your' : engine.players[w.from].name + "'s"} discard (ron). The discarder pays.`;
       let marked = false;
-      const tiles = sortHand(p.hand).map(t => {
+      const tiles = (splitHand(p.hand) || [sortHand(p.hand)]).map(set => `<span class="group">${set.map(t => {
         const isWin = !marked && t === w.tile;
         if (isWin) marked = true;
         return tileHTML(t, { cls: isWin ? ['last'] : [] });
-      }).join('');
+      }).join('')}</span>`).join('');
       body = `<h2>${mine ? 'You win the round' : name + ' wins the round'}</h2>
         <p>${how}</p>
         <div class="result-hand">${tiles}${p.melds.map(m => this.renderMeld(m)).join('')}</div>
@@ -417,7 +423,8 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
     } else if (claim) {
       const key = `claim ${engine.roundNum} ${engine.wallLeft} ${claim.from} ${claim.tile}`;
       if (this.asked.key !== key) this.asked = { key, step: coach.prefs.help === 'guided' ? 1 : 0 };
-      text = `<p>${you.melds.length ? 'Taking it gives you another finished set. Your hand is already open, so calling again costs no han.' : 'Taking it gives you a finished set, but everyone sees it, and a concealed hand scores one han more.'}</p>` + (this.asked.step
+      const three = you.hand.filter(t => t === claim.tile).length > 2;
+      text = `<p>${three ? 'You already have this set in your hand. A kan shows it as a set of four and lets you draw an extra tile, but it still counts as one set.' : you.melds.length ? 'Taking it gives you another finished set. Your hand is already open, so calling again costs no han.' : 'Taking it gives you a finished set, but everyone sees it, and a concealed hand scores one han more.'}</p>` + (this.asked.step
         ? `<p><strong>${coach.claimAdvice(you.hand, claim.tile, t => this.unseen(engine, t), you.seatWind, you.melds.length)}</strong></p>`
         : button('Should I take it?'));
     } else if (list) {
@@ -434,8 +441,9 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
       }
     } else {
       const waits = waitsFor(you.hand);
-      text = waits.length
-        ? `<p><strong>You are one tile away.</strong> You win if you draw one of these, or if anyone discards one:</p>${waitList(waits)}`
+      text = waits.length && !waits.some(t => this.unseen(engine, t))
+        ? '<p><strong>You are one tile away,</strong> but every tile that would finish your hand has already been played or called. When you draw something useful, change what you are waiting for.</p>'
+        : waits.length ? `<p><strong>You are one tile away.</strong> You win if you draw one of these, or if anyone discards one:</p>${waitList(waits)}`
         : comment ? '' : `<p>Watch what the others throw away. If someone discards a tile you hold two of, you can call pon.</p>`;
     }
     const html = comment + text;

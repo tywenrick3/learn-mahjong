@@ -16,7 +16,7 @@ const kept = {
   solo() { const s = this.read(() => localStorage, 'ts-mahjong-game'); return s && MahjongEngine.usable(s) && !(s.roundOver && s.roundNum >= s.rounds) ? s : null; },
   keepSolo(engine) { this.write(() => localStorage, 'ts-mahjong-game', engine); },
   table() { const t = this.read(() => sessionStorage, 'ts-mahjong-table'); return t && /^[A-Z]{5}$/.test(t.code) ? t : null; },
-  keepTable(t) { this.write(() => sessionStorage, 'ts-mahjong-table', t); },
+  keepTable(t) { net.keep('ts-mahjong-table', t); },
   name() {
     const shared = this.read(() => localStorage, 'ts-name');
     try { return cleanName(shared || localStorage.getItem('mj-name')); } catch (err) { return ''; }
@@ -50,8 +50,14 @@ const mp = {
       });
       const { code, saved } = net.table('ts-mahjong-table');
       if (saved) { this.code = code; this.join(cleanName(saved.name) || 'Player'); return; } // back after a reload, or from another page
-      if (code) { this.code = code; this.mode = 'join'; }
-      else if (kept.solo()) { this.solo(); return; }
+      if (code) {
+        this.code = code;
+        net.back('ts-mahjong-table', code).then(old => {
+          if (old) { kept.keepTable(old); this.join(cleanName(old.name) || 'Player'); } else { this.linked = true; this.mode = 'join'; this.render(); }
+        });
+        return;
+      }
+      if (kept.solo()) { this.solo(); return; }
       this.render();
     }
   },
@@ -103,6 +109,7 @@ const mp = {
   },
 
   create() {
+    this.linked = false;
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     this.code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => letters[b % letters.length]).join('');
     history.replaceState(null, '', `?room=${this.code}`);
@@ -127,7 +134,20 @@ const mp = {
     }, was);
   },
 
-  leave() { kept.keepTable(null); location.href = location.pathname; },
+  async leave() {
+    if (this.mode === 'playing' && !this.closed && !(ui.state && ui.state.gameOver)) {
+      const text = this.hosting ? 'You opened this table, so the game ends for everyone.' : 'The computer will play your tiles from here.';
+      if (!await lake.ask({ title: 'Leave the table?', text, yes: 'Leave the table', no: 'Keep playing' })) return;
+    }
+    if (this.hosting) { net.send(null, { type: 'closed' }); await net.sent(); }
+    kept.keepTable(null);
+    location.href = location.pathname;
+  },
+  // Who has gone for now, and what happens to their tiles
+  awayNote() {
+    const gone = this.mode === 'playing' ? this.seats.filter(s => s.away).map(s => s.name) : [];
+    return gone.length ? `${gone.join(' and ')} ${gone.length > 1 ? 'are' : 'is'} away. The computer is playing their tiles until they come back.` : '';
+  },
 
   copy(btn) {
     navigator.clipboard.writeText(this.link()).then(() => {
@@ -149,7 +169,8 @@ const mp = {
       this.needHello = false;
       net.send(net.host, { type: 'hello', name: this.name });
     }
-    this.setNote(hostHere ? '' : 'The host has left the table. The game is paused until they come back.');
+    this.closed = this.closed && !hostHere;
+    this.setNote(this.closed ? 'The host closed the table, so this game has ended.' : hostHere ? this.awayNote() : 'The host is away. The game waits until they come back.');
     if (!hostHere) this.needHello = true;
     this.render();
   },
@@ -190,6 +211,7 @@ const mp = {
   },
 
   tellLobby() {
+    this.setNote(this.awayNote());
     net.send(null, {
       type: 'lobby',
       started: this.started,
@@ -267,6 +289,9 @@ const mp = {
     if (from !== net.host) return; // only the host tells us about the table
     if (data.type === 'who') {
       net.send(net.host, { type: 'hello', name: this.name });
+    } else if (data.type === 'closed') {
+      this.closed = true;
+      this.setNote('The host closed the table, so this game has ended.');
     } else if (data.type === 'full') {
       this.setNote('That table is full.');
     } else if (data.type === 'lobby' && Array.isArray(data.seats)) {
@@ -281,6 +306,7 @@ const mp = {
         ui.engine = null;
         ui.remote = action => net.send(net.host, { type: 'act', action });
         this.showTable(true);
+        this.setNote(this.awayNote());
       } else {
         this.mode = 'lobby';
         this.showTable(false);
@@ -357,7 +383,7 @@ const mp = {
         ? `<p>${net.peers.length ? 'Waiting for the host to come back to the table…' : 'Connecting…'}</p>
              <div class="lobby-actions"><button type="button" class="lk-btn" data-mp="leave">Leave the table</button></div>`
         : `<ul class="seat-list">${seats}</ul>` + (this.hosting
-          ? `<p class="hint">Send this link to your friends. They take a seat as soon as they open it.</p>
+          ? `${this.linked && this.seats.filter(s => s.cid).length < 2 ? '<p class="hint">Nobody else is here yet. If your friend has closed the table, ask them for a new link.</p>' : ''}<p class="hint">Send this link to your friends. They take a seat as soon as they open it.</p>
              <div class="share"><input readonly value="${esc(this.link())}" aria-label="Link to this table" onfocus="this.select()">
                <button type="button" class="lk-btn" data-mp="copy">Copy link</button></div>
              <p class="hint">The game runs in this tab, so keep it open and in front while you play.</p>

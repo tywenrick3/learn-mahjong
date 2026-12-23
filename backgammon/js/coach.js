@@ -124,8 +124,7 @@ const coach = (() => {
   const rolls = n => `${n} of 36 rolls`;
   const list = a => a.join(' and ');
   function pointName(i) {
-    if (i === 7) return 'your bar-point';
-    return i <= 12 ? `your ${i}-point` : `their ${25 - i}-point`;
+    return i <= 12 ? `your ${i}-point` : `the ${i}-point`; // the numbers printed on the board
   }
 
   // Rough worth of holding each point, only to choose what to mention first.
@@ -301,7 +300,7 @@ const coach = (() => {
   function compare(before, best, played, loss, odds) {
     const same = best.join() === played.join();
     const grade = same ? 'best' : gradeOf(loss);
-    if (same) return { grade, label: LABELS.best, text: 'This is the move the engine would choose too.' };
+    if (same) return { grade, label: LABELS.best, text: 'No other move was better.' };
     if (grade === 'best') return { grade, label: 'As good as best', text: 'The engine rates this about the same as its own first choice.' };
     const b = features(before, best), p = features(before, played), found = differences(b, p, best, played);
     return { grade, label: LABELS[grade], text: found.length ? found.slice(0, 2).join(' ') : otherwise(b, p, before, best, played, odds) };
@@ -317,7 +316,7 @@ const coach = (() => {
       else if (gap('lose_gammon') < 0) out.push(`The better move loses a gammon about ${pc(odds[0].lose_gammon)} times in 100, and this one about ${pc(odds[1].lose_gammon)}.`);
       else if (gap('win_gammon') > 0) out.push(`The better move wins a gammon about ${pc(odds[0].win_gammon)} times in 100, and this one about ${pc(odds[1].win_gammon)}.`);
     }
-    return out.join(' ') || 'The two are close in kind: the better move only places your checkers a little more usefully for the next roll.';
+    return out.join(' ') || 'The two moves are nearly equal. The better one leaves your checkers slightly better placed for the next roll.';
   }
 
   // What the better move had over the played one, most important first.

@@ -13,7 +13,7 @@
 (() => {
   const inNode = typeof module !== 'undefined';
   const Game = inNode ? require('./game.js').BackgammonGame : BackgammonGame;
-  const clean = name => String(name || '').replace(/[<>&"'`]/g, '').trim().slice(0, 16) || 'Friend';
+  const clean = name => [...String(name || '').replace(/[<>&"'`]/g, '').trim()].slice(0, 16).join('') || 'Friend';
   const whole = n => Number.isSafeInteger(n) && n >= 0;
   const flickOf = f => f && [f.x, f.y].every(v => Number.isFinite(v) && Math.abs(v) < 20000) ? { x: Math.round(f.x), y: Math.round(f.y) } : null;
   const PATIENCE = 4000; // how long to wait for the keeper's dice before asking for the table again
@@ -28,6 +28,7 @@
       this.knocking = false; // we are the one asking
       this.full = false;    // both places are taken by other people
       this.down = true;     // not connected to the relay
+      this.left = false;    // the other player got up from the table
       this.asking = null;   // waiting for the keeper to roll for us
       this.greet = true;
       this.peers = 0;
@@ -44,6 +45,7 @@
       };
     }
 
+    async leave() { this.say(null, 'left'); await this.net.sent(); }
     stop() { this.gone = true; clearTimeout(this.asking); }
 
     // ---- who is here ----
@@ -133,6 +135,8 @@
       if (m.do === 'knock') { if (!this.playing) { this.knocking = true; this.full = false; this.view.refresh(); } return; }
       if (m.do === 'full') { if (!this.playing) { this.full = true; this.view.refresh(); } return; }
       const seat = this.t ? this.t.seats.findIndex(s => s && s.cid === from) : -1;
+      if (m.do === 'left') { if (seat >= 0) { this.left = true; this.view.refresh(); } return; }
+      if (seat >= 0) this.left = false;
       if (m.do === 'hello') { this.welcome(from, seat, m); return; }
       if (m.do === 'table') {
         const t = Table.read(m.table, this.random);

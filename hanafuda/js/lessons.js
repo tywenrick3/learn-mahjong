@@ -11,7 +11,7 @@ const LESSONS = (() => {
       { title: 'The number in the corner', text: 'Old decks have no numbers, so people learn the flowers. Here the corner shows the month to help you. Tap the two cards that belong to the same month.',
         task: true, pick: 2, rows: [{ cards: [2, 9, 26, 10, 38], tap: true }], goal: p => months(p) === 1, ok: 'Both are cherry, for March.', no: 'Those are different flowers. Look for two with the same number.' },
       { title: 'Now without counting', text: 'One card from May is on the table. Tap the card that matches its flower.',
-        task: true, pick: 1, rows: [{ label: 'On the table', cards: [18] }, { label: 'Your hand', cards: [14, 17, 46, 6], tap: true }], goal: p => H.month(p[0]) === 4, ok: 'Irises, both of them. You will know them all by sight before long.', no: 'Look for the violet iris with its tall leaves.' },
+        task: true, pick: 1, rows: [{ label: 'On the table', cards: [18] }, { label: 'Your hand', cards: [14, 17, 46, 6], tap: true }], goal: p => H.month(p[0]) === 4, ok: 'Irises, both of them.', no: 'Look for the violet iris with its tall leaves.' },
     ] },
     { title: 'Taking cards', steps: [
       { title: 'Match and take', text: 'You and your opponent each hold eight cards, and eight lie face up between you. On your turn, play a card. If it matches the month of one on the table, you take both. Tap the card that takes the deer.',
@@ -32,9 +32,9 @@ const LESSONS = (() => {
     ] },
     { title: 'Making a set', steps: [
       { title: 'Three brights', text: 'You score by collecting sets from the cards you take. Three brights are worth 5, but the rain man does not count toward three. Tap three that make the set.',
-        task: true, pick: 3, rows: [{ cards: [40, 28, 34, 0, 44], tap: true }], goal: p => H.total(H.sets(p)) === 5, ok: 'Crane, moon and phoenix: 5 points.', no: p => p.includes(H.RAIN) ? 'The rain man spoils it. He only helps once you have the other four, or three and him.' : 'One of those is not a bright.' },
+        task: true, pick: 3, rows: [{ cards: [40, 28, 34, 0, 44], tap: true }], goal: p => H.total(H.sets(p)) === 5, ok: 'Crane, moon and phoenix: 5 points.', no: p => p.includes(H.RAIN) ? 'The rain man does not count here. He only counts in a set of four or five brights.' : 'One of those is not a bright.' },
       { title: 'Viewing the moon', text: 'The moon and the sake cup together are worth 5. So are the curtain and the cup. Two cards for 5 points is the quickest good set there is. Tap the pair.',
-        task: true, pick: 2, rows: [{ cards: [30, 28, 24, 32], tap: true }], goal: p => H.total(H.sets(p)) === 5, ok: 'Drinking sake under the autumn moon.', no: 'You need the moon and the cup.' },
+        task: true, pick: 2, rows: [{ cards: [30, 28, 24, 32], tap: true }], goal: p => H.total(H.sets(p)) === 5, ok: 'The moon and the cup together are worth 5 points.', no: 'You need the moon and the cup.' },
       { title: 'Boar, deer, butterflies', text: 'Three animals belong together, for 5 points. The three poem ribbons are also worth 5, and so are the three blue ones. You already have the boar and the deer. Tap the card that finishes the set.',
         task: true, pick: 1, rows: [{ label: 'You have', cards: [24, 36] }, { label: 'On the table', cards: [29, 20, 41], tap: true }], goal: p => p[0] === 20, ok: 'That is the whole trio.', no: 'An animal, but not from this set. You need the butterflies on the peony.' },
       { title: 'Small sets', text: 'Any five animals, any five ribbons, or any ten plain cards are worth 1 point, and 1 more for each extra card. How much are seven ribbons worth?',
@@ -60,5 +60,5 @@ const LESSONS = (() => {
 if (typeof module !== 'undefined') module.exports = { LESSONS };
 if (typeof document !== 'undefined') cardStage.start({
   key: 'ts-learn-hanafuda', scene: 'hill', lessons: LESSONS, card: draw.card,
-  ready: { title: 'You are ready to play', text: 'Your first game is against the computer, playing relaxed, with the coach beside you. Go for the sake cup and enjoy the pictures.', links: [['Play a game', './']] },
+  ready: { title: 'You are ready to play', text: 'Your first game is against the computer, playing relaxed, with the coach beside you. The sake cup is a good card to look for first.', links: [['Play a game', './']] },
 });

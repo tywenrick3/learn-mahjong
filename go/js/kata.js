@@ -12,6 +12,7 @@ const kata = {
   looks: new Map(), // answers, or promises of them
   known: new Map(), // only the answers
   asked: 0,
+  failed: 0,       // when it last stopped or did not load. It gets another try after a while
   broken: typeof SharedArrayBuffer === 'undefined' || !self.crossOriginIsolated, // it needs threads
 
   start(size) {
@@ -33,10 +34,11 @@ const kata = {
   },
   stop(why) { // the game goes on without it
     console.warn('KataGo stopped:', why);
-    this.broken = true;
+    this.failed = Date.now();
     this.waiting.forEach(w => w.fail(new Error('the engine stopped')));
     this.waiting.clear();
     this.worker.terminate();
+    this.worker = null;
   },
 
   // Two passes in a row change nothing on the board, and would tell KataGo that the game is over
@@ -60,6 +62,7 @@ const kata = {
   },
   async ask(list, size) {
     if (this.broken) throw new Error('no engine');
+    if (!this.worker && Date.now() - this.failed < 15000) throw new Error('the engine did not load');
     if (!this.worker) this.start(size);
     await this.up;
     const id = String(++this.asked);

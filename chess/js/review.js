@@ -36,7 +36,7 @@ const review = {
     const saved = store.get('ts-chess-finished');
     this.games = (Array.isArray(saved) ? saved : []).filter(s => analysis.replay(s)).reverse();
     $('games').innerHTML = this.games.map((s, i) => `<option value="${i}">${day(s.when)}, ${s.result.winner === null ? 'drew with' : s.result.winner === s.me ? 'beat' : 'lost to'} ${safe(s.friend || 'the computer')}</option>`).join('');
-    $('games').addEventListener('change', () => { this.queue = null; this.open(this.games[$('games').value]); });
+    $('games').addEventListener('change', () => { this.queue = null; this.wants = false; this.open(this.games[$('games').value]); });
     document.addEventListener('click', e => {
       const b = e.target.closest('[data-do], [data-tap]');
       if (!b || b.disabled) return;
@@ -53,7 +53,11 @@ const review = {
     new ResizeObserver(() => this.drawGraph()).observe($('graph'));
     const asked = new URLSearchParams(location.search), wanted = Number(asked.get('game'));
     if (asked.has('practice') && this.moments().length) this.practice();
-    else this.open(this.games.find(s => s.when === wanted) || this.games[0]);
+    else {
+      this.wants = asked.has('practice') && this.games.length > 0; // start practising once a game has been read
+      this.open(this.games.find(s => s.when === wanted) || this.games[0]);
+      if (this.wants && this.turns.length) { this.wants = false; $('panel').insertAdjacentHTML('afterbegin', '<p>There are no mistakes left to practise just now. New ones come from the games you review here.</p>'); }
+    }
   },
 
   open(item, at = null) {
@@ -93,6 +97,7 @@ const review = {
       }
       const all = { ...(store.get('ts-chess-reviews') || {}), [item.when]: this.looks };
       store.set('ts-chess-reviews', Object.fromEntries(this.games.filter(s => all[s.when]).map(s => [s.when, all[s.when]])));
+      if (this.wants) { this.wants = false; if (this.at === null && this.moments().length) return this.practice(); }
       this.drawGraph();
       this.renderPanel();
     } catch (err) {
@@ -163,7 +168,7 @@ const review = {
         a.look = await brain.look({ from: v.from, moves: [...v.moves, m] }, LOOK);
         a.cost = Math.max(0, high(this.looks[i].score) - high(a.look.score));
       }
-      a.grade = m === t.best ? 'best' : coach.grade(a.cost);
+      a.grade = m === t.best ? 'best' : coach.grade(a.cost, a.look ? coach.drop(this.looks[i].score, a.look.score, v.me === v.white ? 1 : -1) : 0, t.before);
       if (!analysis.bad(a)) { this.seen.add(i); this.solved(); }
     } catch (err) { a.failed = true; }
     a.busy = false;
@@ -188,12 +193,15 @@ const review = {
     draw.swap($('table'), `<div class="ch-room">${who(1 - item.me)}<div class="ch-board">${pic}${draw.points(squares, { flip, spot, mine: s => this.trying() && this.to(s).length > 0, can: s => goes.includes(s) })}</div>${who(item.me)}</div>`, slide);
 
     const total = all.length, { winner, why } = item.result, won = winner === item.me, turns = count(Math.ceil(total / 2), 'move');
-    $('status').textContent = a ? (this.trying() ? 'Find a better move.' : '')
+    $('status').textContent = a ? (this.trying() ? 'Find a better move.' : this.verdict(a))
       : at === null ? (winner === null ? `A draw after ${turns}.` : `${won ? 'You' : this.them(true)} won ${why === 'resign' ? `after ${turns}, when ${won ? this.them() : 'you'} gave up` : `by checkmate in ${turns}`}.`)
       : this.better ? `The better move was ${this.san(at, best)}.`
       : `${this.number(at)}: ${this.mine(at) ? 'you' : this.them()} played ${this.san(at)}.`;
     $('actions').innerHTML = a ? '' : at === null ? btn('next', 'Step through', true) : btn('back', 'Previous', false, !at) + btn('next', 'Next', true, at === total - 1);
   },
+  // Said beside the board too: on a phone the panel is out of sight below it
+  verdict(a) { return a.failed ? '' : a.busy ? 'Checking your move…' : a.grade === 'best' ? 'You found it.' : !analysis.bad(a) ? 'That works too.' : a.m === this.turns[this.at].m ? 'That is the move you played.' : a.cost < this.turns[this.at].cost * .6 ? 'Better, but not there yet.' : 'Not that one.'; },
+
   number: i => `Move ${Math.floor(i / 2) + 1}`,
   san(i, m = this.item.moves[i]) { const p = new board.Position(this.views[i].fen); return p.san(p.read(m)); },
 
@@ -217,7 +225,7 @@ const review = {
 
   summaryText() {
     const n = this.views.length - 1;
-    if (this.turns.length < n) return `<h2>Reading the game…</h2><p>${this.turns.length} of ${n} turns. The ridge above the board shows how good your chances were, and it fills in as I go.</p>`;
+    if (this.turns.length < n) return `<h2>Reading the game…</h2><p>${this.turns.length} of ${n} turns. The ridge above the board shows how good your chances were, and it fills in as I go.</p>${this.wants ? '<p>Practice uses the mistakes from games I have read. It starts when I have finished this one.</p>' : ''}`;
     const s = analysis.summary(this.turns, this.item.me), Them = this.them(true);
     const tally = (who, x) => `${who} ${x.slips ? `made ${count(x.slips, 'mistake')}${x.costly ? `, ${x.costly === x.slips ? (x.slips === 1 ? 'and it was costly' : 'all of them costly') : `${x.costly} of them costly`}` : ''}` : 'made no real mistakes'}.`;
     return `<h2>${analysis.headline(this.turns, this.item, this.them())}</h2>
@@ -248,7 +256,7 @@ const review = {
     if (t.grade === 'missed') return `${title(t.grade, LABEL.missed)}<p>It would have made the same choice, and only saw the trouble afterwards.</p>${path}${buttons(home)}`;
     if (!mine) return `${title(t.grade, LABEL[t.grade])}<p>${bad ? `${this.them(true)} gave you a chance here.` : `${this.them(true)} played this well.`}</p>${path}${buttons(home)}`;
     if (!bad) return `${title(t.grade, LABEL[t.grade])}<p>${why(t.m) || (t.grade === 'fine' ? 'There was a slightly better move.' : 'It kept your position in good order.')}</p>${path}${buttons(home)}`;
-    if (this.better) { const h = coach.hint(v, this.looks[i], 2); return `<h2>${h.title}</h2><p>${h.text}</p>${path}${buttons(btn('showPlayed', 'See what you played'), btn('retry', 'Try it yourself'), home)}`; }
+    if (this.better) { const h = coach.hint(v, this.looks[i], 2); return `<h2>${h.title}</h2><p>${h.text}</p><dl class="rv-path"><dt>Your move</dt><dd>${stand(t.after)}</dd><dt>The better one</dt><dd>${stand(t.before)}</dd></dl>${buttons(btn('showPlayed', 'See what you played'), btn('retry', 'Try it yourself'), home)}`; }
     return `${title(t.grade, LABEL[t.grade])}<p>${coach.trouble(v, t.m, this.looks[i], this.looks[i + 1])}${this.seen.has(i) ? '' : ' Can you find a better move?'}</p>${path}${buttons(btn('retry', 'Try it again', true), btn('showBetter', this.seen.has(i) ? 'See the better move' : 'Show me'), home)}`;
   },
 };

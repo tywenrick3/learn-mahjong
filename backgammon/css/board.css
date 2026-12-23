@@ -1,11 +1,11 @@
 /* board.css — the backgammon table. Colours come from css/lake.css. */
 * { box-sizing: border-box; margin: 0; }
-body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--body); min-height: 100vh; transition: background .6s; }
+body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--body); min-height: 100svh; transition: background .6s; }
 :focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 
-.bg-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; max-width: 1260px; margin: 0 auto; padding: 8px 24px 40px; align-items: start; }
+.bg-main { --table: max(560px, calc((100svh - 235px) * 1.21)); display: grid; grid-template-columns: minmax(0, var(--table)) 320px; justify-content: center; gap: 28px; max-width: 1260px; margin: 0 auto; padding: 8px 24px 40px; align-items: start; }
 /* keep the whole table on screen on wide, short windows */
-.bg-table { width: 100%; max-width: max(560px, calc((100vh - 235px) * 1.21)); margin: 0 auto; }
+.bg-table { width: 100%; }
 .bg-scene { aspect-ratio: 1020 / 170; }
 .bg-water { position: relative; background: var(--water); color: var(--on-water); transition: background .6s; }
 .bg-board { display: block; width: 100%; height: auto; touch-action: manipulation; }
@@ -27,7 +27,7 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .bg-race { grid-column: 1 / -1; display: grid; gap: 2px; min-width: 0; }
 .lane { display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 2.2em; gap: 10px; align-items: center; line-height: 1.5; }
 .lane .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lane b { font-weight: 400; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.lane b { text-align: right; font-weight: 400; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .track { position: relative; height: 18px; margin-right: 6px; border-right: 6px solid var(--near); }
 .track::before { content: ''; position: absolute; left: 0; right: 0; top: 8px; border-top: 2px dashed currentColor; opacity: .4; }
 .track i { position: absolute; top: 0; left: calc((100% - 18px) * var(--at, 0)); width: 18px; height: 18px; border-radius: 50%; border: 2px solid; transition: left .5s ease-out; }
@@ -41,11 +41,11 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .bg-side { display: grid; gap: 20px; }
 #coach .lk-btn { margin-top: 14px; }
 #coach .verdict { display: inline-block; min-width: 1.6em; margin-right: 8px; padding: 0 6px; text-align: center; font: 700 1rem/1.6 var(--body); color: var(--paper); background: #22304a; border-radius: var(--round); }
-.bg-settings { display: grid; gap: 12px; justify-items: start; }
-.bg-settings label { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.bg-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: start; }
+.bg-settings label { max-width: 100%; display: flex; align-items: center; gap: 10px; min-height: 32px; }
 .bg-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { display: none; } /* nothing to leave or give up before a friend has sat down */
-.bg-settings select { font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
+.bg-settings select { min-width: 0; font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
 
 #result:empty, #invite:empty { display: none; }
 #invite { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; }
@@ -56,7 +56,7 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
 #result .lk-paper { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: center; border: 3px solid #22304a; padding: 8px 18px; }
 #result h2 { font-size: 1.35rem; margin: 0; } #result h2, #result p { grid-column: 1; }
 #result .bg-buttons { grid-area: 1 / 2 / span 3; justify-content: end; }
-.bg-water:has(#result > *) :is(.bg-now, .bg-actions) { display: none; }
+.bg-water:has(#result > *) :is(.bg-now, .bg-actions, .bg-race) { display: none; } .bg-water:has(#result > *) .bg-foot { padding-bottom: 0; }
 #invite { z-index: 2; }
 #invite p { margin: 6px 0 14px; }
 #invite label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; }
@@ -65,14 +65,13 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
 
 @media (max-width: 980px) {
   .bg-main { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .bg-table { max-width: none; }
   .bg-side { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 }
 @media (max-width: 600px) {
   .bg-main { padding: 0 0 32px; }
   .bg-side { padding: 0 14px; }
   .bg-scene { aspect-ratio: 1020 / 230; }
-  .bg-board .num { display: none; }
+  .bg-board .num { font-size: 27px; transform: translateY(4px); }
   .bg-foot { grid-template-columns: minmax(0, 1fr); padding: 4px 14px 16px; min-height: 176px; align-content: start; }
   .bg-actions { grid-column: 1; grid-row: auto; margin-top: 6px; }
   .bg-actions .lk-btn { flex: 1; }
@@ -89,13 +88,14 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
 
 /* a phone held sideways: the board fills the height, everything else sits beside it */
 @media (max-height: 480px) and (min-width: 561px) {
-  .bg-main { --tall: calc(100vh - 42px); --tall: calc(100svh - 42px); --wide: min(calc(var(--tall) * 1.5), 66vw); position: relative; grid-template-columns: var(--wide) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 14px; padding: 0 14px 20px 0; }
+  .bg-main { --tall: calc(100svh - 42px); --wide: min(calc(var(--tall) * 1.5), 66vw); position: relative; grid-template-columns: var(--wide) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 14px; padding: 0 14px 20px 0; }
   .bg-table, .bg-water { display: contents; }
   .bg-scene { display: none; }
   .bg-stage { grid-row: 1 / 3; position: sticky; top: 0; background: var(--water); color: var(--on-water); }
   .bg-foot { grid-template-columns: minmax(0, 1fr); padding: 4px 0 10px; min-height: 0; }
   .bg-now { min-height: 2.6em; } .bg-status { font-size: 1rem; line-height: 1.3; }
   .lane { line-height: 1.3; grid-template-columns: 4.8em minmax(0, 1fr) 1.8em; gap: 6px; }
+  :is([data-light=dusk], [data-light=night]) .track { border-right-color: var(--p2); } /* here the shore stands on the page, which is as dark as it */
   .bg-actions { grid-column: 1; } .bg-actions .lk-btn { flex: 1; padding: 8px 12px; }
   .bg-side { grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
   .bg-side .lk-paper { padding: 12px 14px; }

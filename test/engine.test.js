@@ -26,6 +26,13 @@ assert(isWinningHand(['m1','m2','m3','m4','m5','m6','p1','p2','p3','s1','s2','s3
 assert(!isWinningHand(['m1','m2','m3','p4','p5','p6','s7','s8','s9','dR','dR','dR','p9']), '13 tiles is not a win');
 assert(isWinningHand(['m1','m2','m3','p4','p5','p6','s7','s8','s9','p9','p9']), '11 tiles wins when one set is already called');
 
+// --- Laying out a finished hand: its sets, then its pair ---
+const laid = h => { const g = splitHand(h.split(' ')); return g && g.map(x => x.join('')).join(' '); };
+assert(laid('p9 m2 m3 m4 p5 p6 p7 p9 s3 s4 s5 s6 s7 s8') === 'm2m3m4 p5p6p7 s3s4s5 s6s7s8 p9p9', 'a finished hand is laid out in sets, with the pair last');
+assert(laid('m1 m1 m1 m2 m3 m4 dR dR') === 'm1m1m1 m2m3m4 dRdR', 'three alike are kept together');
+assert(laid('m1 m1 m1 m1 m2 m3 p5 p5') === 'm1m1m1 m1m2m3 p5p5' && laid('m1 m1 m2 m2 m3 m3 m4 m4') === 'm1m2m3 m1m2m3 m4m4' || laid('m1 m1 m2 m2 m3 m3 m4 m4') === 'm2m3m4 m2m3m4 m1m1', 'shared tiles are split correctly');
+assert(laid('m1 m2 m4 p9 p9') === null, 'an unfinished hand is not laid out');
+
 // --- Hints ---
 const tenpai = ['m1','m2','m3','p4','p5','p6','s7','s8','s9','dR','dR','dR','p9'];
 assert(waitsFor(tenpai).join() === 'p9', 'waiting on exactly p9');

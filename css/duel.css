@@ -1,7 +1,7 @@
 /* duel.css — a table for two in the card games: the page, the hands, the coach.
    Colours come from lake.css; each game adds its own cards. */
 * { box-sizing: border-box; margin: 0; }
-body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--body); min-height: 100vh; transition: background .6s; }
+body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--body); min-height: 100svh; transition: background .6s; }
 :focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .dl-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; max-width: 1260px; margin: 0 auto; padding: 8px 24px 40px; align-items: start; }
 .dl-table { position: relative; min-width: 0; background: var(--water); color: var(--on-water); transition: background .6s; }
@@ -28,10 +28,10 @@ button.card { cursor: pointer; touch-action: manipulation; }
 #coach .dl-buttons { margin-top: 14px; }
 #coach .verdict { display: inline-block; min-width: 1.6em; margin-right: 8px; padding: 0 6px; text-align: center; font: 700 1rem/1.6 var(--body); color: var(--paper); background: #22304a; border-radius: var(--round); }
 #coach p + p { margin-top: 8px; }
-.dl-settings { display: grid; gap: 12px; justify-items: start; }
-.dl-settings label { display: flex; align-items: center; gap: 10px; min-height: 32px; }
-.dl-settings select { font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
-body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { display: none; } /* nothing to leave or give up before a friend has sat down */
+.dl-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: start; }
+.dl-settings label { max-width: 100%; display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.dl-settings select { min-width: 0; font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
+body:not(.with-friend) .friends, .inviting :is(.friends, [data-do="giveUp"]), .with-friend .solo { display: none; } /* nothing to leave or give up before a friend has sat down */
 
 #over:empty, #invite:empty { display: none; }
 #invite { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 16px; }
@@ -73,8 +73,8 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
    so the whole table and its buttons stay on one screen. */
 @media (max-height: 840px) and (min-width: 601px) {
   .dl-main { padding-top: 0; }
-  .dl-scene { height: clamp(32px, calc(100vh - 640px), 72px); }
-  #table { --card: min(92px, 10.8vh); padding-top: 10px; }
+  .dl-scene { height: clamp(32px, calc(100svh - 640px), 72px); }
+  #table { --card: min(92px, 10.8svh); padding-top: 10px; }
   .dl-foot { min-height: 76px; padding: 8px 22px 12px; }
   .dl-foot p { font-size: 1rem; }
 }
@@ -87,7 +87,7 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
 
 /* A phone held sideways: the table on the left, what to do and the coach on the right */
 @media (max-height: 480px) and (min-width: 561px) {
-  .dl-main { --tall: calc(100vh - 42px); --tall: calc(100svh - 42px); position: relative; grid-template-columns: minmax(0, 1fr) clamp(180px, 29vw, 270px); grid-template-rows: auto 1fr; gap: 0 14px; padding: 0 14px 20px 0; }
+  .dl-main { --tall: calc(100svh - 42px); position: relative; grid-template-columns: minmax(0, 1fr) clamp(180px, 29vw, 270px); grid-template-rows: auto 1fr; gap: 0 14px; padding: 0 14px 20px 0; }
   .dl-table { display: contents; }
   .dl-scene { display: none; }
   #table { grid-row: 1 / 3; position: sticky; top: 0; height: var(--tall); padding: 6px 14px 0; background: var(--water); color: var(--on-water); overflow: hidden auto; }

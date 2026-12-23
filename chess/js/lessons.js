@@ -4,7 +4,8 @@
 // mark    squares the coach points at
 // A task is one of:
 //   play    the right moves, or 'any', 'mate' (any checkmate), 'safe' (no checkmate can follow)
-//           or 'unharmed' (nothing of yours can be won). reply says what Black answers to a wrong one
+//           or 'unharmed' (nothing of yours can be won). reply says what Black answers to a wrong one,
+//           no what is wrong with it, and nos what is wrong with one in particular
 //   all     tap every one of these squares
 //   tap     tap this square
 // ok and no are what is said after.
@@ -34,7 +35,7 @@ const LESSONS = [
     { title: 'A knight in the corner', text: 'Tap every square this knight can move to.',
       fen: '8/8/8/8/8/8/8/N7', task: true, all: 'b3 c2', ok: 'It has only two here. In the middle of the board it can have eight.', no: 'A knight goes two squares one way and one square the other.' },
     { title: 'The king takes one step', text: 'A king moves one square in any direction, but never to a square where it could be taken. The black rook watches the d column. Tap every square your king may go to.',
-      fen: '3r4/8/8/8/8/8/8/4K3', task: true, all: 'e2 f1 f2', ok: 'Those three are out of the rook’s reach.', no: 'The rook could take the king there.' },
+      fen: '3r4/8/8/8/8/8/8/4K3', task: true, all: 'e2 f1 f2', ok: 'Those three are out of the rook’s reach.', no: 'A king moves only one square, in any direction.', nos: { d1: 'The rook could take the king there.', d2: 'The rook could take the king there.' } },
     { title: 'Pawns take sideways', text: 'A pawn moves straight ahead but takes diagonally, one square. This pawn is blocked. What can it take?',
       fen: '8/8/8/3pp3/3P4/8/8/8', task: true, play: 'd4e5', ok: 'The pawn on d5 was directly in front, so it could not be taken.', no: 'Look one square ahead and to the side.' },
   ] },
@@ -44,7 +45,7 @@ const LESSONS = [
     { title: 'Take the better one', text: 'Your knight can take the pawn or the rook. Choose.',
       fen: '8/8/3p1r2/8/4N3/8/8/8', task: true, play: 'e4f6', ok: 'The rook is worth 5 and the pawn 1.', no: 'You can take something worth more.' },
     { title: 'Look for guards', text: 'If another enemy piece can take back, the one you want is protected. One of these black pieces is protected and the other is not. Take the free one.',
-      fen: '8/8/2p5/3p4/8/8/8/3R3n', task: true, play: 'd1h1', reply: { d1d5: 'c6d5' }, ok: 'Nothing could take back, so the knight was free.', no: 'The pawn takes your rook. You gave 5 points for 1.' },
+      fen: '8/8/2p5/3p4/8/8/8/3R3n', task: true, play: 'd1h1', reply: { d1d5: 'c6d5' }, ok: 'Nothing could take back, so the knight was free.', no: 'Take one of the black pieces. Which one does nothing protect?', nos: { d1d5: 'The pawn takes your rook. You gave 5 points for 1.' } },
     { title: 'A good swap?', text: 'Your knight can take the rook on f6. Then the pawn on e7 takes your knight. Would you do it?',
       fen: '8/4p3/5r2/8/4N3/8/8/8', mark: 'e4 f6', options: ['Yes', 'No'], answer: 0, why: 'You give 3 points and get 5.' },
   ] },
@@ -96,7 +97,7 @@ const LESSONS = [
     { title: 'Look after your king', text: 'Your knight and bishop are out, so the way is clear. Make your king safe.',
       fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq', task: true, play: 'e1g1', ok: 'Try to castle in the first ten moves or so.', no: 'There is time for that later. Castle first.' },
     { title: 'A trap to know', text: 'The black queen and bishop both aim at f2, beside your king. If you ignore it, the queen takes there and it is checkmate. Stop it.',
-      fen: 'rnb1k1nr/pppp1ppp/8/2b1p3/4P2q/P1N5/1PPP1PPP/R1BQKBNR w KQkq', mark: 'f2', task: true, play: 'safe', reply: { '*': 'h4f2' }, ok: 'There is no checkmate now, and the early queen can be chased.', no: 'The queen takes on f2, and it is checkmate.' },
+      fen: 'rnb1k1nr/pppp1ppp/8/2b1p3/4P2q/P1N5/1PPP1PPP/R1BQKBNR w KQkq', mark: 'f2', task: true, play: 'safe', reply: { d1g4: 'h4g4', '*': 'h4f2' }, nos: { d1g4: 'That stops the checkmate, but their queen simply takes yours.' }, ok: 'There is no checkmate now, and the early queen can be chased.', no: 'The queen takes on f2, and it is checkmate.' },
   ] },
   { title: 'Finishing', steps: [
     { title: 'Two rooks', text: 'One rook holds the king on the last row. The other gives check there. Finish it.',

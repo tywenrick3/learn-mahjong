@@ -14,6 +14,8 @@
     const pic = draw.view([...on], { last, held, can, found, check: k, told: last.length ? [] : list(step.mark) });
     draw.swap($('table'), `<div class="ch-board">${pic}${step.task ? draw.points(p.squares(), { spot: now.spot, mine: s => goes(s).length > 0, can: s => can.includes(s) || step.tap || step.all }) : ''}</div>`, slide);
   }
+  // What to say to a wrong answer: some have their own reason
+  const no = (step, what) => (step.nos && step.nos[what]) || step.no;
   function make(text) {
     const { p, on } = now, m = p.read(text), a = board.narrow(board.from(m)), z = board.narrow(board.to(m)), it = on.get(a), took = on.has(z) || board.kind(m) === board.EP;
     if (board.kind(m) === board.EP) on.delete(z + 8 * p.turn);
@@ -33,9 +35,9 @@
     make(text);
     if (right) return say.right(step.ok);
     const back = step.reply && (step.reply[text] || step.reply['*']);
-    if (!back || !p.read(back)) return say.wrong(step.no);
+    if (!back || !p.read(back)) return say.wrong(no(step, text));
     const turn = now;
-    setTimeout(() => { if (turn !== now) return; make(back); say.wrong(step.no); }, calm ? 250 : 650);
+    setTimeout(() => { if (turn !== now) return; make(back); say.wrong(no(step, text)); }, calm ? 250 : 650);
   }
 
   function tap(s) {
@@ -45,7 +47,7 @@
     if (step.all) {
       const all = list(step.all);
       if (found.includes(s)) return;
-      if (!all.includes(s)) return say.hint(step.no);
+      if (!all.includes(s)) return say.hint(no(step, board.square(s)));
       found.push(s);
       sfx.play('lift', { option: 'chess' });
       show();
