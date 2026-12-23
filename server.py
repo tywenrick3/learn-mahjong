@@ -13,7 +13,7 @@ each hold a stream open and receive whatever the others send:
        locked phone or a lost signal does not close the connection
 
   POST /api/note     a page was opened, or a game began or ended (tablesense_stats.py)
-  GET  /api/stats    the owner's numbers, for whoever has the key
+  GET  /api/stats    the owner's numbers, for the owner's account or whoever has the key
   /api/me/...        accounts (tablesense_accounts.py)
 
 Each browser keeps a secret key. Its public id, the one other browsers see and
@@ -28,6 +28,7 @@ import argparse
 import functools
 import hashlib
 import http.server
+import ipaddress
 import json
 import os
 import queue
@@ -47,7 +48,7 @@ MAX_ROOMS = 50         # tables open at once
 MAX_PEERS = 8          # browsers per table
 MAX_BODY = 64 * 1024   # bytes per POST
 MAX_QUEUE = 600        # messages waiting for one slow browser before it is dropped
-MAX_NOTE = 400         # bytes in a note
+MAX_NOTE = 700         # bytes in a note
 MAX_MSGS = 30          # messages per POST (the game sends at most 20)
 HOST_MSGS = 250        # messages the host may send per RATE_SECONDS (it runs the game)
 GUEST_MSGS = 20        # messages anyone else may send per RATE_SECONDS
@@ -67,6 +68,7 @@ rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': 
 lock = threading.Lock()
 stats = None                # where visits are counted, if they are
 desk = None                 # where people sign in, if they can
+home = None                 # the connection whose visits are not counted: our own
 started = time.time()
 
 
@@ -220,8 +222,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def account(self):
         self.private = True
-        what = urlparse(self.path).path[len('/api/me/'):]
-        status, answer, cookies, headers = desk.answer(self, what) if desk else (503, {'error': 'off'}, [], {})
+        part, what = re.match(r'/api/(me|owner)/(.*)', urlparse(self.path).path).groups()
+        if part == 'owner':
+            key = self.has_key()
+            status, answer, cookies, headers = desk.answer(self, what, lambda: desk.manage(self, what, key)) if desk and self.command == 'POST' else (404, {'error': 'not found'}, [], {})
+        else:
+            status, answer, cookies, headers = desk.answer(self, what) if desk else (503, {'error': 'off'}, [], {})
         body = json.dumps(answer, ensure_ascii=False, indent=2 if headers else None).encode()
         self.send_response(status)
         self.send_header('Content-Type', 'application/json')
@@ -234,7 +240,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path.startswith('/api/me/'):
+        if self.path.startswith(('/api/me/', '/api/owner/')):
             return self.account()
         if urlparse(self.path).path == '/api/stats':
             return self.numbers()
@@ -250,14 +256,34 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.reply(405, {'error': 'use POST'})
         self.stream(code, me)
 
+    def has_key(self):
+        return bool(stats and stats.opens(self.headers.get('Authorization', '').removeprefix('Bearer ')))
+
+    def ours(self):
+        """Whether this comes from the Pi's own home: the owner, or a test."""
+        ip = tablesense_accounts.Desk.ip(self)
+        try:
+            a = ipaddress.ip_address(ip)
+            return (a.is_private and not a.is_loopback) or bool(home and home.has(tablesense_accounts.connection(ip)))
+        except ValueError:
+            return False
+
     def numbers(self):
-        key = self.headers.get('Authorization', '').removeprefix('Bearer ')
-        if not stats or not stats.opens(key):
+        self.private = True
+        key = self.has_key()
+        try:
+            owner = key or bool(desk and desk.owner(self))
+        except sqlite3.Error:
+            owner = False
+        if not stats or not owner:
             return self.reply(404, {'error': 'not found'})
         with lock:
             tables = {'open': len(rooms), 'people': sum(len(r['peers']) for r in rooms.values()), 'most': MAX_ROOMS}
-        accounts = desk.accounts.count() if desk else None
-        self.reply(200, {**stats.report(), 'accounts': accounts, 'tables': tables, 'machine': tablesense_stats.machine(), 'started': int(started)})
+        try:
+            accounts = desk.accounts.report() if desk else None
+        except sqlite3.Error:
+            accounts = None
+        self.reply(200, {**stats.report(), 'accounts': accounts, 'key': key, 'tables': tables, 'machine': tablesense_stats.machine(), 'started': int(started)})
 
     def note(self):
         try:
@@ -270,14 +296,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # only our own pages; and always the same answer, whatever became of the note
         if stats and self.headers.get('Sec-Fetch-Site', 'same-origin') == 'same-origin':
             try:
-                stats.note(tablesense_stats.read(body))
+                m = tablesense_stats.read(body)
+                # what breaks is worth knowing wherever it happens
+                if (isinstance(m, dict) and m.get('what') == 'problem') or not self.ours():
+                    stats.note(m, self.headers.get('User-Agent', ''))
             except sqlite3.Error:
                 pass  # a full disk, perhaps: the games matter more
         self.send_response(204)
         self.end_headers()
 
     def do_POST(self):
-        if self.path.startswith('/api/me/'):
+        if self.path.startswith(('/api/me/', '/api/owner/')):
             return self.account()
         if self.path == '/api/note':
             return self.note()
@@ -375,7 +404,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 push(other, text)
             open_now = len(rooms)
         try:
-            if stats:
+            if stats and not self.ours():
                 stats.tables(open_now)
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream')
@@ -425,11 +454,13 @@ def main():
     ap.add_argument('--accounts', default=os.path.expanduser('~/.tablesense'))  # accounts, if this folder has resend.key
     ap.add_argument('--show-codes', action='store_true')  # for trying accounts out: print codes here instead of emailing them
     args = ap.parse_args()
-    global stats, desk
+    global stats, desk, home
     if args.show_codes and args.host != '127.0.0.1':
         ap.error('--show-codes is only for this computer')
     desk = tablesense_accounts.open_desk(args.accounts, args.show_codes)
     stats = tablesense_stats.open_stats(args.stats)
+    if stats and args.host == '0.0.0.0':  # the real site, not a copy on somebody's computer
+        home = tablesense_stats.Home(tablesense_accounts.connection).watch()
     signal.signal(signal.SIGTERM, stopping)  # a restart saves the counts first
     http.server.ThreadingHTTPServer.daemon_threads = True
     # a page asks for a dozen files at once; the usual queue of 5 turns some away

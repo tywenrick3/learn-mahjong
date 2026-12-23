@@ -1,8 +1,11 @@
 """What the owner's page shows: visitors, games, and how hard the computer works.
 
 Pages send small notes (js/count.js): a page was opened, someone is still there, a game
-began, a game ended. A browser is known only by a random number it made up, and only a
-hash of that is kept. No names, no internet addresses.
+began, a game ended, a lesson was begun or finished, something on the page broke. A
+browser is known only by a random number it made up, and only a hash of that is kept. No
+names, no internet addresses.
+
+Nobody on the Pi's own home connection is counted: that is the owner, and our tests.
 
 Everything lives in one folder outside the site, by default ~/.tablesense:
   stats.db   the counts          key   the secret in the owner's link
@@ -16,7 +19,9 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import sqlite3
+import ssl
 import threading
 import time
 
@@ -27,19 +32,30 @@ SAVE_SECONDS = 20        # writes are gathered up, to spare the Pi's memory card
 MAX_HERE = 5000          # browsers remembered as present
 MAX_NEW = 20000          # different browsers counted in one day
 MAX_NOTES = 200          # notes a second, from everyone together
+MAX_PROBLEMS = 200       # different problems kept in one day
+MAX_LESSONS = 300        # different lessons counted in one day
+KEEP_PROBLEMS = 60       # days
+WEEKS = 8                # of new visitors, to see who came back
+BACKUP_LATE = 3 * 86400  # seconds without a backup before it is worth saying
 ID_RE = re.compile(r'^[0-9a-f]{32}$')
+LESSON_RE = re.compile(r'[1-9]\d? [^\x00-\x1f<>]{1,70}')     # its place and its title
+PLACE_RE = re.compile(r'[\w./-]{1,80}(:\d{1,6})?')           # a file of ours, and the line
+VERSION_RE = re.compile(r'[0-9a-f]{7,12}')
 
 TABLES = '''
 CREATE TABLE IF NOT EXISTS counts (day TEXT, what TEXT, game TEXT, how TEXT, n INTEGER, PRIMARY KEY (day, what, game, how));
 CREATE TABLE IF NOT EXISTS seen (day TEXT, who TEXT, PRIMARY KEY (day, who)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS people (who TEXT PRIMARY KEY, first TEXT) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS peaks (what TEXT PRIMARY KEY, n INTEGER, at INTEGER);
+CREATE TABLE IF NOT EXISTS lessons (day TEXT, game TEXT, lesson TEXT, begun INTEGER, done INTEGER, PRIMARY KEY (day, game, lesson));
+CREATE TABLE IF NOT EXISTS problems (day TEXT, text TEXT, place TEXT, page TEXT, browser TEXT, version TEXT, n INTEGER, at INTEGER,
+  PRIMARY KEY (day, text, place, page, browser, version));
 '''
 
 
 class Stats:
     def __init__(self, folder, clock=time.time):
-        self.clock = clock
+        self.clock, self.folder = clock, folder
         self.lock = threading.Lock()
         self.db = sqlite3.connect(os.path.join(folder, 'stats.db'), check_same_thread=False)
         self.db.executescript(TABLES)
@@ -59,10 +75,57 @@ class Stats:
     def day(self, back=0):
         return (datetime.date.fromtimestamp(self.clock()) - datetime.timedelta(days=back)).isoformat()
 
-    def note(self, m):
+    def crowded(self):
+        now = self.clock()
+        if int(now) != self.second[0]:
+            self.second = [int(now), 0]
+        self.second[1] += 1
+        return self.second[1] > MAX_NOTES
+
+    def problem(self, m, agent=''):
+        """Something broke on a page."""
+        text, place, page, game, version = (m.get(k) for k in ('text', 'at', 'page', 'game', 'version'))
+        if page not in PAGES or not isinstance(text, str) or not text.strip():
+            return False
+        text = ' '.join(''.join(c if c.isprintable() else ' ' for c in text).split())[:160]
+        place = place if isinstance(place, str) and PLACE_RE.fullmatch(place) else ''
+        version = version if isinstance(version, str) and VERSION_RE.fullmatch(version) else ''
+        page = f'{game} {page}' if game in GAMES else page
+        with self.lock:
+            if self.crowded():
+                return False
+            today, now = self.day(), self.clock()
+            if self.db.execute('SELECT COUNT(*) FROM problems WHERE day = ?', (today,)).fetchone()[0] >= MAX_PROBLEMS:
+                return False
+            self.db.execute('DELETE FROM problems WHERE day < ?', (self.day(KEEP_PROBLEMS),))
+            self.db.execute('INSERT INTO problems VALUES (?, ?, ?, ?, ?, ?, 1, ?) ON CONFLICT DO UPDATE SET n = n + 1, at = excluded.at',
+                            (today, text, place, page, browser(agent), version, int(now)))
+            self.save(now)
+        return True
+
+    def lesson(self, m):
+        game, lesson, done = m.get('game'), m.get('lesson'), m.get('what') == 'lesson-done'
+        if game not in GAMES or not isinstance(lesson, str) or not LESSON_RE.fullmatch(lesson):
+            return False
+        with self.lock:
+            if self.crowded():
+                return False
+            today = self.day()
+            if self.db.execute('SELECT COUNT(*) FROM lessons WHERE day = ?', (today,)).fetchone()[0] >= MAX_LESSONS:
+                return False
+            self.db.execute('INSERT INTO lessons VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET begun = begun + excluded.begun, done = done + excluded.done',
+                            (today, game, lesson, int(not done), int(done)))
+            self.save(self.clock())
+        return True
+
+    def note(self, m, agent=''):
         """One note from a page. Anything that is not expected is ignored."""
         if not isinstance(m, dict):
             return False
+        if m.get('what') == 'problem':
+            return self.problem(m, agent)
+        if m.get('what') in ('lesson', 'lesson-done'):
+            return self.lesson(m)
         what, game, how, page, who = (m.get(k) for k in ('what', 'game', 'how', 'page', 'who'))
         if what not in ('open', 'here', 'begin', 'end') or page not in PAGES:
             return False
@@ -74,10 +137,7 @@ class Stats:
         who = hashlib.sha256(who.encode()).hexdigest()[:20] if isinstance(who, str) and ID_RE.match(who) else None
         now = self.clock()
         with self.lock:
-            if int(now) != self.second[0]:
-                self.second = [int(now), 0]
-            self.second[1] += 1
-            if self.second[1] > MAX_NOTES:
+            if self.crowded():
                 return False
             today = self.day()
             if who:
@@ -123,6 +183,24 @@ class Stats:
             self.db.commit()
             self.db.close()
 
+    def returns(self, q):
+        """Of the visitors who were new in one week, how many came back within the next seven days.
+        Only weeks whose people have all had their seven days."""
+        out = []
+        for w in range(WEEKS):
+            start, end = self.day(7 * w + 14), self.day(7 * w + 8)
+            new = q('SELECT COUNT(*) FROM people WHERE first BETWEEN ? AND ?', start, end)[0][0]
+            back = q("SELECT COUNT(*) FROM people WHERE first BETWEEN ? AND ? AND EXISTS (SELECT 1 FROM seen WHERE seen.who = people.who AND day > first AND day <= date(first, '+7 days'))", start, end)[0][0]
+            out.append({'from': start, 'to': end, 'new': new, 'back': back})
+        return out[::-1]
+
+    def backed_up(self):
+        """When the daily copy last finished: it leaves a mark here."""
+        try:
+            return int(os.stat(os.path.join(self.folder, 'backed-up')).st_mtime)
+        except OSError:
+            return None
+
     def report(self, days=30):
         now = self.clock()
         with self.lock:
@@ -143,7 +221,20 @@ class Stats:
             for _, game, how, page in here:
                 if page == 'play':
                     tables.setdefault(game, {'solo': 0, 'friend': 0})[how] += 1
+            problems = [dict(zip(('text', 'at', 'n', 'when', 'pages', 'browsers', 'versions', 'days'), r)) for r in q(
+                '''SELECT text, place, SUM(n), MAX(at), GROUP_CONCAT(DISTINCT page), GROUP_CONCAT(DISTINCT browser), GROUP_CONCAT(DISTINCT version), COUNT(DISTINCT day)
+                   FROM problems WHERE day >= ? GROUP BY text, place ORDER BY MAX(at) DESC LIMIT 30''', self.day(13))]
+            lessons = {}
+            for game, lesson, begun, done in q('SELECT game, lesson, SUM(begun), SUM(done) FROM lessons WHERE day >= ? GROUP BY game, lesson', since):
+                lessons.setdefault(game, []).append({'at': int(lesson.split()[0]), 'title': lesson.split(' ', 1)[1], 'begun': begun, 'done': done})
+            for l in lessons.values():
+                l.sort(key=lambda x: x['at'])
             return {
+                'problems': problems,
+                'broke': q('SELECT COALESCE(SUM(n), 0) FROM problems WHERE at > ?', int(now) - 86400)[0][0],
+                'lessons': lessons,
+                'returns': self.returns(q),
+                'backup': {'at': self.backed_up(), 'late': bool(self.backed_up()) and now - self.backed_up() > BACKUP_LATE},
                 'now': {'people': len(here), 'playing': tables, 'learning': sum(v[3] == 'learn' for v in here)},
                 'since': first,
                 'today': {'people': seen.get(self.day(), 0), 'new': new.get(self.day(), 0), 'games': played.get(self.day(), 0)},
@@ -154,6 +245,55 @@ class Stats:
                 'games': games,
                 'peaks': {what: {'n': n, 'at': at} for what, n, at in q('SELECT what, n, at FROM peaks')},
             }
+
+
+def browser(agent):
+    """'Safari 17 on iPhone': enough to try the same thing, and no more."""
+    on = next((name for sign, name in (('iPhone', 'iPhone'), ('iPad', 'iPad'), ('Android', 'Android'), ('Windows', 'Windows'), ('CrOS', 'ChromeOS'), ('Macintosh', 'Mac'), ('Linux', 'Linux')) if sign in agent), 'something else')
+    for name, sign in (('Edge', r'Edg(?:A|iOS)?/(\d+)'), ('Samsung Internet', r'SamsungBrowser/(\d+)'), ('Opera', r'OPR/(\d+)'), ('Firefox', r'(?:Firefox|FxiOS)/(\d+)'),
+                       ('Chrome', r'(?:Chrome|CriOS)/(\d+)'), ('Safari', r'Version/(\d+)[\d.]* .*Safari')):
+        m = re.search(sign, agent)
+        if m:
+            return f'{name} {m[1][:4]} on {on}'
+    return f'A browser on {on}'
+
+
+class Home:
+    """The internet connection this computer is on, asked of Cloudflare now and then. It is kept
+    in memory only, to tell the owner's visits and our own tests from everybody else's."""
+    def __init__(self, same):
+        self.same, self.known = same, set()   # same: turns an address into the connection it belongs to
+
+    def has(self, connection):
+        return connection in self.known
+
+    @staticmethod
+    def ask(family, site='tablesense.twenrick.com'):
+        where = socket.getaddrinfo(site, 443, family, socket.SOCK_STREAM)[0][4]
+        with socket.socket(family, socket.SOCK_STREAM) as s:
+            s.settimeout(10)
+            s.connect(where)
+            with ssl.create_default_context().wrap_socket(s, server_hostname=site) as t:
+                t.sendall(f'GET /cdn-cgi/trace HTTP/1.0\r\nHost: {site}\r\nUser-Agent: TableSense/1.0\r\n\r\n'.encode())
+                got = b''
+                while len(got) < 20000 and (part := t.recv(4096)):
+                    got += part
+        return re.search(rb'^ip=(\S+)', got, re.M)[1].decode()
+
+    def look(self):
+        for family in (socket.AF_INET, socket.AF_INET6):
+            try:
+                self.known = set(sorted(self.known)[-20:]) | {self.same(self.ask(family))}
+            except (OSError, TypeError, IndexError, ValueError):
+                pass  # no such connection, or none just now
+
+    def watch(self, every=3600):
+        def go():
+            while True:
+                self.look()
+                time.sleep(every if self.known else 60)
+        threading.Thread(target=go, daemon=True).start()
+        return self
 
 
 def machine(folder='/'):

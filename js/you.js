@@ -48,7 +48,7 @@
         ${me.friends ? `<section><h2>Add a friend</h2><p>Send them your link. You become friends when they open it and say yes.</p><div class="yo-buttons" style="margin-top:10px"><button type="button" class="lk-btn primary">Copy my friend link</button></div>
           <label class="head" for="find">Or look them up by username</label><form class="yo-row"><input id="find" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"><button class="lk-btn">Look up</button></form></section>
         <section><h2>Who can see you</h2><div class="yo-set">${tick('findable', me.findable, 'People can find me by my username')}${tick('online', me.online, 'Friends can see when I am here')}</div></section>` : ''}
-        <section><h2>Your account</h2><div class="yo-acts"><button type="button" class="lk-btn" data-do="out">Sign out</button><button type="button" class="lk-btn" data-do="outAll">Sign out on every device</button><button type="button" class="lk-btn" data-do="download">Download my data</button><button type="button" class="lk-btn" data-do="remove">Delete my account</button></div>
+        <section><h2>Your account</h2><div class="yo-acts">${me.owner ? '<a class="lk-btn" href="../stats/">Visitors and games</a>' : ''}<button type="button" class="lk-btn" data-do="out">Sign out</button><button type="button" class="lk-btn" data-do="outAll">Sign out on every device</button><button type="button" class="lk-btn" data-do="download">Download my data</button><button type="button" class="lk-btn" data-do="remove">Delete my account</button></div>
           <p style="margin-top:14px"><a href="../privacy/">What we keep about you</a></p></section>
       </div></div>`;
   }

@@ -11,6 +11,7 @@ kept, only a keyed fingerprint of it, enough to know it when it is typed again.
   POST /api/me/change    {"name", "username", "picture"}
   POST /api/me/out       {"all": true}                          sign out, here or everywhere
   POST /api/me/delete    {}
+  POST /api/owner/...    for the site's owner only: claim, find, rename, remove
 
 Everything lives in one folder outside the site, by default ~/.tablesense:
   accounts.db    the accounts      accounts.key   the key of the fingerprints
@@ -58,6 +59,8 @@ CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, mail TE
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, person INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, seen INTEGER NOT NULL) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS sessions_person ON sessions (person);
 CREATE TABLE IF NOT EXISTS mails (day INTEGER PRIMARY KEY, n INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS counts (day TEXT, what TEXT, n INTEGER NOT NULL, PRIMARY KEY (day, what));
+CREATE TABLE IF NOT EXISTS owner (person INTEGER PRIMARY KEY REFERENCES people ON DELETE CASCADE);
 '''
 
 
@@ -145,11 +148,18 @@ class Accounts:
         with self.lock:
             return self.db.execute('SELECT COUNT(*) FROM people').fetchone()[0]
 
+    def add(self, what):
+        """Count something that happened, without saying to whom."""
+        self.db.execute('INSERT INTO counts VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1', (self.day(), what))
+
+    def day(self, back=0):
+        return time.strftime('%Y-%m-%d', time.localtime(self.clock() - back * DAY))
+
     def fingerprint(self, email):
         return hmac.new(self.key, email.encode(), hashlib.sha256).hexdigest()
 
     # ---- signing in ----
-    def ask(self, email, ip):
+    def ask(self, email, ip, again=False):
         """Send a code. Returns the ticket that ties it to this browser. The answer never
         tells whether the address has an account."""
         email = email.strip().lower() if isinstance(email, str) else ''
@@ -164,10 +174,14 @@ class Accounts:
             day = int(now // DAY)
             row = self.db.execute('SELECT n FROM mails WHERE day = ?', (day,)).fetchone()
             if row and row[0] >= MAILS_A_DAY:
+                with self.db:
+                    self.add('full')
                 raise Refused('full', 503)
             with self.db:
                 self.db.execute('DELETE FROM mails WHERE day < ?', (day,))
                 self.db.execute('INSERT INTO mails VALUES (?, 1) ON CONFLICT DO UPDATE SET n = n + 1', (day,))
+                if not again:
+                    self.add('asked')
             self.tickets = {k: t for k, t in self.tickets.items() if t['until'] > now}
             self.tickets[digest(ticket)] = {'mail': mail, 'code': code, 'tries': 0, 'until': now + CODE_SECONDS, 'right': False}
         try:
@@ -175,6 +189,8 @@ class Accounts:
         except Exception as err:  # whatever went wrong, the address must not reach the log
             print(f'A sign-in code could not be sent: {type(err).__name__} {getattr(err, "code", "")}', flush=True)
             self.forget(ticket)
+            with self.lock, self.db:
+                self.add('failed')
             raise Refused('mail', 502) from None
         return ticket
 
@@ -200,11 +216,17 @@ class Accounts:
                     raise Refused('old')
                 raise Refused('code')
             row = self.db.execute('SELECT id FROM people WHERE mail = ?', (t['mail'],)).fetchone()
+            with self.db:
+                self.add('back' if row else 'new')
             if row:
                 del self.tickets[digest(ticket)]
                 return self.session(row[0])
             t.update(right=True, until=self.clock() + NEW_SECONDS)
             return None
+
+    def waiting(self, ticket):
+        with self.lock:
+            return bool(self.ticket(ticket, False))
 
     def newcomer(self, ticket):
         with self.lock:
@@ -243,6 +265,7 @@ class Accounts:
                 with self.db:
                     person = self.db.execute('INSERT INTO people (mail, username, handle, name, picture, since) VALUES (?, ?, ?, ?, ?, ?)',
                                              (t['mail'], *values, time.strftime('%Y-%m', time.gmtime(self.clock())))).lastrowid
+                    self.add('made')
             except sqlite3.IntegrityError:
                 if self.db.execute('SELECT 1 FROM people WHERE mail = ?', (t['mail'],)).fetchone():
                     raise Refused('old') from None  # made in another browser a moment ago
@@ -268,7 +291,8 @@ class Accounts:
     def me(self, person):
         with self.lock:
             row = self.db.execute('SELECT name, username, picture, since FROM people WHERE id = ?', (person,)).fetchone()
-        return dict(zip(('name', 'username', 'picture', 'since'), row)) if row else None
+            owner = self.owns(person)
+        return {**dict(zip(('name', 'username', 'picture', 'since'), row)), **({'owner': True} if owner else {})} if row else None
 
     def change(self, person, m):
         values = self.profile(m)
@@ -291,6 +315,62 @@ class Accounts:
     def delete(self, person):
         with self.lock, self.db:
             self.db.execute('DELETE FROM people WHERE id = ?', (person,))  # the rest goes with it
+            self.add('left')
+
+    # ---- for the owner ----
+    def owns(self, person):
+        return bool(person and self.db.execute('SELECT 1 FROM owner WHERE person = ?', (person,)).fetchone())
+
+    def claim(self, person):
+        with self.lock, self.db:
+            self.db.execute('DELETE FROM owner')
+            self.db.execute('INSERT INTO owner VALUES (?)', (person,))
+
+    def find(self, text):
+        """Accounts whose username begins like this, or the newest."""
+        text = text.strip().lstrip('@').lower() if isinstance(text, str) else ''
+        if text and not re.fullmatch(r'[a-z0-9]{1,20}', text):
+            return []
+        with self.lock:
+            rows = self.db.execute('''SELECT p.username, p.name, p.picture, p.since, MAX(s.seen), COUNT(s.token), p.id IN (SELECT person FROM owner) FROM people p LEFT JOIN sessions s ON s.person = p.id
+                                      WHERE p.handle GLOB ? GROUP BY p.id ORDER BY p.id DESC LIMIT 20''', (text + '*',)).fetchall()
+        return [{'username': u, 'name': n, 'picture': pic, 'since': since, 'seen': seen and time.strftime('%Y-%m-%d', time.localtime(seen)), 'devices': d, **({'owner': True} if o else {})} for u, n, pic, since, seen, d, o in rows]
+
+    def someone(self, username):
+        with self.lock:
+            row = self.db.execute('SELECT id FROM people WHERE handle = ?', (username.lower() if isinstance(username, str) else '',)).fetchone()
+        if not row:
+            raise Refused('nobody', 404)
+        return row[0]
+
+    def rename(self, username):
+        """Take away an offensive name. They can choose another."""
+        person = self.someone(username)
+        with self.lock:
+            while True:
+                n = secrets.randbelow(900000) + 100000
+                try:
+                    with self.db:
+                        self.db.execute('UPDATE people SET username = ?, handle = ?, name = ? WHERE id = ?', (f'player{n}', f'player{n}', 'Player', person))
+                    return f'player{n}'
+                except sqlite3.IntegrityError:
+                    pass  # taken: draw again
+
+    def report(self, days=30):
+        now = self.clock()
+        with self.lock:
+            q = lambda sql, *a: self.db.execute(sql, a).fetchall()
+            made = dict(q("SELECT day, n FROM counts WHERE what = 'made' AND day >= ?", self.day(days - 1)))
+            sums = dict(q('SELECT what, SUM(n) FROM counts WHERE day >= ? GROUP BY what', self.day(days - 1)))
+            sent = q('SELECT n FROM mails WHERE day = ?', int(now // DAY))
+            return {
+                'all': q('SELECT COUNT(*) FROM people')[0][0],
+                'week': q('SELECT COUNT(DISTINCT person) FROM sessions WHERE seen > ?', int(now - 7 * DAY))[0][0],
+                'days': [{'day': d, 'made': made.get(d, 0)} for d in (self.day(i) for i in range(days - 1, -1, -1))],
+                'steps': {k: sums.get(k, 0) for k in ('asked', 'new', 'back', 'made', 'left')},
+                'mails': {'today': sent[0][0] if sent else 0, 'most': MAILS_A_DAY,
+                          **{k: q('SELECT COALESCE(SUM(n), 0) FROM counts WHERE what = ? AND day >= ?', k, self.day(1))[0][0] for k in ('failed', 'full')}},
+            }
 
     def data(self, person):
         with self.lock:
@@ -344,7 +424,37 @@ class Desk:
             return {'me': me}, [self.cookie('in', token, SESSION_SECONDS)] if due else [], {}
         return ({'new': True} if self.accounts.newcomer(ticket) else {}), [self.cookie('in', '', 0)] if token else [], {}
 
-    def post(self, h, what):
+    def person(self, h):
+        return self.accounts.who(self.cookies(h)[0])[0]
+
+    def owner(self, h):
+        person = self.person(h)
+        return bool(person and (self.accounts.me(person) or {}).get('owner'))
+
+    def manage(self, h, what, key):
+        """Requests to /api/owner/. key: whether the private link was used."""
+        m, a = self.read(h), self.accounts
+        if not key and not self.owner(h):
+            raise Refused('not found', 404)
+        if what == 'claim':  # let the account signed in here open the page; only with the private link
+            person = self.person(h)
+            if not key or not person:
+                raise Refused('out', 401)
+            a.claim(person)
+            return {'me': a.me(person)}, [], {}
+        if what == 'find':
+            return {'people': a.find(m.get('text'))}, [], {}
+        if what == 'rename':
+            return {'username': a.rename(m.get('username'))}, [], {}
+        if what == 'remove':
+            person = a.someone(m.get('username'))
+            if (a.me(person) or {}).get('owner'):
+                raise Refused('yourself', 409)
+            a.delete(person)
+            return {}, [], {}
+        raise Refused('not found', 404)
+
+    def read(self, h):
         if not self.ours(h):
             raise Refused('not from here', 403)
         try:
@@ -359,9 +469,13 @@ class Desk:
             m = None
         if not isinstance(m, dict):
             raise Refused('bad message')
+        return m
+
+    def post(self, h, what):
+        m = self.read(h)
         a, (token, ticket) = self.accounts, self.cookies(h)
         if what == 'code':
-            new = a.ask(m.get('email'), self.ip(h))
+            new = a.ask(m.get('email'), self.ip(h), a.waiting(ticket))
             a.forget(ticket)  # only the newest code works
             return {}, [self.cookie('code', new, NEW_SECONDS + CODE_SECONDS)], {}
         if what in ('in', 'new'):
@@ -386,10 +500,10 @@ class Desk:
         a.change(person, m)
         return {'me': a.me(person)}, [], {}
 
-    def answer(self, h, what):
+    def answer(self, h, what, does=None):
         """(status, answer, cookies, headers) for one request."""
         try:
-            return 200, *(self.get(h, what) if h.command == 'GET' else self.post(h, what))
+            return 200, *(does() if does else self.get(h, what) if h.command == 'GET' else self.post(h, what))
         except Refused as err:
             return err.status, {'error': err.why}, [], {}
         except sqlite3.Error as err:  # a full disk, perhaps

@@ -143,7 +143,22 @@ with tempfile.TemporaryDirectory() as d:
     ok(x.ask('/api/me/change', P())[0] == 401 and x.ask('/api/me/delete', {})[0] == 401 and x.ask('/api/me/data')[0] == 401, 'nothing for those not signed in')
     ok([b.ask('/api/me/change', m)[0] for m in (b'x' * 2001, b'\xff', b'[]', b'[' * 1990, b'')] == [413, 400, 400, 400, 400] and b.ask('/api/me/nothing', {})[0] == 404 and b.ask('/api/me/in')[0] == 404, 'broken requests')
     r = b.ask('/api/me/data'); ok(r[1]['profile']['name'] == 'Anna' and 'attachment' in b.headers['Content-Disposition'], 'the download')
-    ok(b.ask('/api/stats', Authorization='Bearer ' + open(os.path.join(d, 'key')).read())[1]['accounts'] == 1, 'the owner sees how many accounts there are')
+    ok(b.ask('/api/stats', Authorization='Bearer ' + open(os.path.join(d, 'key')).read())[1]['accounts']['all'] == 1, 'the owner sees how many accounts there are')
+    key = {'Authorization': 'Bearer ' + open(os.path.join(d, 'key')).read()}
+    ok(b.ask('/api/stats')[0] == 404 and b.ask('/api/owner/find', {'text': ''})[0] == 404 and b.ask('/api/owner/claim', {})[0] == 404, 'an ordinary account sees nothing of the owner page')
+    ok(x.ask('/api/owner/claim', {}, **key) == (401, {'error': 'out'}) and b.ask('/api/owner/claim', {}, Sec_Fetch_Site='cross-site', **key)[0] == 403, 'the link alone, or another site, makes no owner')
+    ok(b.ask('/api/owner/claim', {}, **key)[1]['me'].get('owner') is True and b.ask('/api/me/')[1]['me']['owner'] and b.ask('/api/stats')[0] == 200, 'the owner, by account')
+    ok(b.headers['Cache-Control'] == 'no-store' and b.ask('/api/stats')[1]['key'] is False and x.ask('/api/stats', **key)[1]['key'] is True, 'or by link')
+    y = Browser(port); y.ask('/api/me/code', {'email': 'rude@example.com'}); y.ask('/api/me/in', {'code': code()}); y.ask('/api/me/new', P(name='Rude', username='rude1'))
+    ok('owner' not in y.ask('/api/me/')[1]['me'] and y.ask('/api/stats')[0] == 404 and y.ask('/api/owner/remove', {'username': 'Ana42'})[0] == 404, 'somebody else is not the owner')
+    f = b.ask('/api/owner/find', {'text': '@RU'})[1]['people']
+    ok([p['username'] for p in f] == ['rude1'] and 'mail' not in f[0] and len(b.ask('/api/owner/find', {})[1]['people']) == 2 and b.ask('/api/owner/find', {'text': '*'})[1]['people'] == [], 'finding accounts')
+    r = b.ask('/api/owner/rename', {'username': 'RUDE1'})[1]['username']
+    ok(re.fullmatch(r'player\d{6}', r) and y.ask('/api/me/')[1]['me']['name'] == 'Player', 'a name taken away')
+    ok(b.ask('/api/owner/remove', {'username': r})[0] == 200 and y.ask('/api/me/') == (200, {}) and b.ask('/api/owner/remove', {'username': r}) == (404, {'error': 'nobody'}) and b.ask('/api/owner/remove', {'username': 'ana42'})[0] == 409, 'an account removed, but never your own from there')
+    ok(all(b.ask(f'/api/owner/{w}', m)[0] in (400, 404) for w in ('rename', 'remove') for m in ({}, {'username': None}, {'username': 5}, [])) and b.ask('/api/owner/find')[0] == 404, 'broken requests')
+    s = b.ask('/api/stats')[1]['accounts']
+    ok(s['steps'] == {'asked': 2, 'new': 2, 'back': 0, 'made': 2, 'left': 1} and s['days'][-1]['made'] == 2 and s['mails']['today'] == 2 and s['mails']['failed'] == 0, 'how far people get')
     old = dict(b.jar)
     b.ask('/api/me/code', {'email': 'ana@example.com'}); c1 = code(); first = dict(b.jar)
     b.ask('/api/me/code', {'email': 'ana@example.com'}); c2 = code()

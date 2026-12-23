@@ -1,6 +1,6 @@
 // count.js — tells the site's own server that a page was opened, that someone is still
-// there, and that a game began or ended, for the owner's page (stats/). A browser is known
-// by a random number it makes up here. Nothing about the person or their moves is sent.
+// there, that a game or a lesson began or ended, and what broke, for the owner's page
+// (stats/). A browser is known by a random number it makes up here. Nothing about the person or their moves is sent.
 //
 // A game counts as begun at the person's first move, and is remembered as open until it
 // ends, so that coming back to it later does not count it again.
@@ -18,6 +18,20 @@ const counting = (() => {
     who = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
     if (!write('ts-visitor', who)) who = null; // cannot be remembered, so it would look like someone new every time
   }
+  // What breaks, a few times a page at most. Only faults in our own files: extensions have theirs
+  const told = new Set(), version = ((document.currentScript.src.match(/[?&]v=(\w+)/) || [])[1]) || '';
+  function broke(err, file, line) {
+    const text = String((err && err.message) || err || '').slice(0, 160);
+    if (!file && err && err.stack) { const m = String(err.stack).match(/(https?:\/\/[^\s)]+?):(\d+)(:\d+)?\)?(\n|$)/); if (m) [, file, line] = m; }
+    if (!text || !file || !file.startsWith(location.origin) || told.size >= 4 || off()) return;
+    const at = `${new URL(file).pathname.slice(1) || 'index.html'}${line ? `:${line}` : ''}`;
+    if (told.has(text + at)) return;
+    told.add(text + at);
+    fetch('/api/note', { method: 'POST', keepalive: true, body: JSON.stringify({ what: 'problem', text, at, game, page, version }) }).catch(() => {});
+  }
+  addEventListener('error', e => { if (e.message) broke(e.error || e.message, e.filename, e.lineno); });
+  addEventListener('unhandledrejection', e => { if (e.reason instanceof Error) broke(e.reason); });
+
   const friend = () => document.body && document.body.classList.contains('with-friend') && !document.body.classList.contains('inviting');
   function send(what, how = friend() ? 'friend' : 'solo') {
     if (off()) return;
@@ -34,7 +48,19 @@ const counting = (() => {
   try { open = JSON.parse(read('ts-open-games')) || {}; } catch (err) { /* start again */ }
   const keep = (how, id) => { const k = `${game}-${how}`; if (id === undefined) delete open[k]; else open[k] = id; write('ts-open-games', JSON.stringify(open)); };
   const same = (how, id) => open[`${game}-${how}`] === id;
+  let lessons = {};
+  try { lessons = JSON.parse(read('ts-counted-lessons')) || {}; } catch (err) { /* start again */ }
   return {
+    // a lesson counts once in each browser, as begun when its first step has been read
+    lesson(n, title, done) {
+      const k = `${game} ${n}`;
+      if (off() || lessons[k] === 'done' || (!done && lessons[k])) return;
+      const tell = what => fetch('/api/note', { method: 'POST', keepalive: true, body: JSON.stringify({ what, game, lesson: `${n} ${title.replace(/<[^>]*>|[<>]/g, '')}`.slice(0, 72) }) }).catch(() => {});
+      if (!lessons[k]) tell('lesson');
+      if (done) tell('lesson-done');
+      lessons[k] = done ? 'done' : 'begun';
+      write('ts-counted-lessons', JSON.stringify(lessons));
+    },
     // id tells one table of friends from another
     begun(how, id = 'on') { if (!same(how, id)) { keep(how, id); send('begin', how); } },
     ended(how, id = 'on') { if (same(how, id)) { keep(how); send('end', how); } },

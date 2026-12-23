@@ -64,7 +64,9 @@ const learn = {
     const go = {
       again: show,
       next() {
-        if (step < game.lessons[at].steps.length - 1) step++;
+        const last = step === game.lessons[at].steps.length - 1;
+        if (typeof counting !== 'undefined') counting.lesson(at + 1, game.lessons[at].title, last);
+        if (!last) step++;
         else { done.add(at); at++; step = 0; rest = at === basics && at < total; }
         show();
       },

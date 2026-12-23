@@ -51,12 +51,32 @@ body { margin: 0; background: var(--page); color: var(--text); font: 400 1rem/1.
 .st-main summary { min-height: 32px; cursor: pointer; font-weight: 700; }
 .st-me { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .st-foot { max-width: 70ch; }
+
+.st-tabs { background: var(--page); overflow-x: auto; }
+.st-tabs button { flex: 1; justify-content: center; white-space: nowrap; }
+.st-main .st-chart { margin-top: 22px; }
+.st-worries { margin: 10px 0 0; padding-left: 1.2em; } .st-worries + .lk-btn { margin-top: 14px; }
+.st-broke, .st-accounts { list-style: none; margin: 10px 0 0; padding: 0; }
+.st-broke li { display: grid; gap: 2px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.st-broke span { color: var(--muted); } .st-broke code { font: inherit; }
+.st-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.st-pick button { min-height: 40px; padding: 6px 12px; font: 700 1rem/1.2 var(--body); color: #22304a; background: none; border: 2px solid var(--line); border-radius: var(--round); cursor: pointer; }
+.st-pick [aria-pressed=true] { background: #22304a; border-color: #22304a; color: var(--paper); }
+.st-find { margin-top: 14px; } .st-find label { font-weight: 700; } .st-find div { display: flex; gap: 8px; margin-top: 4px; max-width: 420px; }
+.st-find input { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; font: inherit; color: #22304a; background: #fff; border: 2px solid #4f5b70; border-radius: var(--round); }
+#found p { margin: 14px 0 0; } .st-accounts { margin-top: 16px; }
+.st-accounts li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.st-accounts .pic { width: 44px; height: 44px; border-radius: 50%; flex: none; }
+.st-accounts li > div:not(.st-does) { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; } .st-accounts strong { display: block; } .st-accounts span { color: var(--muted); }
+.st-does { display: flex; gap: 8px; flex-wrap: wrap; }
+.st-foot .lk-btn { margin-top: 6px; }
 @media (max-width: 760px) {
   .st-main { padding: 0 0 40px; gap: 10px; }
   .st-scene { height: 90px; }
   .st-words, .st-main .lk-paper { padding: 18px 16px 20px; }
   .st-main .lk-paper { border-radius: 0; }
   .st-two { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .st-main .st-tabs { order: 0; width: auto; margin: 0 14px; } .st-tabs button { padding: 6px 8px; }
   .st-people { grid-template-columns: repeat(2, 1fr); }
   .st-bar { display: none; }
   .st-main th, .st-main td { padding-right: 8px; }
