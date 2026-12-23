@@ -109,6 +109,7 @@ const dice = (() => {
     layer = svg.querySelector('#dice-layer');
     grab = svg.querySelector('#dice-grab'); // stays in the page while dice are redrawn, so a finger is never lost
     toBoard = convert;
+    grab.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); // as in drag.js
     grab.addEventListener('pointerdown', e => {
       if (!waiting || held || e.button) return;
       e.preventDefault();

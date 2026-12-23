@@ -43,6 +43,7 @@
   .dk-top { --card: min(48px, 5.4svh); } .dk-mid { --card: min(80px, 9.6svh); height: calc(var(--card) * 2.8 + 46px); }
 }
 @media (max-height: 700px) and (max-width: 600px) { .dk-top { --card: 28px; } .dk-mid { --card: 42px; height: calc(var(--card) * 2.8 + 36px); } }
+@media (max-height: 560px) and (max-width: 600px) { .dk-mid { --card: 39px; height: calc(var(--card) * 2.8 + 30px); } .dk-hand { padding-top: 12px; min-height: 104px; } }
 /* a phone held sideways: the six attacks in one line */
 @media (max-height: 480px) and (min-width: 561px) {
   .dk-top { --card: 9svh; display: flex; justify-content: center; align-items: center; gap: 14px; } .dk-them { width: auto; flex: 0 1 60%; } .dk-top p { white-space: nowrap; }

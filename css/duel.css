@@ -84,6 +84,8 @@ body:not(.with-friend) .friends, .inviting :is(.friends, [data-do="giveUp"]), .w
   #table { padding-top: 8px; }
   .dl-foot { min-height: 104px; padding: 4px 14px 10px; }
 }
+/* the smallest iPhone, with Safari's bars showing */
+@media (max-height: 560px) and (max-width: 600px) { .dl-scene { height: 22px; } #table { padding-top: 4px; } .dl-foot { padding-top: 2px; } .dl-foot p { line-height: 1.25; } }
 
 /* A phone held sideways: the table on the left, what to do and the coach on the right */
 @media (max-height: 480px) and (min-width: 561px) {

@@ -8,6 +8,8 @@ const drag = (() => {
   function mount(area, layer, toBoard, rules) { // rules: { targets(i), position(), drop(i, to, at) }
     const move = at => { press.at = at; layer.lastElementChild.setAttribute('transform', `translate(${at.x} ${at.y - 10}) scale(1.12)`); };
 
+    // Safari pays no heed to touch-action on a shape in a drawing: without this, the page scrolls instead
+    area.addEventListener('touchmove', e => { if (e.target.closest('.grab')) e.preventDefault(); }, { passive: false });
     area.addEventListener('pointerdown', e => {
       const el = e.target.closest('.grab');
       if (el && !press && !e.button) press = { id: e.pointerId, i: Number(el.dataset.i), x: e.clientX, y: e.clientY };

@@ -7,7 +7,7 @@ let failures = 0;
 const assert = (ok, msg) => { if (!ok) failures++; console.log(ok ? 'ok:' : 'FAIL:', msg); };
 const key = c => c.repeat(28);
 async function sit(room, k, more = '') {
-  const stop = new AbortController(), p = { stop, peers: 0, got: [], since: 0 };
+  const stop = new AbortController(), p = { stop, answers: true, peers: 0, got: [], since: 0 };
   const r = await fetch(`${base}/${room}/events?key=${k}${more}`, { signal: stop.signal });
   p.status = r.status;
   (async () => {
@@ -19,7 +19,7 @@ async function sit(room, k, more = '') {
       text = lines.pop();
       for (const l of lines.filter(l => l.startsWith('data: '))) {
         const m = JSON.parse(l.slice(6));
-        if (m.you) Object.assign(p, m); else if (m.peers) { p.host = m.host; p.peers = m.peers.length; p.since = Date.now(); p.changes = (p.changes || 0) + 1; } else p.got.push(m.data);
+        if (m.ping) { p.pings = (p.pings || 0) + 1; if (p.answers) fetch(`${base}/${room}/here?key=${k}&stream=${p.stream}`, { method: 'POST' }); } else if (m.you) { Object.assign(p, m); p.stream = m.stream; } else if (m.peers) { p.host = m.host; p.peers = m.peers.length; p.since = Date.now(); p.changes = (p.changes || 0) + 1; } else p.got.push(m.data);
       }
     }
     p.ended = true;
@@ -66,6 +66,20 @@ await Promise.all([
     b.stop.abort();
     while (a.peers === 2 && Date.now() - t < 20000) await wait(100);
     assert(a.peers === 1 && Date.now() - t < 12000, `a lost connection is noticed (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  })(),
+  (async () => { // a locked phone: the connection stays open, but nobody answers any more
+    const a = await sit('FFFFF', key('a'), '&answers=1'), b = await sit('FFFFF', key('b'), '&answers=1'), c = await sit('FFFFF', key('c'));
+    c.answers = false; // a page from before there were pings to answer
+    b.answers = false;
+    const t = Date.now();
+    await fetch(`${base}/FFFFF/here?key=${key('a')}&stream=${b.stream}`, { method: 'POST' });
+    while (a.peers === 3 && Date.now() - t < 40000) await wait(100);
+    const s = (Date.now() - t) / 1000;
+    assert(a.peers === 2 && s > 14 && s < 27, `someone who stops answering is gone (${s.toFixed(1)} s)`);
+    await wait(3000);
+    assert(a.peers === 2 && !a.ended && !c.ended, 'those who answer stay, and so does a page that was never asked to');
+    const again = await sit('FFFFF', key('b'), '&answers=1');
+    assert(again.peers === 3 && a.peers === 3, 'and they can come back');
   })(),
 ]);
 console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');

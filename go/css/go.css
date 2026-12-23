@@ -104,3 +104,4 @@
 .hs-story .go-lines { stroke-width: 1.2; } .hs-story .go-mini:only-child .go-lines { stroke-width: .8; } .hs-story .go-dot { r: 1.6px; }
 .hs-story .go-disc { width: 64px; height: 64px; }
 .hs-story .row:has(.go-mini) { align-items: end; }
+@media (max-height: 560px) and (max-width: 600px) { #table .go-room .go-board { width: min(100%, calc(100svh - 250px)); } }

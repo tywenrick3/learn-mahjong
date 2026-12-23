@@ -87,6 +87,8 @@
   .cb-total { margin-top: 3px; } .cb-guess { margin-top: 4px; gap: 6px; }
 }
 @media (max-height: 330px) and (min-width: 561px) { .cb-board svg { max-height: 17svh; } .cb-hand { --card: 14.5svh; padding-top: 10px; } }
+@media (max-height: 480px) and (min-width: 561px) and (max-width: 720px) { .cb-who span + span small { display: none; } } /* no room beside their cards; the crib says whose it is */
+@media (max-height: 560px) and (max-width: 600px) { .cb-mid { min-height: 86px; } .cb-hand { padding-top: 11px; min-height: calc(var(--card) * 1.4 + 11px); } .cb-pile { min-height: 72px; } }
 /* the lighthouse, when you win */
 .lk-show:has(.cb-beam) { mix-blend-mode: overlay; } /* lights the water, and leaves the ink dark */
 .cb-beam { position: absolute; transform-origin: 0 50%; background: var(--sun); clip-path: polygon(0 48.5%, 100% 0, 100% 100%, 0 51.5%); }

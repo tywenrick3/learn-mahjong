@@ -142,7 +142,12 @@ const shell = {
     sfx.box($('sound'), game.sample || 'place');
     window.addEventListener('pointerdown', e => { this.pressed = Boolean(e.target.closest && e.target.closest('#actions button, .dl-side button')); }, true); // before anything is redrawn
     window.addEventListener('pointerdown', () => { this.keys = false; if (!this.pressed && game.speed && !this.ready()) { this.hurry = true; if (this.cut) this.cut(); } });
-    for (const e of ['pointerup', 'pointercancel']) window.addEventListener(e, () => { if (this.pressed) setTimeout(() => { this.pressed = false; this.render(); }); }); // after the click
+    // It is over after the click. On a phone that comes a moment after the finger is lifted, and Safari
+    // drops it if anything is redrawn in between. No click comes if the finger slid off the button
+    const done = ms => { clearTimeout(this.lifting); if (this.pressed) this.lifting = setTimeout(() => { this.pressed = false; this.render(); }, ms); };
+    window.addEventListener('pointerdown', () => clearTimeout(this.lifting), true);
+    window.addEventListener('pointerup', () => done(400));
+    for (const e of ['click', 'pointercancel']) window.addEventListener(e, () => done(0), true);
     for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { this.skipped = Boolean(this.deal) || Date.now() - this.skipAt < 400; if (this.deal) { this.skipAt = Date.now(); this.deal.skip(); } }, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && ['invite', 'join'].includes(this.cardKind)) this.leaveTable(); });
     document.addEventListener('click', e => {

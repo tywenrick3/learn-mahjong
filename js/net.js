@@ -16,6 +16,8 @@ const net = {
   was: null,
   outbox: [],
   sending: false,
+  heard: 0,       // when the server last said something
+  pinged: false,  // does this server ask whether we are still here?
 
   myKey() {
     // per tab, and kept across a reload so you get your seat back
@@ -78,7 +80,8 @@ const net = {
 
   connect() {
     const handlers = this.handlers;
-    const es = this.es = new EventSource(this.url('events') + (this.was ? `&host=${encodeURIComponent(this.was)}` : ''));
+    this.heard = Date.now();
+    const es = this.es = new EventSource(`${this.url('events')}&answers=1` + (this.was ? `&host=${encodeURIComponent(this.was)}` : ''));
     es.onopen = () => handlers.onOpen && handlers.onOpen();
     es.onerror = () => {
       handlers.onDown && handlers.onDown();
@@ -90,8 +93,12 @@ const net = {
     };
     es.onmessage = e => {
       let m;
+      this.heard = Date.now();
       try { m = JSON.parse(e.data); } catch (err) { return; }
-      if (m.you) {
+      if (m.ping) {
+        this.pinged = true;
+        fetch(`${this.url('here')}&stream=${this.stream}`, { method: 'POST' }).catch(() => {});
+      } else if (m.you) {
         this.id = m.you;
         this.stream = m.stream;
       } else if (Array.isArray(m.peers)) {
@@ -102,6 +109,15 @@ const net = {
         handlers.onMessage && handlers.onMessage(m.from, m.data);
       }
     };
+  },
+
+  // Nothing heard for three pings: the phone was locked or lost its signal, and the browser
+  // may take minutes to see that the connection is dead. Make a new one now
+  check() {
+    if (!this.es || !this.pinged || Date.now() - this.heard < 15000) return;
+    this.es.close();
+    if (this.handlers.onDown) this.handlers.onDown();
+    this.connect();
   },
 
   // Tell the relay we are going, so the others need not wait for it to notice.
@@ -153,4 +169,8 @@ const net = {
   },
 };
 
-if (typeof window !== 'undefined') window.addEventListener('pagehide', () => net.bye());
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => net.bye());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) net.check(); });
+  setInterval(() => net.check(), 4000);
+}

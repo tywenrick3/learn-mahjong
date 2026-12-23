@@ -8,6 +8,9 @@ each hold a stream open and receive whatever the others send:
        (&host=ID: if the table is empty, keep it for this host, who may come back)
   POST /api/rooms/CODE/send?key=SECRET     {"msgs": [{"to": ID or null, "data": ...}]}
   POST /api/rooms/CODE/leave?key=SECRET&stream=NAME   this browser is going
+  POST /api/rooms/CODE/here?key=SECRET&stream=NAME    the answer to a ping, from a browser
+       that opened its stream with &answers=1. One that stops answering has gone: a
+       locked phone or a lost signal does not close the connection
 
   POST /api/note     a page was opened, or a game began or ended (tablesense_stats.py)
   GET  /api/stats    the owner's numbers, for whoever has the key
@@ -50,8 +53,9 @@ RECONNECT_LIMIT = 10   # times one browser may reconnect per RATE_SECONDS
 RATE_SECONDS = 5
 IO_TIMEOUT = 30        # seconds a read or write may stall before the connection is closed
 PING_SECONDS = 5       # keeps streams alive and notices browsers that left
+SILENT_SECONDS = 20    # a browser that has not answered for this long is gone
 
-ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send|leave)$')
+ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send|leave|here)$')
 LEAVE_SECONDS = 2      # a page that says goodbye may only be reloading: wait this long
 KEY_RE = re.compile(r'^[A-Za-z0-9]{20,64}$')
 ID_RE = re.compile(r'^[0-9a-f]{16}$')
@@ -68,6 +72,7 @@ class Peer:
         self.sock = sock
         self.name = secrets.token_hex(8)  # tells this connection from the browser's next one
         self.leaving = False
+        self.heard = None    # when it last answered, if it is one that answers
 
     def end(self):
         """Finish the stream at once, instead of at its next ping."""
@@ -229,6 +234,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     timer.daemon = True
                     timer.start()
             return self.reply(200, {'ok': True})
+        if what == 'here':
+            name = parse_qs(urlparse(self.path).query).get('stream', [''])[0]
+            with lock:
+                peer = rooms.get(code, {}).get('peers', {}).get(me)
+                known = bool(peer and peer.name == name)
+                if known:
+                    peer.heard = time.monotonic()
+            return self.reply(200, {'ok': known})
         if what != 'send':
             return self.reply(405, {'error': 'use GET'})
         try:
@@ -262,7 +275,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         mine = Peer(self.connection)
         q = mine.q
         q.put_nowait(json.dumps({'you': me, 'stream': mine.name}))  # tell the browser its public id
-        host = parse_qs(urlparse(self.path).query).get('host', [''])[0]  # a guest back before the host
+        asked = parse_qs(urlparse(self.path).query)
+        host = asked.get('host', [''])[0]  # a guest back before the host
+        if 'answers' in asked:
+            mine.heard = time.monotonic()
         with lock:
             room = rooms.get(code)
             if room is None:
@@ -302,12 +318,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Content-Type', 'text/event-stream')
             self.send_header('X-Accel-Buffering', 'no')
             self.end_headers()
+            ping = time.monotonic() + PING_SECONDS
             while True:
                 try:
-                    msg = q.get(timeout=PING_SECONDS)
+                    msg = q.get(timeout=max(0, ping - time.monotonic()))
                 except queue.Empty:
-                    self.wfile.write(b': ping\n\n')
+                    if mine.heard is not None and time.monotonic() - mine.heard > SILENT_SECONDS:
+                        break
+                    self.wfile.write(b'data: {"ping": 1}\n\n')
                     self.wfile.flush()
+                    ping = time.monotonic() + PING_SECONDS
                     continue
                 if msg is None:
                     break
