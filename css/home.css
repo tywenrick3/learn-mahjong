@@ -3,7 +3,7 @@
 body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--body); min-height: 100vh; transition: background .6s; }
 :focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .lk-bar { padding: 14px 24px; }
-.hm-line { font-size: 1.05rem; }
+.hm-line { font-size: 1.05rem; text-wrap: balance; }
 .hm-screen { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 0 24px 24px; height: calc(100vh - 78px); min-height: 520px; max-height: max(860px, 45vw); max-width: calc(max(100vh - 78px, 520px) * 2.25); margin: 0 auto; } /* never so wide that the peaks are cut off */
 .hm-panel { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: var(--water); color: var(--on-water); }
 /* side by side the panels are narrow: the picture goes by their width, and its sky and water run on */
@@ -11,7 +11,8 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .hm-panel svg * { transition: fill .6s, stop-color .6s, stroke .6s; }
 .hm-words { padding: 0 20px 22px; }
 .hm-words h2 { font: 700 clamp(1.6rem, 2.1vw, 2.3rem)/1.1 var(--head); margin-bottom: 4px; }
-.hm-words p { margin-bottom: 14px; }
+.hm-words p { max-width: 11.5em; text-wrap: balance; } /* two lines in every panel, so that the names line up */
+.hm-words .hm-players { margin: 2px 0 14px; font-size: .9rem; }
 .hm-go { display: flex; flex-wrap: wrap; gap: 10px; }
 /* the whole panel is the Play link; Learn sits above it */
 .hm-go .primary::after { content: ''; position: absolute; inset: 0; }
@@ -44,6 +45,7 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
   .hm-panel svg { width: 42%; height: calc(100% + 40px); margin-top: 0; aspect-ratio: auto; overflow: hidden; } /* a little low, so that the peaks are whole */
   .hm-words { grid-column: 2; padding: 12px 14px; }
   .hm-words h2 { font-size: 1.7rem; }
-  .hm-words p { font-size: .95rem; margin-bottom: 10px; }
+  .hm-words p { font-size: .95rem; }
+  .hm-words .hm-players { margin-bottom: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { body, .hm-panel svg *, .hm-float { transition: none; } }

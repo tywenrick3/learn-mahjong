@@ -69,12 +69,12 @@
   };
 
   const GAMES = [
-    { id: 'mahjong', name: 'Mahjong', about: 'Build a hand of sets, one tile at a time. For one to four.', learn: 'mahjong/learn.html', play: 'mahjong/' },
-    { id: 'backgammon', name: 'Backgammon', about: 'Race your checkers home past theirs. For two.', learn: 'backgammon/learn.html', play: 'backgammon/' },
-    { id: 'cribbage', name: 'Cribbage', about: 'Count your cards and peg to 121. For two.', learn: 'cribbage/learn.html', play: 'cribbage/' },
-    { id: 'hanafuda', name: 'Hanafuda', about: 'Match flower cards by their month. For two.', learn: 'hanafuda/learn.html', play: 'hanafuda/' },
-    { id: 'go', name: 'Go', about: 'Surround more of the board than they do. For two.', learn: 'go/learn.html', play: 'go/' },
-    { id: 'chess', name: 'Chess', about: 'Trap their king before they trap yours. For two.', learn: 'chess/learn.html', play: 'chess/' },
+    { id: 'mahjong', name: 'Mahjong', about: 'Build a hand of sets, tile by tile.', players: 'For one to four', learn: 'mahjong/learn.html', play: 'mahjong/' },
+    { id: 'backgammon', name: 'Backgammon', about: 'Race your checkers home past theirs.', players: 'For two', learn: 'backgammon/learn.html', play: 'backgammon/' },
+    { id: 'cribbage', name: 'Cribbage', about: 'Count your cards and peg to 121.', players: 'For two', learn: 'cribbage/learn.html', play: 'cribbage/' },
+    { id: 'hanafuda', name: 'Hanafuda', about: 'Match flower cards by their month.', players: 'For two', learn: 'hanafuda/learn.html', play: 'hanafuda/' },
+    { id: 'go', name: 'Go', about: 'Surround the most of the board.', players: 'For two', learn: 'go/learn.html', play: 'go/' },
+    { id: 'chess', name: 'Chess', about: 'Trap their king and guard yours.', players: 'For two', learn: 'chess/learn.html', play: 'chess/' },
   ];
 
   lake.picker(document.getElementById('light'));
@@ -82,7 +82,7 @@
     <svg viewBox="0 48 320 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs><linearGradient id="sky-${g.id}" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>
       <rect x="-200" width="720" height="382" fill="url(#sky-${g.id})"/><rect x="-200" y="-900" width="720" height="901" style="fill:var(--sky1)"/><rect x="-200" y="380" width="720" height="900" style="fill:var(--water)"/>${SCENES[g.id]()}</svg>
-    <div class="hm-words"><h2>${g.name}</h2><p>${g.about}</p>
+    <div class="hm-words"><h2>${g.name}</h2><p>${g.about}</p><p class="hm-players">${g.players}</p>
       <div class="hm-go"><a class="lk-btn primary" href="${g.play}" aria-label="Play ${g.name}">Play</a><a class="lk-btn" href="${g.learn}" aria-label="Learn ${g.name}">Learn</a></div></div>
   </article>`).join('');
 })();
