@@ -40,11 +40,11 @@
     return `<div class="yo-top"><div class="yo-scene" aria-hidden="true">${lake.scene('lake')}</div>
       <div class="yo-who">${pictures.draw(me.picture)}<div><h1>${clean(me.name)}</h1><p>@${clean(me.username)}, here since ${month(me.since)}</p></div>${page.editing ? '' : '<button type="button" class="lk-btn" data-do="edit">Change</button>'}</div></div>
       ${page.editing ? `<div class="lk-paper yo-edit"><h2>Change your profile</h2><form class="yo-form" data-form="edit">${about(me)}${wrong()}<div class="yo-buttons"><button class="lk-btn primary">Save</button><button type="button" class="lk-btn" data-do="keep">Keep it as it was</button></div></form></div>` : ''}
-      <div class="yo-cols"><div>
+      <div class="yo-cols">${!me.friends && !me.favourites ? '' : `<div>
         ${me.asks && me.asks.length ? `<section><h2>Friend requests</h2><ul class="yo-list">${me.asks.map(asked).join('')}</ul></section>` : ''}
         ${me.friends ? `<section><h2>Friends</h2>${me.friends.length ? `<ul class="yo-list">${me.friends.map(friend).join('')}</ul>` : '<p>You have not added anyone yet. Send someone your friend link, or look them up by username.</p>'}</section>` : ''}
         ${!me.favourites ? '' : `<section><h2>Games you play most</h2>${most.length ? `<ul class="yo-games">${most.map(f => `<li><img src="../icons/${f.game}.svg" alt=""><div><strong>${GAMES[f.game]}</strong><span>${f.n === 1 ? '1 game' : `${f.n} games`}</span></div></li>`).join('')}</ul>` : '<p>Finish a few games and they will be listed here.</p>'}</section>`}
-      </div><div class="yo-side">
+      </div>`}<div class="yo-side">
         ${me.friends ? `<section><h2>Add a friend</h2><p>Send them your link. You become friends when they open it and say yes.</p><div class="yo-buttons" style="margin-top:10px"><button type="button" class="lk-btn primary">Copy my friend link</button></div>
           <label class="head" for="find">Or look them up by username</label><form class="yo-row"><input id="find" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"><button class="lk-btn">Look up</button></form></section>
         <section><h2>Who can see you</h2><div class="yo-set">${tick('findable', me.findable, 'People can find me by my username')}${tick('online', me.online, 'Friends can see when I am here')}</div></section>` : ''}
