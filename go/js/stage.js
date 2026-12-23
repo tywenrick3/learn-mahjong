@@ -9,7 +9,7 @@
     const { step, size, board, found } = now, squares = list(step.square, size);
     const owner = step.land ? go.count(board, [], size).owner : squares.length ? board.map((c, p) => squares.includes(p) ? 1 : 0) : null;
     const el = $('table'), focused = el.contains(document.activeElement) ? document.activeElement.dataset.tap : null;
-    const pic = draw.board(board, size, { last, fresh: last >= 0, gone: took.map(p => [p, 3 - colour]), owner, told: [...list(step.mark, size).filter(() => !now.moved), ...found] });
+    const pic = draw.board(board, size, { last, fresh: last >= 0, gone: took.map(p => [p, 3 - colour]), owner, told: now.moved ? [] : list(step.mark, size), found });
     el.innerHTML = `<div class="go-board ${step.play && !now.done ? 'open' : ''} c1" style="--n:${size}">${pic}${step.task ? draw.points(board, size, { can: p => step.play && !board[p] || step.all && !board[p] || step.stone, spot: now.spot }) : ''}</div>`;
     if (focused !== null && el.querySelector(`[data-tap="${focused}"]`)) el.querySelector(`[data-tap="${focused}"]`).focus({ preventScroll: true });
   }

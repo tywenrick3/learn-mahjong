@@ -75,8 +75,7 @@ const review = {
     $('pick').hidden = !this.games.length;
     if (!game) {
       $('board').innerHTML = board.draw({ position: START_POSITION, off: [0, 0], sources: [], targets: [] });
-      $('panel').innerHTML = item ? '<h2>This game cannot be opened</h2><p>Its saved copy is damaged. Pick another game below.</p>'
-        : '<h2>No finished games yet</h2><p>Finish a game against the computer or a friend, and it will be here to look back on.</p>';
+      if (item) $('panel').innerHTML = '<h2>This game cannot be opened</h2><p>Its saved copy is damaged. Pick another game below.</p>';
       $('status').textContent = $('actions').innerHTML = '';
       this.drawGraph();
       return;
@@ -269,6 +268,7 @@ const review = {
 
   // The landscape above the board: the ridge is the person's chance of winning
   drawGraph() {
+    if (!this.item) return ridge.empty($('graph'), 'lake', $('panel'));
     const heights = this.turns.map(t => t.player === this.me ? t.played.win : 1 - t.played.win), { worst } = analysis.summary(this.turns, this.me);
     const bad = this.turns.map((t, i) => i).filter(i => this.turns[i].player === this.me && ['mistake', 'blunder'].includes(this.turns[i].grade));
     ridge.draw($('graph'), { heights, total: this.game ? this.game.record.length : 1, at: this.at, tags: bad.filter(i => worst.includes(i)).map(i => [i, SYMBOL[this.turns[i].grade]]), dots: bad.filter(i => !worst.includes(i)),

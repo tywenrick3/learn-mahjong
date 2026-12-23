@@ -7,6 +7,7 @@
 .go-dot { fill: var(--on-water); }
 .go-letters text { font: 700 3.3px var(--body); fill: var(--on-water); text-anchor: middle; }
 .go-told { fill: var(--coach); stroke: var(--coach-halo); }
+.go-found { fill: none; stroke-width: 1.05; stroke-linecap: round; stroke-linejoin: round; } .go-clear { fill: var(--water); }
 .go-held { opacity: .6; }
 .go-dead { opacity: .35; }
 .go-gone { opacity: 0; }
@@ -41,10 +42,10 @@
 @media (max-height: 840px) and (min-width: 601px) { #table { --board: clamp(280px, calc(100vh - 156px - clamp(32px, calc(100vh - 640px), 72px)), 640px); } }
 @media (max-width: 760px) {
   .go-room { grid-template-columns: 1fr 1fr; gap: 8px 14px; justify-items: center; }
-  .go-board { grid-area: 2 / 1 / auto / span 2; width: min(100%, calc(100vh - 340px)); min-width: min(100%, 270px); }
+  .go-board { grid-area: 2 / 1 / auto / span 2; width: min(100%, calc(100vh - 340px)); min-width: min(100%, 270px); margin-top: -14px; } /* the picture has empty water above its first line */
   .go-who, .go-who.me { grid-row: 1; align-self: start; justify-self: stretch; padding: 0; font-size: .95rem; }
   .go-who strong { font-size: 1.05rem; }
-  .go-who > span:not(.go-pile) { font-size: .9rem; min-height: 2.7em; }
+  .go-who > span:not(.go-pile) { font-size: .9rem; min-height: 1.35em; } .go-tally .why { display: none; }
   .go-pile { min-height: 1.5em; flex-wrap: nowrap; } .go-pile .go-disc { width: .95em; height: .95em; margin-left: -10px; } .go-pile small { flex-basis: auto; margin-left: 6px; white-space: nowrap; }
 }
 /* tablets and small windows: both names above the board, so that it can use the width */

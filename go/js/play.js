@@ -112,7 +112,7 @@ const goGame = {
     const can = p => v.phase === 'play' ? !v.board[p] && !v.shut.includes(p) : v.phase === 'count' && v.board[p];
     const who = seat => {
       const c = go.colourOf(v, seat), n = v.took[seat], pile = Math.min(n, 14), here = this.coming && this.coming.seat === seat ? Math.min(n - this.coming.n, 13) : pile;
-      return `<div class="go-who ${seat === v.me ? 'me' : ''} ${v.waiting.includes(seat) && v.phase === 'play' ? 'on' : ''}"><strong><i class="go-disc c${c}"></i>${seat === v.me ? 'You' : ui.label()}</strong><span class="go-tally c${c}">${v.result && v.result.points ? `${plural(v.result.points[c - 1], 'point')}${c === 2 ? `, plus ${half(go.KOMI)}` : ''}` : c === 1 ? 'Black, plays first' : `White, ${half(go.KOMI)} points for going second`}</span>
+      return `<div class="go-who ${seat === v.me ? 'me' : ''} ${v.waiting.includes(seat) && v.phase === 'play' ? 'on' : ''}"><strong><i class="go-disc c${c}"></i>${seat === v.me ? 'You' : ui.label()}</strong><span class="go-tally c${c}">${v.result && v.result.points ? `${plural(v.result.points[c - 1], 'point')}${c === 2 ? `, plus ${half(go.KOMI)}` : ''}` : c === 1 ? 'Black, plays first' : `White, ${half(go.KOMI)} points<span class="why"> for going second</span>`}</span>
         <span class="go-pile">${n ? `${Array.from({ length: pile }, (_, i) => `<i class="go-disc c${3 - c} ${i < here ? '' : 'coming'}"></i>`).join('')}<small>${n} taken</small>` : ''}</span></div>`;
     };
     return `<div class="go-room">${who(1 - v.me)}<div class="go-board ${mine && v.phase === 'play' ? 'open' : ''} c${me}" style="--n:${size}">${pic}${draw.points(v.board, size, { can, dead: v.dead, spot: this.spot })}</div>${who(v.me)}</div>`;

@@ -70,7 +70,7 @@ const ui = {
   // Back to the game against the computer, where you left it
   solo() {
     Object.assign(this, { table: null, me: 0, hold: false });
-    document.body.classList.remove('with-friend');
+    document.body.classList.remove('with-friend', 'inviting');
     const saved = store.get('ts-bg-game');
     const game = saved && BackgammonGame.fromJSON(saved);
     if (game && game.phase !== 'over') this.open(game, store.get('ts-bg-opening') === true && !game.record.length && !game.steps.length);
@@ -108,7 +108,7 @@ const ui = {
 
   // An empty board behind an invitation
   backdrop() {
-    document.body.classList.add('with-friend');
+    document.body.classList.add('with-friend', 'inviting');
     Object.assign(this, { table: null, me: 0, hold: true });
     this.open(new BackgammonGame(), true);
   },
@@ -341,6 +341,7 @@ const ui = {
     dice.clear();
     $('drag-layer').innerHTML = '';
     document.body.classList.add('with-friend');
+    document.body.classList.remove('inviting');
     Object.assign(this, { game: table.t.game, selected: null, hint: null, last: [], advice: null, thinking: null, passed: false, opening: table.t.opening, rolling: false });
     this.render();
   },
@@ -450,7 +451,7 @@ const ui = {
       lane.querySelector('i').style.setProperty('--at', Math.min(1, Math.max(0, 1 - n / 167)));
       lane.querySelector('b').textContent = n;
     });
-    $('race').querySelector('.p1 .who').textContent = this.table ? this.them() : 'Computer';
+    $('race').querySelector('.p1 .who').textContent = this.table ? this.them() : this.hold ? 'Your friend' : 'Computer';
     $('lead').textContent = this.hold || this.game.phase === 'over' ? '' : you === them ? 'Level race' : you < them ? `You lead by ${them - you}` : `${this.them(true)} leads by ${you - them}`;
   },
 

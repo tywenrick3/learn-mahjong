@@ -61,7 +61,6 @@ const review = {
     $('pick').hidden = !item;
     if (!item) {
       $('table').innerHTML = `<div class="go-room"><span></span><div class="go-board">${draw.board(Array(81).fill(0), 9)}</div><span></span></div>`;
-      $('panel').innerHTML = '<h2>No finished games yet</h2><p>Finish a game against the computer or a friend, and it will be here to look back on.</p>';
       this.drawGraph();
       return;
     }
@@ -199,7 +198,7 @@ const review = {
 
   // The landscape above the board: the ridge is how many points the person leads by
   drawGraph() {
-    if (!this.item) return ridge.draw($('graph'), {});
+    if (!this.item) return ridge.empty($('graph'), 'isles', $('panel'));
     const leads = this.turns.map(t => this.lead(t.lead)), most = Math.max(10, ...leads.map(Math.abs)), height = n => .5 + n / most / 2;
     const { worst } = analysis.summary(this.turns, this.item.me), bad = this.turns.map((t, i) => i).filter(i => this.mine(i) && analysis.bad(this.turns[i]));
     ridge.draw($('graph'), { heights: leads.map(height), start: this.looks[0] ? height(this.lead(this.looks[0].lead)) : .5, total: this.views.length - 1, at: this.at,

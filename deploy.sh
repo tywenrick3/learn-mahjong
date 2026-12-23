@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")"
 HOST="${1:-twenrick@raspberrypi.local}"
 V="$(git rev-parse --short HEAD)"
-rsync -az --delete --exclude test --exclude build.sh index.html css js icons sounds mahjong backgammon cribbage hanafuda go chess "$HOST:mahjong-teach/"
+rsync -az --delete --exclude test --exclude build.sh index.html favicon.ico css js icons sounds mahjong backgammon cribbage hanafuda go chess "$HOST:mahjong-teach/"
 rsync -az server.py "$HOST:mahjong-serve.py"
 ssh "$HOST" "find mahjong-teach -name '*.html' -exec sed -i -E 's#(href|src)=\"((\.\./)?(css|js|icons)/[^\"?]+)\"#\\1=\"\\2?v=$V\"#g' {} +"
 ssh "$HOST" "sed -i 's#js/engine-worker.js#js/engine-worker.js?v=$V#' mahjong-teach/backgammon/js/engine.js"

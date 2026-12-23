@@ -31,7 +31,7 @@ button.card { cursor: pointer; touch-action: manipulation; }
 .dl-settings { display: grid; gap: 12px; justify-items: start; }
 .dl-settings label { display: flex; align-items: center; gap: 10px; min-height: 32px; }
 .dl-settings select { font: inherit; font-weight: 700; color: var(--text); background: var(--page); border: 2px solid var(--line); border-radius: var(--round); padding: 7px 8px; }
-body:not(.with-friend) .friends, .with-friend .solo { display: none; }
+body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { display: none; } /* nothing to leave or give up before a friend has sat down */
 
 #over:empty, #invite:empty { display: none; }
 #invite { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 16px; }

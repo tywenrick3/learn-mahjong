@@ -144,7 +144,7 @@ const shell = {
 
   // ---- alone ----
   solo(fresh = false) {
-    document.body.classList.remove('with-friend');
+    document.body.classList.remove('with-friend', 'inviting');
     this.hold = false;
     this.open(new Duel({ id: this.game.id, rules: this.game.rules, saved: fresh ? null : this.saved(), keep: t => store.set(`${this.key}-game`, t), show: f => this.take(f), change: () => this.render() }));
     if (fresh) this.duel.keep(this.duel.t);
@@ -164,7 +164,7 @@ const shell = {
     if (duel.playing) this.take([{ e: null, v: duel.view }]);
   },
   backdrop() {
-    document.body.classList.add('with-friend');
+    document.body.classList.add('with-friend', 'inviting');
     this.hold = true;
     this.open(new Duel({ id: this.game.id, rules: this.game.rules, other: 'Your friend', show: f => this.take(f) }));
   },
@@ -299,7 +299,7 @@ const shell = {
     sfx.play(v.winner === null ? 'turn' : v.winner === v.me ? 'win' : 'lose');
   },
   them() { return this.duel.net ? this.duel.them || 'Your friend' : 'The computer'; },
-  label() { return this.duel.net ? this.them() : 'Computer'; }, // beside a score
+  label() { return this.duel.net ? this.them() : this.hold ? 'Your friend' : 'Computer'; }, // beside a score
 
   // The coach waits to be asked: first a nudge, then the answer
   coachPanel(v, mine) {
@@ -348,6 +348,7 @@ const shell = {
           this.shownFriend = true;
           this.invitation(null);
           this.hold = false;
+          document.body.classList.remove('inviting');
           this.open(duel);
         } else this.take(frames);
       } });

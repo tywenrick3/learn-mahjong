@@ -35,6 +35,14 @@ const ridge = {
     el.setAttribute('aria-valuetext', now ? text(at) : 'Summary');
   },
 
+  // No games yet: the ordinary scenery, and where to go instead
+  empty(el, place, panel) {
+    document.body.classList.add('rv-empty');
+    el.innerHTML = lake.scene(place);
+    for (const a of ['role', 'tabindex', 'aria-label']) el.removeAttribute(a);
+    panel.innerHTML = '<h2>No finished games yet</h2><p>When you finish a game, it is kept here. You can then step through it and see which moves cost you the most.</p><div class="dl-buttons"><a class="lk-btn primary" href="./">Play a game</a><a class="lk-btn" href="learn.html">Learn</a></div>';
+  },
+
   // Press or drag along the ridge to go to a move
   follow(el, total, show) {
     const pick = e => {

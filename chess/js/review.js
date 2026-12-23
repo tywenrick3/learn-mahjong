@@ -61,7 +61,6 @@ const review = {
     $('pick').hidden = !item;
     if (!item) {
       $('table').innerHTML = `<div class="ch-room"><span></span><div class="ch-board">${draw.view(draw.plain(new board.Position().squares()))}</div><span></span></div>`;
-      $('panel').innerHTML = '<h2>No finished games yet</h2><p>Finish a game against the computer or a friend, and it will be here to look back on.</p>';
       this.drawGraph();
       return;
     }
@@ -202,7 +201,7 @@ const review = {
 
   // The landscape above the board: the ridge is how good the person's chances were
   drawGraph() {
-    if (!this.item) return ridge.draw($('graph'), {});
+    if (!this.item) return ridge.empty($('graph'), 'keep', $('panel'));
     const { worst } = analysis.summary(this.turns, this.item.me), bad = this.turns.map((t, i) => i).filter(i => this.mine(i) && analysis.bad(this.turns[i]));
     ridge.draw($('graph'), { heights: this.turns.map(t => this.high(t)), total: this.views.length - 1, at: this.at,
       tags: bad.filter(i => worst.includes(i)).map(i => [i, SYMBOL[this.turns[i].grade]]), dots: bad.filter(i => !worst.includes(i)), text: i => `${this.number(i)}, ${analysis.standing(this.high(this.turns[i]))}` });
