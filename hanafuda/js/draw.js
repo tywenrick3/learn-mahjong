@@ -107,5 +107,27 @@ const draw = (() => {
     return tap ? `<button type="button" class="card ${more}" data-card="${c}" data-tap="${c}" aria-label="${text}" ${off ? 'disabled' : ''}>${inner}</button>`
       : `<span class="card ${more}" ${still ? '' : `data-card="${c}"`} role="img" aria-label="${text}">${inner}</span>`;
   }
-  return { card, name, month, FLOWERS, MONTHS, SETS, KIND };
+
+  // ---- the whole year in one picture, like a folding screen: a panel for each month ----
+  // The ground meets at the edges, and the sky goes from snow to blossom to heat to falling leaves
+  const SKIES = ['#c3d6de', '#d5dadb', '#dfe8e6', '#e6e6d8', '#dbe6d3', '#d3e3cb', '#e3e4bd', '#f1ddaa', '#f3d3a0', '#efc49a', '#dccbb9', '#ccd3d6'];
+  const GROUND = ['#eef0ec', '#dfe5e0', '#b9c9a4', '#a9c199', '#8fb7b3', '#8fb383', '#94b07a', INK, '#c2a765', '#c08d5c', '#a9b0a4', '#dde3e2'];
+  const dots = (l, f, r = 1.8) => l.map(([x, y]) => O(x, y, r, f)).join('');
+  const YEAR = [
+    () => L('M66 104Q70 74 46 50', INK, 7) + L('M63 72Q74 64 78 58', INK, 4) + G(38, 50, 1.05, tuft) + G(76, 60, .9, tuft) + G(38, 78, .95, tuft) + dots([[14, 20], [58, 14], [86, 26], [70, 34], [12, 52], [92, 80]], PAPER),
+    () => L('M10 104Q36 84 38 56Q46 34 90 28', INK, 5.5) + L('M39 58L16 40M58 38L66 60', INK, 3.4) + [[16, 40, 1], [42, 50, 1.05], [62, 33, .95], [88, 28, 1.05], [68, 62, 1]].map(([x, y, k]) => G(x, y, k, plum)).join(''),
+    () => L('M0 26Q46 14 100 40', INK, 5) + L('M44 22Q52 40 50 54', INK, 3) + [[15, 28], [42, 24], [70, 30], [52, 56], [90, 50]].map(([x, y]) => G(x, y, 1.05, cherry)).join('') + dots([[74, 66], [22, 62], [36, 78], [84, 80]], PINK, 2.6),
+    () => L('M0 12Q50 24 100 10', INK, 5) + G(22, 25, 1.1, drop(7, PINK)) + G(51, 28, 1.1, drop(6, PINK)) + G(80, 24, 1.1, drop(7, PINK)) + G(37, 22, .7, leaf, 165) + G(66, 22, .7, leaf, 195),
+    () => ['M24 100Q26 66 16 44', 'M40 100Q41 70 36 46', 'M62 100Q61 74 66 58', 'M76 100Q78 66 90 46'].map(d => L(d, GREEN, 5)).join('') + G(36, 36, 1.15, iris) + G(67, 54, 1.05, iris) + L('M8 88.5H28M68 88.5H92', PAPER, 2.4),
+    () => G(28, 84, 1.25, leaf, -58) + G(72, 84, 1.25, leaf, 58) + G(50, 94, 1.1, leaf, 0) + G(50, 48, 1.35, peony),
+    () => G(8, 96, 1.2, sprig) + G(92, 96, 1.2, `<g transform="scale(-1 1)">${sprig}</g>`),
+    () => O(66, 34, 17, PAPER) + P('M0 86Q50 46 100 86V104H0Z', INK) + [16, 32, 50, 68, 84].map((x, i) => L(`M${x} ${[80, 70, 66, 70, 80][i]}Q${x + 1} ${[58, 46, 42, 48, 58][i]} ${x - 10} ${[42, 28, 24, 32, 42][i]}`, GOLD, 2.8)).join(''),
+    () => G(30, 88, 1, leaf, -34) + G(70, 88, 1, leaf, 34) + L('M50 100V60', GREEN, 4) + G(34, 36, 1.05, mum) + G(68, 56, 1.15, mum),
+    () => L('M100 14Q62 26 22 62', INK, 4) + G(74, 32, 1, maple, 16) + G(42, 44, 1.1, maple, -22) + G(20, 70, .85, maple, 30) + G(72, 74, .9, maple, 74),
+    () => ['M10 0Q17 44 8 78', 'M29 0Q36 34 29 58', 'M50 0Q45 48 52 84', 'M71 0Q64 34 72 62', 'M90 0Q84 46 93 76'].map(d => L(d, GREEN, 2.6) + L(d, GREEN, 7).replace('stroke-linecap="round"', 'stroke-dasharray="2 8"')).join(''),
+    () => G(50, 98, 1.35, leaf, 0) + G(38, 96, 1.2, leaf, -48) + G(62, 96, 1.2, leaf, 48) + G(50, 16, .95, bud) + G(23, 30, .85, bud) + G(77, 30, .85, bud),
+  ];
+  const year = picked => `<div class="hf-year" role="group" aria-label="The twelve flowers">${YEAR.map((art, m) => `<button type="button" data-month="${m}" aria-pressed="${m === picked}"><svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="100" height="100" fill="${SKIES[m]}"/>${P('M0 88Q25 83 50 88T100 88V100H0Z', GROUND[m])}${art()}</svg><b>${FLOWERS[m][0].toUpperCase() + FLOWERS[m].slice(1)}</b><span><i>${m + 1}</i> ${MONTHS[m]}</span></button>`).join('')}</div>`;
+
+  return { card, name, month, year, FLOWERS, MONTHS, SETS, KIND };
 })();

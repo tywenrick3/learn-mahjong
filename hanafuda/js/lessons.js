@@ -8,6 +8,9 @@ const LESSONS = (() => {
   return [
     { title: 'Flowers and months', steps: [
       { title: 'Twelve months, four cards each', text: 'Hanafuda means “flower cards”. There are 48 of them, and every month of the year has its own flower on four cards. These are the four for February, the plum.', rows: [{ cards: [4, 5, 6, 7] }] },
+      { title: 'All twelve flowers', text: 'Here is the whole year. Tap a flower to see its four cards. You don’t need to learn them all now, because every card has its month in the corner.', rows: [{ label: '<b>Pine, January.</b> Round green tufts of needles. Tap another flower to see its cards.', cards: [0, 1, 2, 3] }],
+        year: ['Round green tufts of needles.', 'Red, with round petals.', 'Pink, with longer petals than the plum.', 'Long clusters that hang from above.', 'Violet, on tall straight leaves.', 'The biggest flower, red with a pink middle.', 'Thin stems with tiny red and violet flowers.',
+          'Tall grass on a dark hill.', 'Gold, with many thin petals.', 'Red leaves with sharp points.', 'Thin hanging branches, and the lightning card.', 'Violet buds standing above big green leaves.'] },
       { title: 'The number in the corner', text: 'Old decks have no numbers, so people learn the flowers. Here the corner shows the month to help you. Tap the two cards that belong to the same month.',
         task: true, pick: 2, rows: [{ cards: [2, 9, 26, 10, 38], tap: true }], goal: p => months(p) === 1, ok: 'Both are cherry, for March.', no: 'Those are different flowers. Look for two with the same number.' },
       { title: 'Now without counting', text: 'One card from May is on the table. Tap the card that matches its flower.',
@@ -60,5 +63,17 @@ const LESSONS = (() => {
 if (typeof module !== 'undefined') module.exports = { LESSONS };
 if (typeof document !== 'undefined') cardStage.start({
   key: 'ts-learn-hanafuda', scene: 'hill', lessons: LESSONS, card: draw.card,
+  above: s => s.year ? draw.year(draw.month(s.rows[0].cards[0])) : '',
   ready: { title: 'You are ready to play', text: 'Your first game is against the computer, playing relaxed, with the coach beside you. The sake cup is a good card to look for first.', links: [['Play a game', './']] },
+});
+// The picture of the year: tap a flower and its four cards lie below
+if (typeof document !== 'undefined') $('table').addEventListener('click', e => {
+  const b = e.target.closest('[data-month]');
+  if (!b) return;
+  const m = Number(b.dataset.month), flower = draw.FLOWERS[m];
+  sfx.play('card');
+  cardStage.step = { ...cardStage.step, rows: [{ label: `<b>${flower[0].toUpperCase() + flower.slice(1)}, ${draw.MONTHS[m]}.</b> ${cardStage.step.year[m]}`, cards: [0, 1, 2, 3].map(i => m * 4 + i) }] };
+  cardStage.render();
+  $('table').querySelector(`[data-month="${m}"]`).focus({ preventScroll: true });
+  $('table').querySelector('.lc-rows').scrollIntoView({ block: 'nearest', behavior: lake.calm.matches ? 'auto' : 'smooth' }); // a short screen may not reach the cards
 });

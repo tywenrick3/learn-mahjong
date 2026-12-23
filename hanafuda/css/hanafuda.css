@@ -76,3 +76,20 @@
 @media (max-height: 330px) and (min-width: 561px) { #table { padding-top: 2px; } .hf-mid { margin: 0; padding: 3px 0; } .hf-side { gap: 6px; } .hf-hand { --card: 11.6svh; } }
 /* blossom, when you win */
 .hf-petal { position: absolute; top: 0; background: var(--snow); border: 1px solid var(--near); border-radius: 80% 12% 80% 24%; }
+
+/* Learn: the twelve flowers as one picture, a folding screen with a panel for each month */
+.hf-year { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 16px; border: 2px solid var(--ink); border-radius: 5px; overflow: hidden; background: var(--ink); row-gap: 2px; }
+.hf-year button { position: relative; display: grid; align-content: start; min-width: 0; padding: 0 0 7px; font: inherit; line-height: 1.25; text-align: center; color: #22304a; background: var(--paper); border: 0; box-shadow: inset 1px 0 rgba(34, 48, 74, .3); cursor: pointer; }
+.hf-year svg { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 5px; }
+.hf-year button { container-type: inline-size; } .hf-year b { font-size: min(.92rem, 13.2cqi); } /* the longest name just fits */
+.hf-year span { font-size: .85rem; } .hf-year i { font-style: normal; font-weight: 700; }
+.hf-year [aria-pressed=true] { background: #22304a; color: var(--paper); }
+.hf-year button:focus-visible { outline: 3px solid #22304a; outline-offset: -5px; box-shadow: inset 0 0 0 6px var(--paper); z-index: 1; }
+.hf-year ~ .lc-rows figcaption { font-weight: 400; } .hf-year ~ .lc-rows .row { padding-top: 6px; }
+@media (hover: hover) { .hf-year svg { transition: filter .15s; } .hf-year button:hover svg { filter: brightness(1.06) saturate(1.15); } }
+@media (max-width: 760px), (max-height: 480px) {
+  .hf-year ~ .lc-rows figcaption { min-height: 3em; }
+  .hf-year { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; }
+  .hf-year button { padding-bottom: 5px; } .hf-year svg { aspect-ratio: 100 / 84; margin-bottom: 3px; }
+  .hf-year span { font-size: .72rem; }
+}

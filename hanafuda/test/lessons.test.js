@@ -17,6 +17,8 @@ for (const s of steps) {
   assert(good.length === 1, `${s.title}: exactly one answer, found ${good.length}`);
   for (const p of all2) if (!s.goal(p)) assert(typeof s.no === 'function' ? s.no(p) : s.no, `${s.title}: a miss gets an answer`);
 }
+const year = steps.find(s => s.year);
+assert(year.year.length === 12 && year.year.every(Boolean) && year.rows[0].cards.every(c => H.month(c) === 0), 'the picture has a note for every month and starts at January');
 assert(H.BRIGHTS.map(H.month).join() === '0,2,7,10,11', 'the brights are months 1, 3, 8, 11 and 12');
 assert(H.BLUES.map(H.month).join() === '5,8,9' && H.TRIO.map(H.month).join() === '5,6,9', 'blue ribbons and the trio');
 const shown = title => steps.find(s => s.title === title).rows.flatMap(r => r.cards);
