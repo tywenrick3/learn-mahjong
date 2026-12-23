@@ -69,6 +69,7 @@
           <li>People at once <b>${peaks.people ? peaks.people.n : 0}</b>${peaks.people ? `<br><span class="st-note">${moment(peaks.people.at)}</span>` : ''}</li>
           <li>Tables of friends at once <b>${peaks.tables ? peaks.tables.n : 0}</b>${peaks.tables ? `<br><span class="st-note">${moment(peaks.tables.at)}</span>` : ''}</li>
           <li>Friends at tables now <b>${t.people}</b></li>
+          ${s.accounts === null || s.accounts === undefined ? '' : `<li>Accounts <b>${s.accounts.toLocaleString()}</b></li>`}
           <li>Site last restarted <b>${ago(Date.now() / 1000 - s.started)} ago</b></li></ul></section>
       </div>
       <section class="lk-paper"><h2>Day by day</h2><details><summary>Show the numbers</summary><div class="st-wide"><table><thead><tr><th scope="col">Day</th><th scope="col">Visitors</th><th scope="col">New</th><th scope="col">Games</th></tr></thead>

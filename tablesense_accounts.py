@@ -1,0 +1,433 @@
+"""Accounts: who is signed in, and what they chose to be called.
+
+People sign in with a six-digit code sent to their email. The address itself is never
+kept, only a keyed fingerprint of it, enough to know it when it is typed again.
+
+  GET  /api/me/          {} or {"me": ...}, or {"new": true} after a right code from a new address
+  GET  /api/me/data      everything kept about you, as a file
+  POST /api/me/code      {"email"}                              send a code
+  POST /api/me/in        {"code"}                               sign in with it
+  POST /api/me/new       {"name", "username", "picture", "age"} make the account
+  POST /api/me/change    {"name", "username", "picture"}
+  POST /api/me/out       {"all": true}                          sign out, here or everywhere
+  POST /api/me/delete    {}
+
+Everything lives in one folder outside the site, by default ~/.tablesense:
+  accounts.db    the accounts      accounts.key   the key of the fingerprints
+  resend.key     put there by hand, for sending email
+Without resend.key there are no accounts and the rest of the site works as before. On your
+own computer, start the server with --show-codes to have codes printed instead of sent.
+Only the standard library is used.
+"""
+import hashlib
+import hmac
+import ipaddress
+import json
+import os
+import re
+import secrets
+import sqlite3
+import threading
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+
+PICTURES = ('boat', 'peak', 'light', 'moon', 'pavilion', 'castle', 'birch', 'blossom', 'maple', 'crane', 'lantern', 'fish')  # js/pictures.js
+RESERVED = {'admin', 'administrator', 'moderator', 'mod', 'support', 'help', 'staff', 'owner', 'official', 'system', 'root', 'security',
+            'tablesense', 'coach', 'computer', 'player', 'guest', 'you', 'me', 'everyone', 'nobody', 'null', 'undefined', 'deleted'}
+MINUTE, HOUR, DAY = 60, 3600, 86400
+CODE_SECONDS = 10 * MINUTE
+NEW_SECONDS = 30 * MINUTE    # to fill in a profile after a right code
+TRIES = 5                    # guesses at one code
+SESSION_SECONDS = 90 * DAY   # since the last visit
+MAX_SESSIONS = 20            # devices signed in to one account
+MAX_BODY = 2000
+MAILS_A_DAY = 80             # to everyone together; Resend's free plan stops at 100
+PER_ADDRESS = ((3, 15 * MINUTE), (10, DAY))
+PER_CONNECTION = ((10, HOUR), (30, DAY))
+WRITES = ((30, 10 * MINUTE),)  # changes by one account
+MAX_COUNTED = 20000          # addresses and connections whose requests are being counted
+
+EMAIL_RE = re.compile(r"^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*$")
+USERNAME_RE = re.compile(r'^[A-Za-z0-9]{3,20}$')
+
+TABLES = '''
+CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, mail TEXT UNIQUE NOT NULL, username TEXT NOT NULL, handle TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL, picture TEXT NOT NULL, since TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, person INTEGER NOT NULL REFERENCES people ON DELETE CASCADE, seen INTEGER NOT NULL) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS sessions_person ON sessions (person);
+CREATE TABLE IF NOT EXISTS mails (day INTEGER PRIMARY KEY, n INTEGER NOT NULL);
+'''
+
+
+class Refused(Exception):
+    """An answer other than yes: a word the page understands, and its HTTP status."""
+    def __init__(self, why, status=400):
+        super().__init__(why)
+        self.why, self.status = why, status
+
+
+class Limits:
+    """How often something was done lately. Kept in memory only."""
+    def __init__(self, clock):
+        self.clock, self.seen = clock, {}
+
+    def ok(self, who, rules):
+        """Count one more, unless that would break a rule: at most N in so many seconds."""
+        now = self.clock()
+        longest = max(s for _, s in rules)
+        if len(self.seen) >= MAX_COUNTED and who not in self.seen:
+            self.seen = {k: v for k, v in self.seen.items() if now - v[-1] < HOUR}
+            if len(self.seen) >= MAX_COUNTED:
+                return False
+        times = [t for t in self.seen.get(who, ()) if now - t < longest]
+        if any(sum(now - t < s for t in times) >= n for n, s in rules):
+            return False
+        self.seen[who] = times + [now]
+        return True
+
+
+def digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def connection(ip):
+    """One household: an IPv4 address, or the first half of an IPv6 one."""
+    try:
+        a = ipaddress.ip_address(ip)
+        return str(ipaddress.ip_network(f'{a}/64', strict=False)) if a.version == 6 else str(a)
+    except ValueError:
+        return 'unknown'
+
+
+def clean_name(name):
+    if not isinstance(name, str):
+        raise Refused('name')
+    name = unicodedata.normalize('NFC', name[:200]).replace("'", '’')
+    name = ''.join(' ' if c.isspace() else c for c in name)
+    # what the games take out of names too, and anything that cannot be seen or turns text around
+    name = ''.join(c for c in name if c not in '<>&"`' and unicodedata.category(c)[0] != 'C')
+    name = ' '.join(name.split())[:16].strip()
+    if not any(unicodedata.category(c)[0] in 'LNPS' for c in name):
+        raise Refused('name')
+    return name
+
+
+class Accounts:
+    def __init__(self, folder, send, clock=time.time):
+        self.clock, self.send = clock, send
+        self.lock = threading.Lock()
+        self.tickets = {}      # digest of a browser's ticket -> its code, while it is signing in
+        self.limits = Limits(clock)
+        path = os.path.join(folder, 'accounts.db')
+        os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))  # for the owner's eyes only, from the first moment
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.execute('PRAGMA foreign_keys = ON')
+        self.db.execute('PRAGMA secure_delete = ON')  # what is deleted is written over
+        self.db.executescript(TABLES)
+        path = os.path.join(folder, 'accounts.key')
+        if not os.path.exists(path):
+            if self.count():
+                raise OSError('accounts.key is missing, and without it nobody could sign in to the accounts there are')
+            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as f:
+                f.write(secrets.token_urlsafe(48))
+        with open(path) as f:
+            self.key = f.read().strip().encode()
+        if len(self.key) < 32:
+            raise OSError('accounts.key is damaged')
+
+    def close(self):
+        with self.lock:
+            self.db.close()
+
+    def count(self):
+        with self.lock:
+            return self.db.execute('SELECT COUNT(*) FROM people').fetchone()[0]
+
+    def fingerprint(self, email):
+        return hmac.new(self.key, email.encode(), hashlib.sha256).hexdigest()
+
+    # ---- signing in ----
+    def ask(self, email, ip):
+        """Send a code. Returns the ticket that ties it to this browser. The answer never
+        tells whether the address has an account."""
+        email = email.strip().lower() if isinstance(email, str) else ''
+        if len(email) > 200 or not EMAIL_RE.fullmatch(email):
+            raise Refused('address')
+        mail = self.fingerprint(email)
+        code, ticket = f'{secrets.randbelow(10 ** 6):06d}', secrets.token_urlsafe(32)
+        with self.lock:
+            now = self.clock()
+            if not self.limits.ok('ip ' + self.fingerprint(connection(ip)), PER_CONNECTION) or not self.limits.ok('to ' + mail, PER_ADDRESS):
+                raise Refused('often', 429)
+            day = int(now // DAY)
+            row = self.db.execute('SELECT n FROM mails WHERE day = ?', (day,)).fetchone()
+            if row and row[0] >= MAILS_A_DAY:
+                raise Refused('full', 503)
+            with self.db:
+                self.db.execute('DELETE FROM mails WHERE day < ?', (day,))
+                self.db.execute('INSERT INTO mails VALUES (?, 1) ON CONFLICT DO UPDATE SET n = n + 1', (day,))
+            self.tickets = {k: t for k, t in self.tickets.items() if t['until'] > now}
+            self.tickets[digest(ticket)] = {'mail': mail, 'code': code, 'tries': 0, 'until': now + CODE_SECONDS, 'right': False}
+        try:
+            self.send(email, code)
+        except Exception as err:  # whatever went wrong, the address must not reach the log
+            print(f'A sign-in code could not be sent: {type(err).__name__} {getattr(err, "code", "")}', flush=True)
+            self.forget(ticket)
+            raise Refused('mail', 502) from None
+        return ticket
+
+    def forget(self, ticket):
+        with self.lock:
+            self.tickets.pop(digest(ticket or ''), None)
+
+    def ticket(self, ticket, right):
+        t = self.tickets.get(digest(ticket or ''))
+        return t if t and t['until'] > self.clock() and t['right'] == right else None
+
+    def enter(self, ticket, code):
+        """A right code gives a session token, or None when the address is new here."""
+        with self.lock:
+            t = self.ticket(ticket, False)
+            if not t:
+                raise Refused('old')
+            t['tries'] += 1
+            right = isinstance(code, str) and code.isascii() and hmac.compare_digest(code.encode(), t['code'].encode())
+            if not right:
+                if t['tries'] >= TRIES:
+                    del self.tickets[digest(ticket)]
+                    raise Refused('old')
+                raise Refused('code')
+            row = self.db.execute('SELECT id FROM people WHERE mail = ?', (t['mail'],)).fetchone()
+            if row:
+                del self.tickets[digest(ticket)]
+                return self.session(row[0])
+            t.update(right=True, until=self.clock() + NEW_SECONDS)
+            return None
+
+    def newcomer(self, ticket):
+        with self.lock:
+            return bool(self.ticket(ticket, True))
+
+    def session(self, person):
+        token, now = secrets.token_urlsafe(32), int(self.clock())
+        with self.db:
+            self.db.execute('DELETE FROM sessions WHERE seen < ?', (now - SESSION_SECONDS,))
+            self.db.execute('INSERT INTO sessions VALUES (?, ?, ?)', (digest(token), person, now))
+            self.db.execute('DELETE FROM sessions WHERE person = ? AND token NOT IN (SELECT token FROM sessions WHERE person = ? ORDER BY seen DESC, token = ? DESC LIMIT ?)',
+                            (person, person, digest(token), MAX_SESSIONS))
+        return token
+
+    # ---- profiles ----
+    @staticmethod
+    def profile(m):
+        username, picture = m.get('username'), m.get('picture')
+        if not isinstance(username, str) or not USERNAME_RE.fullmatch(username):
+            raise Refused('username')
+        if username.lower() in RESERVED:
+            raise Refused('taken', 409)
+        if picture not in PICTURES:
+            raise Refused('picture')
+        return username, username.lower(), clean_name(m.get('name')), picture
+
+    def create(self, ticket, m):
+        with self.lock:
+            t = self.ticket(ticket, True)
+            if not t:
+                raise Refused('old')
+            if m.get('age') is not True:
+                raise Refused('age')
+            values = self.profile(m)
+            try:
+                with self.db:
+                    person = self.db.execute('INSERT INTO people (mail, username, handle, name, picture, since) VALUES (?, ?, ?, ?, ?, ?)',
+                                             (t['mail'], *values, time.strftime('%Y-%m', time.gmtime(self.clock())))).lastrowid
+            except sqlite3.IntegrityError:
+                if self.db.execute('SELECT 1 FROM people WHERE mail = ?', (t['mail'],)).fetchone():
+                    raise Refused('old') from None  # made in another browser a moment ago
+                raise Refused('taken', 409) from None
+            del self.tickets[digest(ticket)]
+            return self.session(person)
+
+    def who(self, token):
+        """The account of this session token, or None. Says too whether the cookie is due a renewal."""
+        if not token or len(token) > 100:
+            return None, False
+        with self.lock:
+            now, key = int(self.clock()), digest(token)
+            row = self.db.execute('SELECT person, seen FROM sessions WHERE token = ?', (key,)).fetchone()
+            if not row or now - row[1] > SESSION_SECONDS:
+                return None, False
+            due = now - row[1] > DAY
+            if due:
+                with self.db:
+                    self.db.execute('UPDATE sessions SET seen = ? WHERE token = ?', (now, key))
+            return row[0], due
+
+    def me(self, person):
+        with self.lock:
+            row = self.db.execute('SELECT name, username, picture, since FROM people WHERE id = ?', (person,)).fetchone()
+        return dict(zip(('name', 'username', 'picture', 'since'), row)) if row else None
+
+    def change(self, person, m):
+        values = self.profile(m)
+        with self.lock:
+            if not self.limits.ok(f'write {person}', WRITES):
+                raise Refused('slow', 429)
+            try:
+                with self.db:
+                    self.db.execute('UPDATE people SET username = ?, handle = ?, name = ?, picture = ? WHERE id = ?', (*values, person))
+            except sqlite3.IntegrityError:
+                raise Refused('taken', 409) from None
+
+    def leave(self, token, everywhere=False):
+        with self.lock, self.db:
+            if everywhere:
+                self.db.execute('DELETE FROM sessions WHERE person = (SELECT person FROM sessions WHERE token = ?)', (digest(token),))
+            else:
+                self.db.execute('DELETE FROM sessions WHERE token = ?', (digest(token),))
+
+    def delete(self, person):
+        with self.lock, self.db:
+            self.db.execute('DELETE FROM people WHERE id = ?', (person,))  # the rest goes with it
+
+    def data(self, person):
+        with self.lock:
+            seen = [r[0] for r in self.db.execute('SELECT seen FROM sessions WHERE person = ? ORDER BY seen', (person,))]
+        return {'profile': self.me(person), 'devices': [{'last visit': time.strftime('%Y-%m-%d', time.gmtime(s))} for s in seen],
+                'email': 'Not kept. We only have a scrambled form of it, which recognises you when you sign in.'}
+
+
+class Desk:
+    """Requests to /api/me/, answered for the server's Handler."""
+    def __init__(self, accounts, secure=True):
+        self.accounts = accounts
+        # __Host- makes browsers refuse such a cookie from any other site, a neighbouring one included
+        self.prefix, self.flags = ('__Host-', '; Secure') if secure else ('', '')
+
+    def cookie(self, name, value, seconds):
+        return f'{self.prefix}ts-{name}={value}; Path=/; Max-Age={seconds}; HttpOnly; SameSite=Lax{self.flags}'
+
+    def cookies(self, h):
+        found = {}
+        for part in h.headers.get('Cookie', '').split(';'):
+            k, _, v = part.strip().partition('=')
+            found.setdefault(k, v)
+        return found.get(f'{self.prefix}ts-in', ''), found.get(f'{self.prefix}ts-code', '')
+
+    @staticmethod
+    def ours(h):
+        """Only our own pages may change anything."""
+        site, origin = h.headers.get('Sec-Fetch-Site'), h.headers.get('Origin')
+        if site is not None:
+            return site == 'same-origin'
+        return bool(origin) and origin.split('://')[-1] == h.headers.get('Host')  # Safari before 16.4
+
+    @staticmethod
+    def ip(h):
+        # visitors come through the tunnel on this computer, which says who they are
+        near = h.client_address[0]
+        return h.headers.get('CF-Connecting-IP', near) if near in ('127.0.0.1', '::1') else near
+
+    def get(self, h, what):
+        token, ticket = self.cookies(h)
+        person, due = self.accounts.who(token)
+        me = person and self.accounts.me(person)
+        if what == 'data':
+            if not me:
+                raise Refused('out', 401)
+            return self.accounts.data(person), [], {'Content-Disposition': 'attachment; filename="table-sense.json"'}
+        if what:
+            raise Refused('not found', 404)
+        if me:
+            return {'me': me}, [self.cookie('in', token, SESSION_SECONDS)] if due else [], {}
+        return ({'new': True} if self.accounts.newcomer(ticket) else {}), [self.cookie('in', '', 0)] if token else [], {}
+
+    def post(self, h, what):
+        if not self.ours(h):
+            raise Refused('not from here', 403)
+        try:
+            length = int(h.headers.get('Content-Length', '0'))
+        except ValueError:
+            length = -1
+        if not 0 <= length <= MAX_BODY:
+            raise Refused('too large', 413)
+        try:
+            m = json.loads(h.rfile.read(length))
+        except (ValueError, RecursionError):
+            m = None
+        if not isinstance(m, dict):
+            raise Refused('bad message')
+        a, (token, ticket) = self.accounts, self.cookies(h)
+        if what == 'code':
+            new = a.ask(m.get('email'), self.ip(h))
+            a.forget(ticket)  # only the newest code works
+            return {}, [self.cookie('code', new, NEW_SECONDS + CODE_SECONDS)], {}
+        if what in ('in', 'new'):
+            made = a.enter(ticket, m.get('code')) if what == 'in' else a.create(ticket, m)
+            if not made:
+                return {'new': True}, [], {}
+            if token:
+                a.leave(token)  # whoever was signed in here before
+            return {'me': a.me(a.who(made)[0])}, [self.cookie('in', made, SESSION_SECONDS), self.cookie('code', '', 0)], {}
+        gone = [self.cookie('in', '', 0), self.cookie('code', '', 0)]
+        if what == 'out':
+            a.leave(token, m.get('all') is True)
+            return {}, gone, {}
+        if what not in ('change', 'delete'):
+            raise Refused('not found', 404)
+        person, _ = a.who(token)
+        if not person:
+            raise Refused('out', 401)
+        if what == 'delete':
+            a.delete(person)
+            return {}, gone, {}
+        a.change(person, m)
+        return {'me': a.me(person)}, [], {}
+
+    def answer(self, h, what):
+        """(status, answer, cookies, headers) for one request."""
+        try:
+            return 200, *(self.get(h, what) if h.command == 'GET' else self.post(h, what))
+        except Refused as err:
+            return err.status, {'error': err.why}, [], {}
+        except sqlite3.Error as err:  # a full disk, perhaps
+            print(f'Accounts: {err}', flush=True)
+            return 503, {'error': 'trouble'}, [], {}
+
+
+def show(email, code):
+    print(f'Sign-in code: {code}', flush=True)
+
+
+def by_resend(key):
+    def send(email, code):
+        text = (f'Your code is {code}\n\nType it on the page where you asked for it. It works for 10 minutes.\n\n'
+                'If you did not ask to sign in to Table Sense, you can ignore this email.\n')
+        body = json.dumps({'from': 'Table Sense <signin@tablesense.twenrick.com>', 'to': [email], 'subject': f'{code} is your Table Sense code', 'text': text}).encode()
+        r = urllib.request.Request('https://api.resend.com/emails', body, {'Authorization': f'Bearer {key}', 'Content-Type': 'application/json', 'User-Agent': 'TableSense/1.0'})
+        with urllib.request.urlopen(r, timeout=10):
+            pass
+    return send
+
+
+def open_desk(folder, show_codes=False):
+    """The accounts in this folder, or None when they are not set up or cannot be used."""
+    if not os.path.isdir(folder):
+        return None
+    try:
+        send = show
+        if not show_codes:
+            path = os.path.join(folder, 'resend.key')
+            if not os.path.exists(path):
+                return None
+            with open(path) as f:
+                key = f.read().strip()
+            if not re.match(r'^[\w-]{10,200}$', key):
+                raise OSError('resend.key does not hold a key')
+            send = by_resend(key)
+        return Desk(Accounts(folder, send), secure=not show_codes)
+    except (OSError, sqlite3.Error) as err:
+        print(f'No accounts: {err}', flush=True)
+        return None

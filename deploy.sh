@@ -9,7 +9,7 @@ set -e
 cd "$(dirname "$0")"
 HOST="${1:-twenrick@raspberrypi.local}"
 V="$(git rev-parse --short HEAD)"
-FILES="index.html 404.html favicon.ico css js icons sounds mahjong backgammon cribbage hanafuda go chess durak stats"
+FILES="index.html 404.html favicon.ico css js icons sounds mahjong backgammon cribbage hanafuda go chess durak stats you privacy"
 LOCK=".tablesense-publishing"
 SITE="https://tablesense.twenrick.com"
 stop() { echo "Not published: $1" >&2; exit 1; }
@@ -26,12 +26,12 @@ trap 'exit 1' INT TERM HUP
 MAIN="$(git ls-remote origin refs/heads/main | cut -f1)"
 [ -n "$MAIN" ] || stop "could not ask GitHub what the latest main is."
 [ "$(git rev-parse HEAD)" = "$MAIN" ] || stop "this is $V, but the latest main is $(echo "$MAIN" | cut -c1-7). Push or pull first."
-[ -z "$(git status --porcelain -- $FILES server.py tablesense_stats.py deploy.sh)" ] || stop "there are uncommitted changes here. Publish from a clean copy of main."
+[ -z "$(git status --porcelain -- $FILES server.py tablesense_stats.py tablesense_accounts.py deploy.sh)" ] || stop "there are uncommitted changes here. Publish from a clean copy of main."
 
 rsync -az --delete --exclude test --exclude build.sh $FILES "$HOST:mahjong-teach/"
 rsync -az server.py "$HOST:mahjong-serve.py"
-rsync -az tablesense_stats.py "$HOST:"
-# the counts of visits and games, kept away from the site's own files
+rsync -az tablesense_stats.py tablesense_accounts.py "$HOST:"
+# the counts of visits and games, and the accounts, kept away from the site's own files
 ssh "$HOST" "mkdir -p -m 700 .tablesense"
 ssh "$HOST" "find mahjong-teach -name '*.html' -exec sed -i -E 's#(href|src)=\"((\.\./|/)?(css|js|icons)/[^\"?]+)\"#\\1=\"\\2?v=$V\"#g' {} +"
 ssh "$HOST" "sed -i 's#js/engine-worker.js#js/engine-worker.js?v=$V#' mahjong-teach/backgammon/js/engine.js"

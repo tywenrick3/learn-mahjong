@@ -6,8 +6,9 @@
 const people = {
   root: typeof document === 'undefined' ? '' : new URL('../', document.currentScript.src).href,
   get me() { try { return JSON.parse(localStorage.getItem('ts-me')); } catch (err) { return null; } },
-  set me(m) { try { if (m) localStorage.setItem('ts-me', JSON.stringify({ name: m.name, picture: m.picture })); else localStorage.removeItem('ts-me'); } catch (err) { /* full or off */ } },
+  set me(m) { try { if (m) localStorage.setItem('ts-me', JSON.stringify({ name: m.name, picture: m.picture, asked: Date.now() })); else localStorage.removeItem('ts-me'); } catch (err) { /* full or off */ } },
 
+  say(name) { try { localStorage.setItem('ts-name', JSON.stringify(name)); } catch (err) { /* full or off */ } },
   said() { try { return JSON.parse(localStorage.getItem('ts-name')) || ''; } catch (err) { return ''; } }, // the name last used at a friend's table
 
   // Ask the server. Resolves to its answer; a refusal is thrown as an error with .code, and
@@ -31,5 +32,7 @@ const people = {
     a.innerHTML = me ? pictures.draw(me.picture) : '<svg class="who" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4.500"/><path d="M3.500 21.500Q4 14.500 12 14.500T20.500 21.500" stroke-linecap="round"/></svg><span class="word">Sign in</span>';
     if (me) a.setAttribute('aria-label', 'Your page'); else a.removeAttribute('aria-label');
     if (location.pathname.endsWith('/you/')) a.setAttribute('aria-current', 'page');
+    // now and then make sure that it is still so; this also keeps you signed in
+    else if (me && !(Date.now() - me.asked < 12 * 3600e3)) this.ask('').then(r => { this.me = r.me || null; this.button(holder); }, () => {});
   },
 };

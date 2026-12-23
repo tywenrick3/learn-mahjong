@@ -14,6 +14,7 @@ each hold a stream open and receive whatever the others send:
 
   POST /api/note     a page was opened, or a game began or ended (tablesense_stats.py)
   GET  /api/stats    the owner's numbers, for whoever has the key
+  /api/me/...        accounts (tablesense_accounts.py)
 
 Each browser keeps a secret key. Its public id, the one other browsers see and
 address, is derived from the key here, so knowing someone's id is not enough to
@@ -21,6 +22,7 @@ act as them. The first browser into a room is its host; the game itself runs
 in the host's browser. Only Python's standard library is used.
 
 Usage: server.py [--host 127.0.0.1] [--port 8765] [--dir FOLDER] [--stats FOLDER]
+                 [--accounts FOLDER] [--show-codes]
 """
 import argparse
 import functools
@@ -38,6 +40,7 @@ import threading
 import time
 from urllib.parse import parse_qs, urlparse
 
+import tablesense_accounts
 import tablesense_stats
 
 MAX_ROOMS = 50         # tables open at once
@@ -63,6 +66,7 @@ ID_RE = re.compile(r'^[0-9a-f]{16}$')
 rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}, 'joins': [window_start, n], 'reconnects': {id: [window_start, n]}}
 lock = threading.Lock()
 stats = None                # where visits are counted, if they are
+desk = None                 # where people sign in, if they can
 started = time.time()
 
 
@@ -147,7 +151,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         # browsers and Cloudflare must check for a newer copy on every visit, except of a file
         # whose address has its fingerprint in it: that one can never change
-        self.send_header('Cache-Control', 'public, max-age=31536000, immutable' if self.keeps else 'no-cache')
+        self.send_header('Cache-Control', 'no-store' if self.private else 'public, max-age=31536000, immutable' if self.keeps else 'no-cache')
         # Go's engine runs on several threads, which browsers only allow on a page kept apart from other
         # sites. Every page is, not only Go's: Safari cannot open a panel out into a table (js/lake.js)
         # between a page that is kept apart and one that is not
@@ -155,7 +159,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
         super().end_headers()
 
-    keeps = False
+    keeps = private = False
 
     def send_head(self):
         # The engines are big. Their addresses have a fingerprint (?h=), and next to each .wasm is a
@@ -214,7 +218,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         me = hashlib.sha256(key.encode()).hexdigest()[:16]  # public id
         return m.group(1), m.group(2), me
 
+    def account(self):
+        self.private = True
+        what = urlparse(self.path).path[len('/api/me/'):]
+        status, answer, cookies, headers = desk.answer(self, what) if desk else (503, {'error': 'off'}, [], {})
+        body = json.dumps(answer, ensure_ascii=False, indent=2 if headers else None).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        for c in cookies:
+            self.send_header('Set-Cookie', c)
+        for k, v in headers.items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
+        if self.path.startswith('/api/me/'):
+            return self.account()
         if urlparse(self.path).path == '/api/stats':
             return self.numbers()
         r = self.route()
@@ -235,7 +256,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.reply(404, {'error': 'not found'})
         with lock:
             tables = {'open': len(rooms), 'people': sum(len(r['peers']) for r in rooms.values()), 'most': MAX_ROOMS}
-        self.reply(200, {**stats.report(), 'tables': tables, 'machine': tablesense_stats.machine(), 'started': int(started)})
+        accounts = desk.accounts.count() if desk else None
+        self.reply(200, {**stats.report(), 'accounts': accounts, 'tables': tables, 'machine': tablesense_stats.machine(), 'started': int(started)})
 
     def note(self):
         try:
@@ -255,6 +277,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path.startswith('/api/me/'):
+            return self.account()
         if self.path == '/api/note':
             return self.note()
         r = self.route()
@@ -398,8 +422,13 @@ def main():
     ap.add_argument('--port', type=int, default=8765)
     ap.add_argument('--dir', default=os.path.dirname(os.path.abspath(__file__)))
     ap.add_argument('--stats', default=os.path.expanduser('~/.tablesense'))  # counts visits if this folder exists
+    ap.add_argument('--accounts', default=os.path.expanduser('~/.tablesense'))  # accounts, if this folder has resend.key
+    ap.add_argument('--show-codes', action='store_true')  # for trying accounts out: print codes here instead of emailing them
     args = ap.parse_args()
-    global stats
+    global stats, desk
+    if args.show_codes and args.host != '127.0.0.1':
+        ap.error('--show-codes is only for this computer')
+    desk = tablesense_accounts.open_desk(args.accounts, args.show_codes)
     stats = tablesense_stats.open_stats(args.stats)
     signal.signal(signal.SIGTERM, stopping)  # a restart saves the counts first
     http.server.ThreadingHTTPServer.daemon_threads = True
@@ -415,6 +444,8 @@ def main():
     finally:
         if stats:
             stats.close()
+        if desk:
+            desk.accounts.close()
 
 
 if __name__ == '__main__':
