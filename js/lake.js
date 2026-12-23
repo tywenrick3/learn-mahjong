@@ -224,3 +224,55 @@ const lake = {
 
 lake.apply();
 setInterval(() => lake.apply(), 60000);
+
+// ---- the panel you press on the start screen opens out into that game's table, and folds
+// back when you return. Only between those pages, and only where the browser can carry a
+// picture from one page to the next: anywhere else the page simply opens ----
+if ('onpagereveal' in globalThis) (() => {
+  const SCENE = { mahjong: 'harbour', backgammon: 'lake', cribbage: 'pier', hanafuda: 'hill', go: 'isles', chess: 'keep', durak: 'birch' };
+  const root = new URL('../', document.currentScript.src).href;
+  // '' for the start screen, the game's name for its Play and Learn pages, null for anything else
+  const where = url => {
+    if (!url || !url.startsWith(root)) return null;
+    const [game, page = ''] = url.slice(root.length).split(/[?#]/)[0].split('/');
+    if (!page && (game === '' || game === 'index.html')) return '';
+    return SCENE[game] && ['', 'index.html', 'learn.html'].includes(page) ? game : null;
+  };
+  const here = where(location.href);
+  if (here === null) return;
+  const table = () => { const scene = document.querySelector('#scene, #shore'); return scene && scene.parentElement; };
+  const panel = game => { const play = document.querySelector(`.hm-panel a[href="${game}/"]`); return play && play.closest('.hm-panel'); };
+  // whether enough of it is on the screen. For what you have just left, any of it will do
+  const inSight = (el, part) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight * (1 - part) && r.bottom > innerHeight * part; };
+  // other is the page at the far end: exactly one of the two is the start screen
+  const carry = (e, other) => {
+    if (!e.viewTransition) return;
+    const el = other === null || (here === '') === (other === '') ? null : here === '' ? panel(other) : table();
+    if (!el || !inSight(el, e.type === 'pageswap' ? 0 : .2) || lake.calm.matches) return e.viewTransition.skipTransition();
+    el.style.viewTransitionName = 'place';
+    const done = () => { el.style.viewTransitionName = ''; };
+    e.viewTransition.finished.then(done, done);
+  };
+  let pressed = null; // for browsers that do not say where a page is going
+  addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a) pressed = a.href; }, true);
+  addEventListener('pageswap', e => carry(e, where(e.activation && e.activation.entry ? e.activation.entry.url : pressed)));
+  const from = () => { const n = globalThis.navigation && navigation.activation; return where(n && n.from ? n.from.url : document.referrer); };
+  addEventListener('pagereveal', e => carry(e, from()));
+
+  // The games draw their scenery last. Coming from the start screen, have it there from the first moment
+  if (here && from() === '' && !lake.calm.matches) {
+    const wait = document.createElement('link');
+    wait.rel = 'expect';
+    wait.href = here === 'mahjong' ? '#shore' : '#scene';
+    wait.setAttribute('blocking', 'render');
+    document.head.append(wait);
+    const watch = new MutationObserver(() => {
+      const el = document.querySelector('#scene, #shore');
+      if (!el) return;
+      watch.disconnect();
+      if (!el.firstChild) el.innerHTML = lake.scene(SCENE[here]);
+    });
+    watch.observe(document.documentElement, { childList: true, subtree: true });
+    addEventListener('DOMContentLoaded', () => watch.disconnect());
+  }
+})();

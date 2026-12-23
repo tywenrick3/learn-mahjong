@@ -127,10 +127,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         # browsers and Cloudflare must check for a newer copy on every visit
         self.send_header('Cache-Control', 'no-cache')
-        if getattr(self, 'path', '').startswith('/go'):
-            # Go's engine runs on several threads, which browsers only allow on a page kept apart from others
-            self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
-            self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
+        # Go's engine runs on several threads, which browsers only allow on a page kept apart from other
+        # sites. Every page is, not only Go's: Safari cannot open a panel out into a table (js/lake.js)
+        # between a page that is kept apart and one that is not
+        self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
+        self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
         super().end_headers()
 
     def send_error(self, code, message=None, explain=None):
