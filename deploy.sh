@@ -14,7 +14,7 @@ ssh "$HOST" "mkdir -p -m 700 .tablesense"
 ssh "$HOST" "find mahjong-teach -name '*.html' -exec sed -i -E 's#(href|src)=\"((\.\./|/)?(css|js|icons)/[^\"?]+)\"#\\1=\"\\2?v=$V\"#g' {} +"
 ssh "$HOST" "sed -i 's#js/engine-worker.js#js/engine-worker.js?v=$V#' mahjong-teach/backgammon/js/engine.js"
 ssh "$HOST" "sed -i 's#js/kata-worker.js#js/kata-worker.js?v=$V#' mahjong-teach/go/js/kata.js"
-ssh "$HOST" "sed -i 's#js/brain-worker.js#js/brain-worker.js?v=$V#' mahjong-teach/chess/js/brain.js mahjong-teach/durak/js/brain.js"
+ssh "$HOST" "sed -i 's#js/brain-worker.js#js/brain-worker.js?v=$V#' mahjong-teach/chess/js/brain.js mahjong-teach/durak/js/brain.js mahjong-teach/hanafuda/js/brain.js"
 # restart so a changed server takes effect (this ends any tables in progress)
 ssh "$HOST" "sudo systemctl restart mahjong-teach"
 echo "Deployed version $V"

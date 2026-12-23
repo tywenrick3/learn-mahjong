@@ -1,0 +1,57 @@
+// The coach that plays rounds out. Run from the project folder:  node hanafuda/test/think.test.js
+const H = require('../js/rules.js'), T = require('../js/think.js'), coach = require('../js/coach.js');
+let failures = 0;
+const assert = (ok, msg) => { if (!ok) { if (failures++ < 15) console.log('FAIL:', msg); } };
+const nothing = () => {};
+
+// The quick round scores exactly as the rules do
+for (let k = 0; k < 400; k++) {
+  const s = H.start(Math.random), deck = [...s.deck], t = { ...T.table.pack(H.view({ ...s }, 0)), hands: s.hands.map(h => [...h]), deck, best: [0, 0], koi: [0, 0], turn: s.turn };
+  for (;;) {
+    const seat = t.turn, card = t.hands[seat][Math.floor(Math.random() * t.hands[seat].length)], options = H.matches(s.field, card), take = options.length === 2 ? options[0] : undefined;
+    t.hands[seat].splice(t.hands[seat].indexOf(card), 1);
+    T.table.lay(t, seat, card, take);
+    H.act(s, seat, { type: 'play', card, take }, nothing);
+    const shown = t.deck.pop(), had = s.phase === 'pick' ? s.pending.options[0] : undefined;
+    T.table.lay(t, seat, shown, had);
+    if (s.phase === 'pick') H.act(s, seat, { type: 'pick', take: had }, nothing);
+    const go = Math.random() < .5, end = T.table.after(t, seat, go);
+    if (s.phase === 'call') H.act(s, seat, { type: go ? 'koi' : 'stop' }, nothing);
+    if (end === null) { assert(s.phase === 'play' && s.turn === t.turn && [...s.field].sort().join() === t.field.flat().sort().join(), 'the same table after a turn'); if (s.phase !== 'play') break; continue; }
+    const r = s.result;
+    assert(r && end === (r.seat === null ? 0 : r.seat ? -r.points : r.points), 'the same score at the end');
+    break;
+  }
+}
+
+// Whole games: legal, repeatable, and blind to what is hidden. Then: is it any good?
+const r = { games: 0, won: 0, slow: 0, asked: 0, ms: 0 }, LESS = [100, 200]; // fewer deals than in play, for more games
+while (r.games < 80) {
+  const s = H.start(Math.random), me = r.games % 2;
+  while (s.phase !== 'over') {
+    const seat = H.waiting(s)[0], v = H.view(s, seat);
+    let a;
+    if (seat === me && s.phase !== 'round') {
+      const t0 = process.hrtime.bigint(), rated = T.rate(v, LESS), ms = Number(process.hrtime.bigint() - t0) / 1e6;
+      r.ms += ms; r.asked++; r.slow = Math.max(r.slow, ms); a = rated[0].a;
+      assert(rated.every((m, i) => m.score >= 0 && m.score <= 1 && (!i || m.score <= rated[i - 1].score)), 'scores are chances, best first');
+      if (s.phase === 'call' && s.hands[seat].length) assert(rated.find(m => m.a.type === 'stop').points === H.payout(s, seat).points, 'stopping is worth what the rules pay');
+      if (r.asked % 40 === 0) assert(JSON.stringify(T.rate(JSON.parse(JSON.stringify(v)), LESS)) === JSON.stringify(rated), 'the same table gets the same answer');
+    } else a = coach.choose(v, false);
+    assert(H.act(s, seat, a, nothing), `a legal choice (${JSON.stringify(a)})`);
+  }
+  r.games++; r.won += s.winner === null ? .5 : s.winner === me ? 1 : 0;
+}
+assert(r.won / r.games > .6, `Strong beats Relaxed (${r.won} of ${r.games})`);
+
+// The score matters in the last round: a set of 5, a round to go or none
+{
+  const cards = [...H.TRIO], pool = H.ALL.filter(c => !cards.includes(c)), hands = [pool.slice(0, 4), [null, null, null, null]], rest = pool.slice(4);
+  const v = (scores, round) => ({ me: 0, phase: 'call', turn: 0, round, rounds: 6, scores, best: [5, 0], koi: [0, 0], hands, field: rest.slice(0, 4), taken: [cards, []], left: 12, pending: null });
+  assert(T.rate(v([10, 12], 6))[0].a.type === 'stop', 'last round: stops when that wins');
+  assert(T.rate(v([10, 40], 6)).find(m => m.a.type === 'stop').score === 0, 'last round: stopping far behind cannot win');
+  assert(T.chance(5, 1) > T.chance(5, 4) && Math.abs(T.chance(0, 3) - .5) < 1e-6 && Math.abs(T.chance(7, 2) + T.chance(-7, 2) - 1) < 1e-6, 'a lead is worth more with fewer rounds to come');
+}
+console.log(`${r.games} games, Strong beats Relaxed ${(r.won / r.games * 100).toFixed(0)}%; ${(r.ms / r.asked).toFixed(0)} ms a choice, ${r.slow.toFixed(0)} at most`);
+console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
+process.exit(failures ? 1 : 0);

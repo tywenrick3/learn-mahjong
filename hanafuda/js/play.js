@@ -3,13 +3,14 @@
 const points = n => `${n} ${n === 1 ? 'point' : 'points'}`;
 const list = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;
 const lower = kind => { const n = draw.SETS[kind] || ''; return n.charAt(0).toLowerCase() + n.slice(1); };
+const aimed = kind => ({ animals: 'five animals', ribbons: 'five ribbons', plains: 'ten plain cards' }[kind] || lower(kind));
 const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 const hanafuda = {
   id: 'hanafuda',
   scene: lake.scene('hill'),
   rules: hana,
-  coach,
+  coach: { choose: (v, strong) => strong && v.phase !== 'round' ? brain.rate(v).then(rated => rated[0].a) : coach.choose(v, false) },
   held: null,   // the card from your hand that you are about to play
 
   line: null,   // what a turn has done so far, for the words under the table
@@ -148,44 +149,54 @@ const hanafuda = {
     const mine = v.taken[v.me], after = coach.goals([...mine, ...took], v.taken[1 - v.me]).filter(g => took.some(c => g.cards.includes(c)));
     return after.sort((a, b) => a.missing - b.missing || b.points - a.points)[0];
   },
-  why(v, p) {
-    if (!p.took.length) return `Nothing you hold is worth more on the table just now, and ${draw.name(p.card)} helps them least.`;
+  why(v, a) {
+    const p = coach.detail(v, a), name = draw.name(p.card);
+    if (!p.took.length) {
+      const again = v.hands[v.me].some(c => c !== p.card && hana.month(c) === hana.month(p.card)), any = v.hands[v.me].some(c => hana.matches(v.field, c).length);
+      return `${any ? 'It takes nothing, but it costs you less than spending any of your other cards.' : `Nothing you hold matches the table, so one card has to stay there, and ${name} costs you least.`}${!coach.unseen(v, p.card) ? ' You can see every other card of its month, so they cannot take it.' : again ? ' You hold another of its month, so you may be able to take it back.' : ''}`;
+    }
     const rank = c => 'barp'.indexOf(hana.kind(c)), best = p.took.filter(c => c !== p.card).sort((a, b) => rank(a) - rank(b))[0], keeps = rank(p.card) < rank(best);
     const g = this.near(v, p.took), missing = g ? g.missing : 9, had = g && hana.sets(v.taken[v.me]).some(s => s.kind === g.kind);
-    const aim = !g ? '' : missing === 0 ? had ? '' : ` That completes a set: ${lower(g.kind)}.` : missing <= 3 && g.points > 1 ? ` It leaves you ${missing} away from ${lower(g.kind)}.` : '';
-    return `It takes ${draw.name(best)}${keeps ? `, and you keep ${draw.name(p.card)}` : ''}.${aim}${p.blocks > .4 ? ' It also keeps a card from them that they want.' : ''}`;
+    const aim = !g ? '' : missing === 0 ? had ? '' : ` That completes a set: ${aimed(g.kind)}.` : missing <= 3 ? ` It leaves you ${missing} away from ${aimed(g.kind)}.` : '';
+    return `It takes ${draw.name(best)}${keeps ? `, and you keep ${name}` : ''}.${aim}${p.blocks > .4 ? ' It also keeps a card from them that they want.' : ''}`;
   },
   whyPick(v, take) {
     const g = this.near(v, [v.pending.card, take]);
-    return g && g.missing <= 3 ? g.missing ? `It leaves you ${g.missing} away from ${lower(g.kind)}.` : `It gives you ${lower(g.kind)}.` : 'It is worth more to you, or to them, than the other one.';
+    return g && g.missing <= 3 ? g.missing ? `It leaves you ${g.missing} away from ${aimed(g.kind)}.` : `It gives you ${aimed(g.kind)}.` : 'It is worth more to you, or to them, than the other one.';
   },
-  hint(v, level) {
+  // Stop or play on, in points and in what the score needs
+  whyCall(v, rated) {
+    const of = type => rated.find(m => m.a.type === type).points, stop = of('stop'), on = of('koi'), last = v.round === v.rounds, lead = v.scores[v.me] - v.scores[1 - v.me] + stop;
+    const n = Math.round(Math.abs(on)), brings = on <= -.5 ? `costs you about ${points(n)}` : n ? `brings you about ${points(n)}` : 'brings you next to nothing', sum = `Stopping scores ${stop}. Playing on ${brings} on average, since they may get a set first.`;
+    if (rated[0].a.type === 'koi') return last && lead < 0 ? `This is the last round, and stopping would leave you ${points(-lead)} short.` : last && !lead ? 'This is the last round, and stopping would only make it a tie.'
+      : on > stop + .5 ? sum : lead < stop ? 'The two come out about the same in points, but you are behind, and playing on gives you the better chance of catching up.' : 'There is little between the two here. Playing on comes out just ahead.';
+    return last && lead > 0 ? 'This is the last round, and stopping wins the game.' : on > stop ? 'Playing on could earn a little more, but the score matters too. Here the sure points give you the better chance of winning the game.' : sum;
+  },
+  because(v, m, rated) { return v.phase === 'call' ? this.whyCall(v, rated) : v.phase === 'pick' ? this.whyPick(v, m.a.take) : this.why(v, m.a); },
+  study(v) { if (!shell.duel.net && this.asks(v)) brain.rate(v); }, // ready before you ask
+  asks: v => ['play', 'pick', 'call'].includes(v.phase),
+  hint(v, level) { return this.asks(v) ? brain.rate(v).then(rated => this.advise(v, rated, level)) : null; },
+  advise(v, rated, level) {
+    const best = rated[0], { a } = best, text = this.because(v, best, rated);
     if (v.phase === 'play') {
-      const p = coach.plays(v)[0], g = p.took.length ? this.near(v, p.took) : null;
-      if (level === 1) return { title: 'What to look for', text: !p.took.length ? 'Nothing here is worth taking for its own sake. Which card can you leave on the table without helping them?' : p.blocks > p.gain ? 'There is a card on the table that they want more than you do. Can you take it first?' : g && g.points > 1 ? p.took.some(c => c !== p.card && g.cards.includes(c)) ? `One of the cards on the table helps with ${lower(g.kind)}. Can you match its month?` : `You hold a card that helps with ${lower(g.kind)}. Can you take something with it?` : 'Look for the most valuable card on the table, then check your hand for its month.' };
-      return { title: `Play ${draw.name(p.card)}`, text: this.why(v, p), cards: [p.card, ...p.took.filter(c => c !== p.card)] };
+      const p = coach.detail(v, a), g = p.took.length ? this.near(v, p.took) : null, any = v.hands[v.me].some(c => hana.matches(v.field, c).length);
+      if (level === 1) return { title: 'What to look for', text: !p.took.length ? `${any ? 'Taking a card is not the best choice this time.' : 'Nothing you hold matches the table.'} Which card can you leave there without helping them?` : p.blocks > p.gain ? 'There is a card on the table that they want more than you do. Can you take it first?' : g && g.points > 1 ? p.took.some(c => c !== p.card && g.cards.includes(c)) ? `One of the cards on the table helps with ${lower(g.kind)}. Can you match its month?` : `You hold a card that helps with ${lower(g.kind)}. Can you take something with it?` : 'Which cards on the table could they take next turn? Some can wait, and some cannot.' };
+      return { title: `Play ${draw.name(p.card)}`, text, cards: [p.card, ...p.took.filter(c => c !== p.card)] };
     }
-    if (v.phase === 'pick') { const p = coach.picks(v)[0]; return level === 1 ? { title: 'What to look for', text: 'Which of the two belongs to a set you could still finish, or one they are close to?' } : { title: `Take ${draw.name(p.take)}`, text: this.whyPick(v, p.take), cards: [p.take] }; }
-    if (v.phase === 'call') {
-      const c = coach.call(v);
-      if (level === 1) return { title: 'What to weigh', text: `You have ${c.left} ${c.left === 1 ? 'card' : 'cards'} left to play. Look at what they have taken: how close are they to a set of their own?` };
-      return c.on ? { title: 'Play on', text: 'You are one card from another set, they are not close to one, and there are turns enough left.' } : { title: 'Stop here', text: c.points >= 7 ? 'Seven or more is doubled already. There is little left to gain by risking it.' : c.danger ? 'They are one card from a set of their own, and it would count double.' : c.left < 4 ? 'There are few turns left to build anything more.' : 'Nothing else of yours is close enough to be worth the risk.' };
-    }
-    return null;
+    if (v.phase === 'pick') return level === 1 ? { title: 'What to look for', text: 'Which of the two belongs to a set you could still finish, or one they are close to?' } : { title: `Take ${draw.name(a.take)}`, text, cards: [a.take] };
+    const left = v.hands[v.me].length, last = v.round === v.rounds, behind = v.scores[1 - v.me] - v.scores[v.me];
+    if (level === 1) return { title: 'What to weigh', text: last ? `This is the last round, and before it you were ${behind > 0 ? `${points(behind)} behind` : behind ? `${points(-behind)} ahead` : 'level'}. Would stopping be enough to win?` : `You have ${left} ${left === 1 ? 'card' : 'cards'} left to play. Look at what they have taken: how close are they to a set of their own?` };
+    return { title: a.type === 'koi' ? 'Play on' : 'Stop here', text };
   },
-  judge(v, a) {
-    if (a.type === 'play') {
-      const all = coach.plays(v), best = all[0], mine = all.find(p => p.card === a.card && p.take === a.take), lost = mine ? best.worth - mine.worth : 0;
-      if (!mine || all.length < 2) return null;
-      if (lost < .12) return { symbol: '✓', title: 'Well played', text: this.why(v, mine) };
-      if (lost < .8) return null;
-      return { symbol: '?', title: 'There was more on offer', text: `${upper(draw.name(best.card))} was stronger. ${this.why(v, best)}` };
-    }
-    if (a.type === 'stop' || a.type === 'koi') {
-      const c = coach.call(v);
-      if (a.type === 'koi' && !c.on && c.danger) return { symbol: '?', title: 'That was a risk', text: 'They are one card from a set, and it now counts double. Watch what they need.' };
-    }
-    return null;
+  judge(v, a) { return this.asks(v) && a.type !== 'stop' ? brain.rate(v).then(rated => this.verdict(v, a, rated)) : null; },
+  verdict(v, a, rated) {
+    const best = rated[0], mine = rated.find(m => m.a.type === a.type && m.a.card === a.card && m.a.take === a.take);
+    if (!mine || rated.length < 2 || best.score < .02 || rated[rated.length - 1].score > .98) return null; // no choice, or the game is decided
+    const lost = best.score - mine.score, call = v.phase === 'call';
+    if (lost < .01) return call && mine !== best ? null : { symbol: '✓', title: call ? 'A good time to play on' : 'Well played', text: this.because(v, mine, rated) };
+    if (lost < .025) return null;
+    const what = call ? 'Stopping' : upper(draw.name(best.a.card === undefined ? best.a.take : best.a.card));
+    return { symbol: lost < .06 ? '?' : '??', title: call ? 'That was a risk' : lost < .06 ? 'There was a better choice' : 'That was costly', text: `${what} would win about ${Math.round(lost * 100)} more games out of 100. ${this.because(v, best, rated)}` };
   },
   result(v, them) {
     const me = v.scores[v.me], other = v.scores[1 - v.me], name = them === 'The computer' ? 'the computer' : them;

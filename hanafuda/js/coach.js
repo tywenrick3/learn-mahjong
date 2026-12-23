@@ -1,7 +1,7 @@
 // coach.js — how close each side is to a set, and what a card is worth to them
 
 const coach = (() => {
-  const H = typeof module !== 'undefined' ? require('./rules.js') : hana;
+  const node = typeof module !== 'undefined', H = node ? require('./rules.js') : hana, T = node ? require('./think.js') : think;
   // Each goal: the cards that count, how many are needed, what it pays
   const GOALS = [
     { kind: 'three', cards: H.DRY, need: 3, points: 5 }, { kind: 'four', cards: H.DRY, need: 4, points: 4 }, { kind: 'moon', cards: [H.MOON, H.CUP], need: 2, points: 5 }, { kind: 'flower', cards: [H.CURTAIN, H.CUP], need: 2, points: 5 },
@@ -38,30 +38,29 @@ const coach = (() => {
     }
     return list.sort((a, b) => b.worth - a.worth);
   }
-  const picks = v => v.pending.options.map(take => {
-    const mine = v.taken[v.me], theirs = v.taken[1 - v.me], t = [v.pending.card, take];
-    return { take, worth: hopes([...mine, ...t], theirs) - .75 * hopes(theirs, [...mine, ...t]) };
-  }).sort((a, b) => b.worth - a.worth);
+  // What a card brings if it is played: the cards taken, and why they matter
+  const detail = (v, a) => plays(v).find(p => p.card === a.card && p.take === a.take);
+  const unseen = (v, card) => H.ALL.filter(c => H.month(c) === H.month(card) && ![...v.hands[v.me], ...v.field, ...v.taken[0], ...v.taken[1]].includes(c)).length;
 
-  // Stop now, or say koi-koi and play on for more?
-  function call(v) {
-    const me = v.me, points = v.best[me], left = v.hands[me].length, mine = v.taken[me], theirs = v.taken[1 - me];
-    const danger = goals(theirs, mine).filter(g => g.missing <= 1 && g.points > 1 || g.missing === 0 && g.extra >= 0 && g.need >= 5 || g.need >= 5 && g.missing <= 1).length;
-    const near = goals(mine, theirs).filter(g => g.missing === 1 && g.points > 1 || g.need >= 5 && g.missing === 0).length;
-    const on = points < 7 && left >= 4 && !danger && near > 0 && !v.koi[1 - me];
-    return { on, danger, near, left, points };
-  }
-
+  // The strong computer plays the round out many ways (think.js). The relaxed one goes
+  // by the cards alone, and often takes a lesser one
   function choose(v, strong, random = Math.random) {
+    if (v.phase === 'round') return { type: 'ready' };
+    if (strong) return T.rate(v)[0].a;
     if (v.phase === 'play') {
-      const list = plays(v), p = strong || random() < .55 ? list[0] : list[Math.floor(random() * Math.min(5, list.length))];
+      const list = plays(v), p = random() < .55 ? list[0] : list[Math.floor(random() * Math.min(5, list.length))];
       return { type: 'play', card: p.card, take: p.take };
     }
-    if (v.phase === 'pick') return { type: 'pick', take: picks(v)[0].take };
-    if (v.phase === 'call') return { type: call(v).on ? 'koi' : 'stop' };
-    return v.phase === 'round' ? { type: 'ready' } : null;
+    if (v.phase === 'pick') {
+      const mine = v.taken[v.me], theirs = v.taken[1 - v.me], worth = take => hopes([...mine, v.pending.card, take], theirs) - .75 * hopes(theirs, [...mine, v.pending.card, take]);
+      return { type: 'pick', take: v.pending.options.reduce((a, b) => worth(b) > worth(a) ? b : a) };
+    }
+    if (v.phase !== 'call') return null;
+    // enough turns, something of your own close, and nothing of theirs
+    const mine = v.taken[v.me], theirs = v.taken[1 - v.me], near = goals(mine, theirs).some(g => g.missing === (g.points > 1 ? 1 : 0)), danger = goals(theirs, mine).some(g => g.missing <= 1);
+    return { type: v.best[v.me] < 7 && v.hands[v.me].length >= 4 && !v.koi[1 - v.me] && near && !danger ? 'koi' : 'stop' };
   }
-  return { goals, plays, picks, call, choose, hopes };
+  return { goals, plays, detail, unseen, choose, hopes };
 })();
 
 if (typeof module !== 'undefined') module.exports = coach;
