@@ -23,9 +23,15 @@
 // ending.begin() gave it, or null for no such moment,
 // along(view): how much of the game is behind us, 0 to 1, for the light,
 // options(): what a new game is started with, note(view): a line for the panel while playing a friend,
+// won(view): did you win, true, false or null for neither, where winner(view) does not say so,
+// For more than one computer player: aside(view) says whose turn it is, speed(view) how
+// long to linger over what happens (1 is usual, and a tap then hurries things along),
+// extra(state): something a computer player does out of turn, [action, seat] or null,
+// standing(view): buttons that stay while others play, [[label, function]], see wish() and skipAhead(),
 // friendly: what the Play a friend panel says, finished(view) once when
 // a game ends. result may add more: links to put beside Play again.
-// The computer sits in seat 1, and its choices come from what seat 1 may see.
+// The computer sits in every seat but 0, and each choice comes from what that seat may see.
+// options(true) is asked when the game is for two friends.
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -111,6 +117,10 @@ const shell = {
   sung: false,     // the sound of winning or losing has been heard
   skipped: false,  // the press that ended a deal should do nothing else, nor a second one straight after it
   skipAt: 0,
+  wished: null,    // something the person may do out of turn, waiting for a pause
+  rush: false,     // the person is out and wants to see the end
+  hurry: false,    // a tap while the others play
+  cut: null,       // ends the wait there is now
   acts: 0,         // the person's moves, so that a late comment knows it is too late
 
   start(game) {
@@ -121,11 +131,11 @@ const shell = {
     const prefs = store.get(`${this.key}-prefs`) || {}, boxes = [...document.querySelectorAll('[data-pref]')];
     $('level').value = prefs.level;
     if (!$('level').value) $('level').selectedIndex = 0;
-    for (const b of boxes) b.checked = 'off' in b.dataset ? prefs[b.dataset.pref] === true : prefs[b.dataset.pref] !== false; // data-off: off until chosen
-    const keep = () => { store.set(`${this.key}-prefs`, Object.fromEntries([['level', $('level').value], ...boxes.map(b => [b.dataset.pref, b.checked])])); this.render(); };
+    for (const b of boxes) if (b.type !== 'checkbox') { if ([...b.options].some(o => o.value === prefs[b.dataset.pref])) b.value = prefs[b.dataset.pref]; } else b.checked = 'off' in b.dataset ? prefs[b.dataset.pref] === true : prefs[b.dataset.pref] !== false; // data-off: off until chosen
+    const keep = () => { store.set(`${this.key}-prefs`, Object.fromEntries([['level', $('level').value], ...boxes.map(b => [b.dataset.pref, this.pref(b.dataset.pref)])])); this.render(); };
     [$('level'), ...boxes].forEach(b => b.addEventListener('change', keep));
     sfx.box($('sound'), game.sample || 'place');
-    window.addEventListener('pointerdown', () => { this.keys = false; });
+    window.addEventListener('pointerdown', () => { this.keys = false; if (game.speed && !this.ready()) { this.hurry = true; if (this.cut) this.cut(); } });
     for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { this.skipped = Boolean(this.deal) || Date.now() - this.skipAt < 400; if (this.deal) { this.skipAt = Date.now(); this.deal.skip(); } }, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && ['invite', 'join'].includes(this.cardKind)) this.leaveTable(); });
     document.addEventListener('click', e => {
@@ -144,7 +154,7 @@ const shell = {
       else net.back(`${this.key}-table`, code).then(old => { if (old) this.sit(old.name, old.table, old.host); else { this.linked = true; this.invitation('join'); } });
     } else this.solo();
   },
-  pref(name) { const b = document.querySelector(`[data-pref="${name}"]`); return b ? b.checked : false; },
+  pref(name) { const b = document.querySelector(`[data-pref="${name}"]`); return !b ? false : b.type === 'checkbox' ? b.checked : b.value; },
 
   // ---- alone ----
   solo(fresh = false) {
@@ -168,23 +178,43 @@ const shell = {
     this.run++;
     if (this.deal) this.deal.skip();
     if (this.duel) this.duel.stop();
-    Object.assign(this, { deal: null, due: false, sung: false, duel, queue: [], busy: false, advice: null, asked: 0, said: '', told: [], shown: null });
+    Object.assign(this, { deal: null, due: false, sung: false, duel, queue: [], busy: false, advice: null, asked: 0, said: '', told: [], shown: null, wished: null, rush: false, hurry: false });
     if (this.game.reset) this.game.reset();
     if (duel.playing) this.take([{ e: null, v: duel.view }]);
   },
+  forTwo() { const { options } = this.game; return options && (() => options(true)); },
   backdrop() {
     document.body.classList.add('with-friend', 'inviting');
     this.hold = true;
-    this.open(new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, other: 'Your friend', show: f => this.take(f) }));
+    this.open(new Duel({ id: this.game.id, rules: this.game.rules, options: this.forTwo(), other: 'Your friend', show: f => this.take(f) }));
   },
 
   // ---- what happens, one thing at a time ----
   ready() { return !this.busy && !this.hold && this.shown && this.duel.playing && this.duel.open && this.shown.waiting.includes(this.shown.me); },
+  // Wait, unless the person hurries things along
+  async pause(ms) {
+    const { speed } = this.game, factor = this.rush ? 0 : !speed ? 1 : this.hurry ? .2 : speed(this.shown);
+    if (!speed) return wait(ms);
+    if (!factor) return;
+    await Promise.race([wait(ms * factor), new Promise(done => { this.cut = done; })]);
+    this.cut = null;
+  },
+  // Something done out of turn, by the person or a computer player. True if it happened
+  between() {
+    const { game, duel, wished } = this;
+    if (this.hold || !duel.playing) return false;
+    this.wished = null;
+    if (wished && duel.act(wished)) return this.queue.length > 0;
+    const x = !duel.net && game.extra && game.extra(duel.t.s);
+    return Boolean(x) && duel.answer(...x) && this.queue.length > 0;
+  },
+  wish(action) { if (this.ready()) this.act(action); else { this.wished = action; if (!this.busy) this.next(); } },
+  skipAhead() { this.rush = true; if (this.cut) this.cut(); this.render(); },
   take(frames) { this.queue.push(...frames); if (!this.busy) this.next(); },
   async next() {
     const run = this.run;
     this.busy = true;
-    while (this.queue.length) {
+    while (this.queue.length || this.between()) {
       if (this.deal) { this.deal.skip(); this.deal = null; } // your friend wants another game already
       const { e, v } = this.queue.shift(), t = e && this.game.told(e, v);
       if (e || !this.shown) this.told = [];
@@ -204,22 +234,23 @@ const shell = {
         this.deal = null;
         continue;
       }
-      if (t && t.sound) sfx.play(t.sound, { option: t.clip });
+      if (t && t.sound && !this.rush) sfx.play(t.sound, { option: t.clip });
       if (t && t.pegs) sfx.play('peg', { after: t.sound ? .4 : 0 });
-      if (t && t.pace && !this.hold) await wait(calm ? t.pace * .7 : t.pace);
+      if (t && t.pace && !this.hold) await this.pause(calm ? t.pace * .7 : t.pace);
       if (run !== this.run) return;
     }
     this.busy = false;
     this.render();
-    if (this.ready()) this.game.study && this.game.study(this.shown);
-    if (this.duel.net || this.hold || !this.shown.waiting.includes(1)) return;
-    await wait(this.shown.phase === 'show' ? 0 : 650);
+    if (this.ready()) { this.hurry = false; if (this.game.study) this.game.study(this.shown); }
+    const seat = this.shown.waiting.find(i => i !== 0); // a computer player
+    if (this.duel.net || this.hold || seat === undefined) return;
+    await this.pause(this.shown.phase === 'show' ? 0 : 650);
     if (run !== this.run || this.busy) return;
     const { rules, coach } = this.game, { n } = this.duel.t;
     const slow = setTimeout(() => { if (run === this.run && !this.busy && this.duel.t.n === n) $('status').textContent = this.game.slow ? this.game.slow() : 'The computer is thinking…'; }, 1200);
-    const choice = await coach.choose(rules.view(this.duel.t.s, 1), $('level').value === 'strong');
+    const choice = await coach.choose(rules.view(this.duel.t.s, seat), $('level').value === 'strong');
     clearTimeout(slow);
-    if (run === this.run && this.duel.t.n === n) this.duel.answer(choice);
+    if (run === this.run && this.duel.t.n === n) this.duel.answer(choice, seat);
   },
   // A new hand goes out card by card. Null if there is nothing to deal.
   dealing(e, v) {
@@ -253,7 +284,7 @@ const shell = {
     if (!done) this.advice = was;
     else if (late) verdict.then(a => { if (a && now === this.acts && !this.advice) { this.advice = a; this.render(); } });
   },
-  playAgain() { if (this.game.reset) this.game.reset(); this.advice = null; if (!this.duel.net) counting.fresh(); this.duel.act({ type: 'again' }); this.render(); },
+  playAgain() { this.rush = this.hurry = false; if (this.game.reset) this.game.reset(); this.advice = null; if (!this.duel.net) counting.fresh(); this.duel.act({ type: 'again' }); this.render(); },
 
   // ---- drawing ----
   render(event = null) {
@@ -267,6 +298,7 @@ const shell = {
     const stall = this.hold || !duel.net || v.phase === 'over' ? '' : duel.down ? 'Your connection dropped. Trying again…' : duel.left ? `${this.them()} left the table.` : !duel.here && (theirs || !duel.hosting) ? `${this.them()} is away. The game waits for them.` : '';
     $('status').textContent = this.hold ? '' : stall || (still || !this.said ? [this.said, theirs ? (game.aside && game.aside(v)) || `${this.them()} to play.` : game.status(v, this)].filter(Boolean).join(' ') : this.said);
     this.buttons = still ? game.actions(v, this) : theirs && !this.busy && game.anytime && duel.net && duel.open ? game.anytime(v) : [];
+    if (game.standing && !this.hold && v.phase !== 'over') this.buttons = [...this.buttons, ...game.standing(v)];
     $('actions').innerHTML = this.buttons.map(([label, , primary, off], i) => `<button type="button" class="lk-btn ${primary ? 'primary' : ''}" data-act="${i}" ${off ? 'disabled' : ''}>${label}</button>`).join('');
     this.renderOver();
     $('coach').innerHTML = this.hold || duel.net ? this.friendPanel() : this.coachPanel(v, mine);
@@ -313,7 +345,8 @@ const shell = {
   sing(v) {
     if (this.sung) return;
     this.sung = true;
-    sfx.play(v.winner === null ? 'turn' : v.winner === v.me ? 'win' : 'lose');
+    const won = this.game.won ? this.game.won(v) : v.winner === null ? null : v.winner === v.me;
+    sfx.play(won === null ? 'turn' : won ? 'win' : 'lose');
   },
   them() { return this.duel.net ? this.duel.them || 'Your friend' : 'The computer'; },
   label() { return this.duel.net ? this.them() : this.hold ? 'Your friend' : 'Computer'; }, // beside a score
@@ -363,7 +396,7 @@ const shell = {
       if (table && table.s && table.n) counting[this.game.rules.over(table.s) ? 'ended' : 'begun']('friend', this.code); // the host counts for both
     };
     keep(saved, host);
-    const duel = new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, net, name, saved, keep, change: () => { if (duel === this.duel) this.render(); if (duel === this.friend && !this.shownFriend) this.invitation('wait'); },
+    const duel = new Duel({ id: this.game.id, rules: this.game.rules, options: this.forTwo(), net, name, saved, keep, change: () => { if (duel === this.duel) this.render(); if (duel === this.friend && !this.shownFriend) this.invitation('wait'); },
       show: frames => {
         if (!this.shownFriend) { // the game begins: clear the invitation away
           this.shownFriend = true;

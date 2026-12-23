@@ -1,8 +1,9 @@
 // think.js — how good each move is, from what one player may know. While cards are
 // left in the deck, the hidden ones are dealt out many ways that fit what has been
 // seen, and each move is played to the end by a quick player. Once the deck is gone
-// both hands are known, so the ending is worked out exactly.
-// A move's score is the chance of not being the fool: 1 out first, .5 a draw, 0 the fool.
+// and two players are left, both hands are known, so the ending is worked out exactly.
+// A move's score is the chance of not being the fool: 1 out in time, 0 the fool. Between two
+// a draw is .5; with more, nobody is the fool then, so it is as good as being out.
 
 const think = (() => {
   const D = typeof module !== 'undefined' ? require('./rules.js') : durak;
@@ -15,15 +16,17 @@ const think = (() => {
 
   // Cards that could be anywhere: not in this hand, on the table, gone, or known
   function hidden(v) {
-    const seen = new Set([...v.hands[v.me], ...v.gone, ...v.known[1 - v.me], ...v.table.flatMap(p => p.by === null ? [p.card] : [p.card, p.by]), ...(v.left ? [v.trump] : [])]);
+    const seen = new Set([...v.hands[v.me], ...v.gone, ...v.known.flat(), ...v.table.flatMap(p => p.by === null ? [p.card] : [p.card, p.by]), ...(v.left ? [v.trump] : [])]);
     return D.PACK.filter(c => !seen.has(c));
   }
   // A whole game that this player cannot tell from the real one
   function imagine(v, random) {
-    const them = 1 - v.me, rest = hidden(v), s = { ...v, hands: [null, null], table: v.table.map(p => ({ ...p })) };
+    const rest = hidden(v), s = { ...v, hands: [...v.hands], known: [...v.known], table: v.table.map(p => ({ ...p })) }, six = suit(v.trump) * 13 + 5;
     for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
-    s.hands[v.me] = v.hands[v.me];
-    s.hands[them] = [...v.known[them], ...rest.splice(0, v.hands[them].length - v.known[them].length)];
+    // anyone holding the six of trumps would have swapped it by now, so it is still in the deck
+    if (v.swap && v.left > 1 && rest.includes(six)) rest.push(...rest.splice(rest.indexOf(six), 1));
+    v.hands.forEach((h, i) => { if (i !== v.me) s.hands[i] = [...v.known[i], ...rest.splice(0, h.length - v.known[i].length)]; });
+    if (v.swap) for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
     s.deck = v.left ? [v.trump, ...rest] : [];
     return s;
   }
@@ -57,13 +60,17 @@ const think = (() => {
     const c = s.table.length < s.limit ? cheapest(hand.filter(c => on.has(rank(c)))) : null;
     return c !== null && (!more || cost(c, trumps) < (s.phase === 'taking' ? 5 : 6)) ? { type: 'attack', cards: [c] } : { type: 'done' };
   }
+  const worth = (s, me) => s.fool === null ? (s.hands.length > 2 ? 1 : .5) : s.fool === me ? 0 : 1;
   function finish(s, me, random) {
+    const more = s.hands.length > 2;
     while (s.phase !== 'over') {
+      if (more && s.out.includes(me)) return 1; // whoever is the fool, it is not this player
+      if (s.swap && s.six !== null && D.canSwap(s, s.six)) D.act(s, s.six, { type: 'swap' });
       let a = quick(s);
       if (random() < .08) { const all = D.moves(s); a = all[Math.floor(random() * all.length)]; }
       D.act(s, D.waiting(s)[0], a);
     }
-    return s.winner === null ? .5 : s.winner === me ? 1 : 0;
+    return worth(s, me);
   }
 
   // ---- the ending, exactly ----
@@ -71,8 +78,8 @@ const think = (() => {
     const known = new Map();
     let left = POSITIONS;
     return function solve(s) {
-      if (s.phase === 'over') return s.winner === null ? .5 : s.winner === me ? 1 : 0;
-      const key = `${s.phase[0]}${s.attacker}${s.limit}|${[...s.hands[0]].sort((a, b) => a - b)}|${[...s.hands[1]].sort((a, b) => a - b)}|${s.table.map(p => `${p.card}.${p.by}`)}`;
+      if (s.phase === 'over') return worth(s, me);
+      const key = `${s.phase[0]}${s.attacker}${s.defender}${s.adder}${s.passed}/${s.limit}|${s.hands.map(h => [...h].sort((a, b) => a - b)).join('|')}|${s.table.map(p => `${p.card}.${p.by}`)}`;
       if (known.has(key)) return known.get(key);
       if (--left < 0) throw new Error('too many positions');
       const seat = D.waiting(s)[0], mine = seat === me, trumps = suit(s.trump);
@@ -93,11 +100,11 @@ const think = (() => {
   const price = (a, trumps) => a.type === 'take' ? 40 : a.type === 'done' ? 30 : a.type === 'attack' ? Math.min(...a.cards.map(c => cost(c, trumps))) - a.cards.length : cost(a.card, trumps);
 
   // Every move with its score, best first. sure: the ending was worked out exactly
-  function rate(v, deals = DEALS) {
+  function rate(v, deals = v.hands.length > 2 ? DEALS * 2 : DEALS) { // more hands to guess at, and smaller differences
     const random = generator(seedOf(v)), trumps = suit(v.trump);
     const list = D.moves(imagine(v, random)).map(a => ({ a, score: 0, sure: false }));
     const order = () => list.sort((x, y) => y.score - x.score || price(x.a, trumps) - price(y.a, trumps));
-    if (!v.left) {
+    if (!v.left && v.hands.filter(h => h.length).length <= 2) {
       const s = imagine(v, random), solve = solver(v.me);
       try {
         for (const m of list) { const t = D.copy(s); D.act(t, v.me, m.a); m.score = solve(t); m.sure = true; }

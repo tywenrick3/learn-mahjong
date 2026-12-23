@@ -1,5 +1,6 @@
 // lessons.js — Durak from zero, one attack at a time.
-// A step may carry table: { trump, left, pairs, attacker } for the deck and the attack above the hand
+// A step may carry table: { trump, left, pairs, attacker } for the deck and the attack above the hand,
+// and seats: [{ name, cards, does }] for the other players when there are several
 
 const LESSONS = (() => {
   const node = typeof module !== 'undefined';
@@ -11,11 +12,13 @@ const LESSONS = (() => {
   const table = (trump, left, pairs = '', attacker = 1) => ({ trump: card(trump), left, attacker, pairs: pairs ? pairs.split(', ').map(p => { const [a, b] = cards(p); return { card: a, by: b === undefined ? null : b }; }) : [] });
   const hand = (t, more) => ({ label: 'Your hand', cards: cards(t), ...more });
   const pick = (t, n = 1) => ({ task: true, pick: n, rows: [hand(t, { tap: true })] });
+  // the others at the table: 'Vera 5 attacks, Misha 6'
+  const seats = t => t.split(', ').map(p => { const [name, n, does = ''] = p.split(' '); return { name, cards: Number(n), does }; });
   const beats = (on, trump) => ([c]) => D.beats(c, card(on), D.suit(card(trump)));
 
   return [
     { title: 'Cards and trumps', steps: [
-      { title: 'Get rid of your cards', text: 'Durak is Russian for fool. Both players try to run out of cards, and the last one still holding some is the fool. The game has a loser but no winner.', table: table('9H', 24), rows: [hand('6C JC 8D QD 7S KH')] },
+      { title: 'Get rid of your cards', text: 'Durak is Russian for fool. Everyone tries to run out of cards, and the last one still holding some is the fool. The game has a loser but no winner.', table: table('9H', 24), rows: [hand('6C JC 8D QD 7S KH')] },
       { title: 'Six up to ace', text: 'The twos to fives are left out, which makes 36 cards. Six is the lowest and ace is the highest. The jack is drawn as a boat, the queen as the moon and the king as a mountain. Tap the highest card here.',
         ...pick('TD QS KC 9H'), goal: is('KC'), ok: 'Only an ace is higher than a king.', no: ([c]) => `That is ${name(c)}. From the top it goes ace, king, queen, jack, ten.` },
       { title: 'The trump suit', text: 'You are each dealt six cards. The next card is turned up under the deck, and its suit is trumps for the whole game. Trumps beat every other suit. Tap your trump.',
@@ -68,7 +71,7 @@ const LESSONS = (() => {
         table: table('9S', 14, '7C 9C, 7H'), them: cards('6H TD QC KD'), transfer: true, rows: [hand('7D JC KS AH')], options: ['Yes, it is the same rank', 'No, it is too late'], answer: 1, why: 'Once you beat a card you are defending until the attack is over.' },
       { title: 'Two at once', text: 'In this version you may also start an attack with several cards of one rank. Tap two cards you could play together.',
         table: table('9S', 14, '', 0), them: cards('6H TD QC 9D 7H AC'), transfer: true, ...pick('8C 8H JC KD', 2), goal: p => D.rank(p[0]) === D.rank(p[1]), ok: 'They have to answer both eights.', no: 'Those are different ranks.' },
-      { title: 'How to switch it on', text: 'Tick “Allow passing an attack back” beside the table. It is off to begin with, so you can get used to the plain game first.', table: table('9S', 14, '7C, 7D'), rows: [hand('JC KS AH')] },
+      { title: 'How to switch it on', text: 'Tick “Allow passing an attack on” beside the table. It is off to begin with, so you can get used to the plain game first. With three or four players, the attack goes on to the next player instead of back.', table: table('9S', 14, '7C, 7D'), rows: [hand('JC KS AH')] },
     ] },
     { title: 'What to save', steps: [
       { title: 'Is it worth an ace?', text: 'It is early in the game. They attack with the ten of spades, and the only card you have that beats it is the ace of trumps. What is better?',
@@ -84,12 +87,36 @@ const LESSONS = (() => {
       { title: 'Your coach', text: 'Choose a card yourself first. If you are stuck, ask the coach. It tells you what to look for, and it only shows you a card if you ask again. After your move it tells you if something else was better.',
         table: table('9H', 14, '8C'), rows: [{ label: 'The coach would play the marked card', cards: cards('JC AC KD QS 7H AH'), told: cards('JC') }] },
     ] },
+    { title: 'More than two players', steps: [
+      { title: 'The next player round', text: 'Three or four can play, each for themselves. You always attack the next player round, and the others are shown in that order from the left. It is your attack. Who has to beat your card?',
+        seats: seats('Vera 6, Misha 6, Olya 6'), table: table('9H', 12, '', 0), rows: [hand('6C TD QS KC JH AS')], options: ['Vera', 'Misha', 'Olya'], answer: 0, why: 'If Vera beats the attack, Vera attacks Misha next, and so on round the table.' },
+      { title: 'Joining in', text: 'Vera attacked Misha with the seven of diamonds, and Misha beat it. Now everyone else may add cards that match, not only Vera. Tap the card you can add.',
+        seats: seats('Vera 5 attacks, Misha 5 defends, Olya 6'), table: table('9H', 12, '7D JD', 0), ...pick('JC QS KH 8C'), goal: is('JC'), ok: 'Misha has to beat it, although it is Vera’s attack.', no: 'Only a seven or a jack matches the cards on the table.' },
+      { title: 'Taking misses a turn', text: 'Misha could not beat the queen of spades and has taken the cards. Who attacks next?',
+        seats: seats('Vera 5 attacks, Misha 5 takes, Olya 6'), table: table('9H', 12, '7D JD, JC QC, QS'), rows: [hand('8C 9D TS AC KH')], options: ['Vera', 'Misha', 'Olya'], answer: 2, why: 'Misha misses a turn, so the attack goes to the player after Misha. Olya attacks you.' },
+      { title: 'When it helps to join in', text: 'Misha is attacking Olya. If Olya beats everything, who is attacked next?',
+        seats: seats('Vera 6, Misha 5 attacks, Olya 5 defends'), table: table('9H', 12, '8S TS'), rows: [hand('8D TC QC KD AH')], options: ['Vera', 'Misha', 'You'], answer: 2, why: 'Olya would attack the next player round, and that is you. Adding your eight gives Olya one more card to beat, and if Olya takes the cards, you attack next.' },
+      { title: 'Players who are out', text: 'The deck is gone and Vera has run out of cards, so Vera cannot be the fool. It is your attack. Who do you attack?',
+        seats: seats('Vera 0, Misha 3, Olya 4'), table: table('9H', 0, '', 0), rows: [hand('9C KD')], options: ['Vera', 'Misha', 'Olya'], answer: 1, why: 'Anyone who is out is passed over. The game goes on until only one player holds cards, and that player is the fool.' },
+      { title: 'Choosing how many', text: 'Choose two, three or four players beside the table. The computer plays the others. When you can add a card to someone else’s attack, the game waits for you.', seats: seats('Vera 6, Misha 6, Olya 6'), table: table('9H', 12), rows: [hand('6C TD QS KC JH AS')] },
+    ] },
+    { title: 'The six of trumps', steps: [
+      { title: 'A good swap', text: 'The king of hearts is showing from under the deck, so hearts are trumps. If you were dealt the six of trumps, or drew it, you may swap it for that card. Tap the card you can swap.',
+        table: table('KH', 14), ...pick('9C QD AS 6H'), goal: is('6H'), ok: 'The king goes into your hand and the six goes under the deck. It does not use up your turn.', no: 'Only the six of trumps can be swapped, and hearts are trumps.' },
+      { title: 'At any time', text: 'You were dealt the six of trumps, and now you are attacked with the nine of trumps. Can you beat it?',
+        table: table('QH', 10, '9H'), rows: [hand('8C JD KS 6H')], options: ['Yes, after a swap', 'No, take the nine'], answer: 0, why: 'You may swap even in the middle of an attack. The queen of trumps then beats the nine.' },
+      { title: 'Not from an attack', text: 'You took an attack, and the six of trumps was one of the cards you picked up. Can you swap it?',
+        table: table('KH', 10), rows: [hand('8C JD KS TC 9S 6H')], options: ['Yes', 'No'], answer: 1, why: 'Only a player who was dealt the six or drew it from the deck may swap it.' },
+      { title: 'Before the deck runs out', text: 'The last card has been drawn, and you still have the six of trumps. Can you swap it now?',
+        table: table('KH', 0), rows: [hand('8C JD 6H')], options: ['Yes', 'No'], answer: 1, why: 'The turned-up card was the last one to be drawn, so there is nothing left to swap for. It is best to swap as soon as you can.' },
+      { title: 'Where to find it', text: 'When you can swap, a button called “Swap your six” appears under your cards. Not everyone plays with this rule. To play without it, untick “Allow swapping the six of trumps” beside the table.', table: table('KH', 14), rows: [hand('9C QD AS 6H')] },
+    ] },
   ];
 })();
 
 if (typeof module !== 'undefined') module.exports = { LESSONS };
 if (typeof document !== 'undefined') cardStage.start({
   key: 'ts-learn-durak', scene: 'birch', lessons: LESSONS, card: draw.card, name: draw.name,
-  above: s => s.table ? `<div class="dk-lesson">${draw.deck(s.table.left, s.table.trump)}${s.table.pairs.length ? draw.attack(s.table.pairs) : ''}</div>` : '',
+  above: s => (s.seats ? draw.seats(s.seats) : '') + (s.table ? `<div class="dk-lesson">${draw.deck(s.table.left, s.table.trump)}${s.table.pairs.length ? draw.attack(s.table.pairs) : ''}</div>` : ''),
   ready: { title: 'You are ready to play', text: 'Your first game is against the computer, playing relaxed, with the coach beside you. Do not worry about remembering every card. Start with the high trumps and add more as you get used to it.', links: [['Play a game', './']] },
 });

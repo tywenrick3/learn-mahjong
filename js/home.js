@@ -92,7 +92,7 @@
     { id: 'hanafuda', name: 'Hanafuda', about: 'Match flower cards by their month.', players: 'For two', learn: 'hanafuda/learn.html', play: 'hanafuda/' },
     { id: 'go', name: 'Go', about: 'Surround the most of the board.', players: 'For two', learn: 'go/learn.html', play: 'go/' },
     { id: 'chess', name: 'Chess', about: 'Trap their king and guard yours.', players: 'For two', learn: 'chess/learn.html', play: 'chess/' },
-    { id: 'durak', name: 'Durak', about: 'Beat every card, or pick them all up.', players: 'For two', learn: 'durak/learn.html', play: 'durak/' },
+    { id: 'durak', name: 'Durak', about: 'Beat every card, or pick them all up.', players: 'For two to four', learn: 'durak/learn.html', play: 'durak/' },
   ];
 
   // On a wide screen one panel is open and the rest are slices (see home.css): to begin with, the game

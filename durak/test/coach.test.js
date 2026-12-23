@@ -43,6 +43,27 @@ for (let g = 0; g < 16; g++) play(D.start(random, undefined, { transfer: g % 2 =
   }
   return a;
 });
+// the same with three and four players, where the others go by name
+for (let g = 0; g < 12; g++) play(D.start(random, undefined, { players: 3 + g % 2, transfer: g % 4 > 1, swap: true }), (v, seat) => {
+  const rated = T.rate(v, 8), made = T.imagine(v, random);
+  assert([...made.hands.flat(), ...made.deck, ...v.gone, ...v.table.flatMap(p => p.by === null ? [p.card] : [p.card, p.by])].length === 36, 'an imagined table has every card once');
+  assert(v.hands.every((h, i) => made.hands[i].length === h.length && v.known[i].every(c => made.hands[i].includes(c))), 'and gives everyone what they are known to hold');
+  assert(JSON.stringify(T.rate({ ...v, hands: v.hands.map((h, i) => i === seat ? h : h.map(() => null)) }, 8)) === JSON.stringify(rated), 'only what this seat may know');
+  for (const x of [C.hint(v, rated, 1), C.hint(v, rated, 2), ...rated.map(m => C.judge(v, m.a, rated))]) if (x) {
+    said++;
+    const all = [x.title, ...[].concat(x.text)].join(' ');
+    assert(!/undefined|null|NaN|false/.test(all) && !/\b(they|their|them)\b/i.test(all.replace('all of them', '')), `a whole sentence that names people: ${all}`);
+  }
+  return C.choose(v, false, random);
+});
+// a position where the same cards went round for ever: strong players find a way out
+{
+  const hands = [[13, 35, 5, 9, 44], [24, 11, 32, 37, 45], [0, 26, 25, 21, 38, 8], []];
+  const s = { ...D.start(random, 3, { players: 4 }), hands, deck: [], trump: 44, out: [3], known: hands, bouts: 61, limit: 5, gone: D.PACK.filter(c => !hands.flat().includes(c)) };
+  let n = 0;
+  while (!D.over(s) && n++ < 1500) D.act(s, D.waiting(s)[0], C.choose(D.view(s, D.waiting(s)[0]), true, random));
+  assert(D.over(s), 'a long game still ends');
+}
 const until = Date.now() + 7000;
 for (let g = 0; g < 120 && Date.now() < until; g++) {
   const seat = g % 2, s = play(D.start(random, undefined, { transfer: g % 4 > 1 }), (v, i) => i === seat ? T.rate(v, 60)[0].a : C.choose(v, false, random));

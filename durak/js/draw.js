@@ -10,9 +10,9 @@ const draw = (() => {
     return [...hand].sort((a, b) => (suit(a) === suit(trump) ? 9 : order.indexOf(suit(a))) - (suit(b) === suit(trump) ? 9 : order.indexOf(suit(b))) || high(a) - high(b));
   };
   // Cards that move closer together when there are many. Two rows if the screen is narrow
-  function hand(cards, one) {
+  function hand(cards, seat, one) {
     const half = cards.length > 12 ? Math.ceil(cards.length / 2) : cards.length, row = l => `<div class="dk-row">${l.map(c => `<div class="dk-slot">${one(c)}</div>`).join('')}</div>`;
-    return `<div class="dk-hand ${cards.length > 12 ? 'many' : ''}" data-place="me">${row(cards.slice(0, half))}${half < cards.length ? row(cards.slice(half)) : ''}</div>`;
+    return `<div class="dk-hand ${cards.length > 12 ? 'many' : ''}" data-place="seat${seat}">${row(cards.slice(0, half))}${half < cards.length ? row(cards.slice(half)) : ''}</div>`;
   }
   const pip = s => `<svg class="dk-suit" viewBox="-14 -14 28 28" role="img" aria-label="${SUIT_NAMES[s]}"><path d="${SUITS[s]}" fill="${hue(s * 13)}"/></svg>`;
   // The deck, with the trump card showing from under it
@@ -24,5 +24,8 @@ const draw = (() => {
   const attack = (table, more = () => '') => `<div class="dk-attack" data-place="attack">${table.map(p => `<div class="dk-pair ${p.by === null ? 'open' : ''}">${card(p.card, { more: more(p.card) })}${p.by === null ? '' : card(p.by)}</div>`).join('')}</div>`;
   const gone = cards => `<div class="dk-spot"><div class="dk-gone" data-place="gone">${cards.slice(-12).map(c => back(c)).join('')}</div><p>${cards.length ? 'Gone' : ''}</p></div>`;
 
-  return { ...faces, back, sorted, hand, deck, attack, gone, pip };
+  // The other players in a lesson, as they sit at the table
+  const seats = list => `<div class="dk-top several dk-others">${list.map(s => `<div class="dk-seat ${s.cards ? '' : 'out'}"><div class="dk-them">${Array.from({ length: s.cards }, () => `<div class="dk-slot">${back()}</div>`).join('')}</div><p><b>${s.name}</b> ${s.cards ? `${s.cards} cards` : 'Out'}</p><p class="dk-does">${s.does}</p></div>`).join('')}</div>`;
+
+  return { ...faces, back, sorted, hand, deck, attack, gone, pip, seats };
 })();

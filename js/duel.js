@@ -5,6 +5,7 @@
 // The rules object gives: start(random, first), act(state, seat, action, emit, random),
 // view(state, seat), check(view), over(state) and winner(state) (0, 1 or null for a draw).
 // worth(state), if there, says how many games the win counts as.
+// deals(state), if there, says who deals the next game: a seat, or null to start afresh.
 // options(), if given, is asked when a game starts and handed to start as a third argument.
 //
 // show(frames) is handed what happened: [{ e: event or null, v: view after it }].
@@ -47,8 +48,8 @@ class Duel {
     this.tell(this.net.host, { do: 'act', action, n: this.seen.n });
     return true;
   }
-  // The computer's move, when playing alone
-  answer(action) { return !this.net && this.apply(1, action); }
+  // A computer player's move, when playing alone. Some games have more than one of them
+  answer(action, seat = 1) { return !this.net && this.apply(seat, action); }
 
   apply(seat, action) {
     const { t, rules } = this, frames = [[], []];
@@ -58,13 +59,14 @@ class Duel {
       if (!rules.over(t.s) || t.again[seat]) return false;
       t.again[seat] = true;
       if (this.net && !t.again[1 - seat]) { this.spread(frames); return true; }
-      t.s = this.begin(rules.winner(t.s) === null ? undefined : 1 - rules.winner(t.s)); // the loser gets the better seat
+      const first = rules.deals ? rules.deals(t.s) : rules.winner(t.s) === null ? null : 1 - rules.winner(t.s); // the loser gets the better seat
+      t.s = this.begin(first === null ? undefined : first);
       t.again = [false, false];
       emit({ type: 'deal', seat: t.s.dealer });
     } else {
       const before = rules.over(t.s);
       if (!rules.act(t.s, seat, action, emit, this.random)) return false;
-      if (!before && rules.over(t.s) && rules.winner(t.s) !== null) t.wins[rules.winner(t.s)] += rules.worth ? rules.worth(t.s) : 1;
+      if (!before && rules.over(t.s) && rules.winner(t.s) in t.wins) t.wins[rules.winner(t.s)] += rules.worth ? rules.worth(t.s) : 1;
     }
     this.spread(frames);
     return true;

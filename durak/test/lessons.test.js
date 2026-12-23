@@ -77,5 +77,31 @@ const rate = t => { // low cards of the plain suits have gone, as they would hav
 for (const [t, c] of [['Your coach', 'JC'], ['Spend as little as you can', 'JC'], ['Start low', '6C']]) { const all = rate(t), m = all.find(m => (m.a.card ?? m.a.cards?.[0]) === card(c)); assert(all[0].score - m.score < .03, `${t}: the coach would not call it a mistake: ${JSON.stringify([all[0], m])}`); }
 { const t = at('Count the trumps').rows.flatMap(r => r.cards); assert(t.length === 8 && D.PACK.filter(c => D.suit(c) === 2).length === 9 && !t.includes(card('8H')), 'one trump is missing, the eight'); }
 { const s = at('Who attacks first'), low = Math.min(...s.rows[0].cards.filter(c => D.suit(c) === 2).map(D.high)); assert(low === D.high(card('8H')), 'the lowest trump is the eight'); }
+// more than two players, and the six: each step as a real game with its own seats
+{
+  const NAMES = ['You', 'Vera', 'Misha', 'Olya'];
+  const table = (s, attacker, defender, more = {}) => {
+    const mine = s.rows[0].cards, on = s.table.pairs.flatMap(p => p.by === null ? [p.card] : [p.card, p.by]), rest = D.PACK.filter(c => ![...mine, ...on, s.table.trump].includes(c)), take = n => rest.splice(0, n);
+    const hands = [[...mine], ...(s.seats || [{ cards: 6 }]).map(x => take(x.cards))], open = s.table.pairs.some(p => p.by === null);
+    return { ...D.start(() => .5, 0, { players: hands.length, swap: true }), hands, deck: s.table.left ? [s.table.trump, ...take(s.table.left - 1)] : [], trump: s.table.trump, attacker, defender, adder: 0, passed: [], opener: attacker, limit: 6, phase: open ? 'defend' : 'attack',
+      table: s.table.pairs.map(p => ({ ...p })), gone: rest, known: hands.map(() => []), six: null, out: hands.map((h, i) => i).filter(i => !hands[i].length), ...more };
+  };
+  for (const l of LESSONS.slice(-2)) for (const s of l.steps) if (s.seats) { // who is said to do what fits the order round the table
+    const a = s.seats.findIndex(x => x.does === 'attacks'), d = s.seats.findIndex(x => /defends|takes/.test(x.does));
+    assert(a < 0 ? d < 0 : d === a + 1, `${s.title}: the next player round is attacked`);
+    assert(s.seats.every((x, i) => x.name === NAMES[i + 1]), `${s.title}: everyone in their own seat`);
+  }
+  { const s = at('The next player round'), g = table(s, 0, 1); assert(D.after(g, 0) === 1 && answer(s.title) === 'Vera', 'you attack Vera'); D.act(g, 0, { type: 'attack', cards: [g.hands[0][0]] }); assert(D.waiting(g)[0] === 1, 'who answers'); }
+  { const s = at('Joining in'), g = table(s, 1, 2); assert(same(D.moves(g).flatMap(a => a.cards || []), picked(s.title)), 'the only card to add'); }
+  { const s = at('Taking misses a turn'), g = table(s, 1, 2); D.act(g, 2, { type: 'take' }); while (g.table.length) assert(D.act(g, D.waiting(g)[0], { type: 'done' }), 'nobody adds'); assert(NAMES[g.attacker] === answer(s.title) && g.defender === 0, 'the player after the one who took, and you are attacked'); }
+  { const s = at('When it helps to join in'), g = table(s, 2, 3), t = D.copy(g); assert(D.moves(g).some(a => a.type === 'attack' && a.cards[0] === card('8D')), 'you may add the eight');
+    while (g.table.length) assert(D.act(g, D.waiting(g)[0], { type: 'done' }), 'nobody adds'); assert(g.attacker === 3 && NAMES[g.defender] === answer(s.title), 'then you are attacked');
+    t.phase = 'taking'; while (t.table.length) D.act(t, D.waiting(t)[0], { type: 'done' }); assert(t.attacker === 0, 'if Olya takes, you attack'); }
+  { const s = at('Players who are out'), g = table(s, 0, 2); assert(NAMES[D.after(g, 0)] === answer(s.title), 'Vera is passed over'); }
+  const six = card('6H'), swaps = (s, held) => D.canSwap(table(s, 1, 0, { six: held }), 0);
+  { const s = at('A good swap'), g = table(s, 1, 0, { six: 0 }); assert(picked(s.title)[0] === six && D.act(g, 0, { type: 'swap' }) && g.hands[0].includes(card('KH')) && g.deck[0] === six, 'the swap'); }
+  { const s = at('At any time'), g = table(s, 1, 0, { six: 0 }), can = () => D.moves(g).some(a => a.type === 'beat'); assert(!can() && D.act(g, 0, { type: 'swap' }) && can() && D.moves(g).find(a => a.type === 'beat').card === card('QH'), 'only the queen beats it'); }
+  assert(swaps(at('A good swap'), 0) && !swaps(at('Not from an attack'), null) && !swaps(at('Before the deck runs out'), 0), 'when it may be swapped');
+}
 console.log(failures ? `${failures} FAILED` : `ok: ${steps.length} steps in ${LESSONS.length} lessons\nALL TESTS PASSED`);
 process.exit(failures ? 1 : 0);
