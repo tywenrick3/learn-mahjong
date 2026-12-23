@@ -287,6 +287,7 @@ if ('onpagereveal' in globalThis) (() => {
   // other is the page at the far end: exactly one of the two is the start screen
   const carry = (e, other) => {
     if (!e.viewTransition) return;
+    e.viewTransition.ready.catch(() => {}); // skipping it is not a fault
     const el = other === null || (here === '') === (other === '') ? null : here === '' ? panel(other) : table();
     if (!el || !inSight(el, e.type === 'pageswap' ? 0 : .2) || lake.calm.matches) return e.viewTransition.skipTransition();
     el.style.viewTransitionName = 'place';
