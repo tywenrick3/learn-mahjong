@@ -92,7 +92,7 @@
 
 /* the history page: small boards, all to the same scale, and a pair of stones */
 .hs-story .go-mini { display: block; flex: none; width: calc(var(--lines) * 6px); }
-.hs-story .go-mini:only-child { width: calc(var(--lines) * 11px); }
+.hs-story .go-mini:only-child { width: min(100%, 280px); }
 .hs-story .go-letters { display: none; }
 .hs-story .go-lines { stroke-width: 1.2; } .hs-story .go-mini:only-child .go-lines { stroke-width: .8; } .hs-story .go-dot { r: 1.6px; }
 .hs-story .go-disc { width: 64px; height: 64px; }

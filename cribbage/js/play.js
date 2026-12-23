@@ -1,6 +1,6 @@
 // play.js — cribbage at the table: what you see, tap and hear
 
-const KIND = { fifteen: 'Fifteen', thirtyone: 'Thirty-one', pair: 'Pair', three: 'Three of a kind', four: 'Four of a kind', run: 'Run', flush: 'Flush', nobs: 'Jack of the starter’s suit' };
+const KIND = { fifteen: 'Fifteen', thirtyone: 'Thirty-one', pair: 'Pair', three: 'Three of a kind', four: 'Four of a kind', run: 'Run', flush: 'Flush', nobs: 'Matching jack' };
 const NOUN = { fifteen: 'a fifteen', thirtyone: 'thirty-one', pair: 'a pair', three: 'three of a kind', four: 'four of a kind', run: 'a run' };
 const points = n => `${n} ${n === 1 ? 'point' : 'points'}`;
 const short = c => draw.NAMES[crib.rank(c)].toLowerCase();

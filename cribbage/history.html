@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="../css/lake.css">
   <link rel="stylesheet" href="../css/duel.css">
   <link rel="stylesheet" href="../css/history.css">
+  <link rel="stylesheet" href="css/cribbage.css">
   <script src="../js/lake.js"></script>
 </head>
 <body>
@@ -52,6 +53,7 @@
       <div>
         <h2>Why there are two pegs</h2>
         <p>You score in ones and twos, dozens of times a game, so it is easy to lose track. The back peg stays where you were before, so either player can check the last score.</p>
+        <figure><div class="row" data-show="board"></div><figcaption>The front peg is the score. The back peg is the score before that.</figcaption></figure>
       </div>
     </article>
     <article class="hs-story">
@@ -67,7 +69,7 @@
         <h2>The submarine cribbage board</h2>
         <p>The American submarine Wahoo was heading for the Yellow Sea, and the crew was tense. The captain, Dudley Morton, sat down to cribbage with his second in command, Dick O’Kane, and dealt him a 29, the best hand there is. That night they sank two freighters.</p>
         <p>The crew took it as good luck. Since his death in 1994 O’Kane’s board has been kept on the oldest attack submarine of the US Pacific Fleet, and moves to the next oldest when that one retires.</p>
-        <figure><div class="row" data-show="17 43 4 36 30"></div><figcaption>A perfect 29: three fives and a jack, and the last five turned up in the jack’s own suit. The chance is 1 in 216,580.</figcaption></figure>
+        <figure><div class="row hand" data-show="17 43 4 36 30"></div><figcaption>A perfect 29: three fives and a jack, and the last five turned up in the jack’s own suit. The chance is 1 in 216,580.</figcaption></figure>
       </div>
     </article>
     <article class="hs-story">
@@ -94,7 +96,9 @@
   <script src="js/draw.js"></script>
   <script src="../js/history.js"></script>
   <script>
-    story('pier', c => draw.card(Number(c)));
+    // the first fifteen holes of each plank, with both sides a few points in
+    const board = draw.board([12, 9], [7, 4], ['', '']).replace('0 0 1020 210', '0 0 390 210').replace(/aria-label="[^"]*"/, 'aria-label="One end of a cribbage board, with two pegs for each player"');
+    story('pier', c => c === 'board' ? board : draw.card(Number(c)));
   </script>
 </body>
 </html>

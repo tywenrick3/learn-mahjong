@@ -91,6 +91,6 @@
 }
 
 /* the history page */
-.hs-story .ch-mini { flex: none; width: 190px; } .hs-story .ch-mini:only-child { width: min(100%, 280px); }
+.hs-story .ch-mini { flex: 0 1 190px; min-width: 0; } .hs-story .row:has(.ch-mini) { flex-wrap: nowrap; } .hs-story .ch-mini:only-child { flex-basis: 280px; }
 .hs-story .ch-mini text { display: none; }
-.hs-story .ch-lone { flex: none; width: 42px; } .hs-story .row:has(:nth-child(5)) .ch-lone { width: 58px; } .hs-story .ch-lone svg { display: block; width: 100%; }
+.hs-story .ch-lone { flex: none; width: 42px; } .hs-story .row:has(.ch-lone:nth-child(5)) { flex-wrap: nowrap; } .hs-story .row:has(:nth-child(5)) .ch-lone { flex: 0 1 58px; min-width: 0; } .hs-story .ch-lone svg { display: block; width: 100%; }
