@@ -200,7 +200,7 @@ const goGame = {
   },
   asks: v => v.phase === 'play' && !kata.broken,
   news(v) { return kata.broken ? this.intro(v) : null; },
-  hint: (v, lv) => kata.read(v).then(look => coach.hint(v, look, lv), () => ({ title: 'The coach has stopped', text: 'It did not load. Check your connection, then ask again in a moment.' })),
+  hint: (v, lv) => kata.read(v).then(look => kata.stakes(v, look).then(more => coach.hint(v, look, lv, more)), () => ({ title: 'The coach has stopped', text: 'It did not load. Check your connection, then ask again in a moment.' })),
   judge(v, a) {
     if (a.type !== 'play' && a.type !== 'pass') return null;
     return Promise.all([kata.read(v), kata.look([...v.moves, a.type === 'pass' ? -1 : a.p], v.size)]).then(([before, after]) => coach.judge(v, a, before, after), () => null);

@@ -25,6 +25,7 @@ const coach = (() => {
       saved: g.free.length > 1 ? own.filter(o => o.free.length === 1).flatMap(o => o.stones) : [],
       pressed: theirs.filter(o => o.free.length === 2 && !r.took.includes(o.stones[0])).flatMap(o => o.stones), // one free side left now
       joined: own.length > 1 ? own.length : 0,
+      apart: theirs.filter(o => !r.took.includes(o.stones[0])).map(o => o.stones), // theirs on more than one side of it
     };
   }
 
@@ -86,25 +87,78 @@ const coach = (() => {
     const third = i => i < size / 3 ? 0 : i >= size * 2 / 3 ? 2 : 1, x = third(p % size), y = third(Math.floor(p / size));
     return x === 1 && y === 1 ? 'the centre' : x === 1 ? `the ${y ? 'bottom' : 'top'}` : y === 1 ? `the ${x ? 'right' : 'left'} side` : `the ${y ? 'lower' : 'upper'} ${x ? 'right' : 'left'} corner`;
   }
+  const stones = (l, size) => `${l.length === 1 ? 'stone' : count(l.length)} at ${G.name(l[0], size)}`;
   const reasons = (v, f) => [
     f.took.length && `takes ${count(f.took.length)}`,
-    f.saved.length && `gives your ${f.saved.length === 1 ? 'stone' : 'stones'} at ${G.name(f.saved[0], v.size)} more room`,
-    f.pressed.length && `leaves their ${f.pressed.length === 1 ? 'stone' : 'group'} at ${G.name(f.pressed[0], v.size)} with one free side`,
+    f.saved.length && `gives your ${stones(f.saved, v.size)} more room`,
+    f.pressed.length && `leaves their ${stones(G.group(v.board, f.pressed[0], v.size).stones, v.size)} with one free side`,
     f.joined && 'joins your groups together',
   ].filter(Boolean).slice(0, 2).join(' and ');
 
+  // ---- what is at stake ----
+  // Every group, as lists of points
+  function groups(board, size) {
+    const seen = new Set(), l = [];
+    board.forEach((c, p) => { if (c && !seen.has(p)) { const g = G.group(board, p, size).stones; g.forEach(s => seen.add(s)); l.push(g); } });
+    return l;
+  }
+  // How much of each place is yours in one forecast and in another, the biggest difference first
+  function places(a, b, size) {
+    const l = {};
+    a.forEach((o, p) => { const at = l[where(p, size)] ||= { place: where(p, size), now: 0, then: 0 }; at.now += o; at.then += b[p]; });
+    return Object.values(l).sort((x, y) => (y.now - y.then) - (x.now - x.then));
+  }
+  // more: { best, pass }, KataGo's looks after the best move and after a pass. What separates them is
+  // what the move is for: stones that live or are caught, ground, and points
+  function stake(v, p, more) {
+    if (!more || !more.best || !more.pass) return null;
+    const c = mine(v), k = sign(c), kept = more.best.own.map(o => o * k), left = more.pass.own.map(o => o * k), mean = (own, g) => g.reduce((n, s) => n + own[s], 0) / g.length, large = (a, b) => b.length - a.length;
+    const all = groups(v.board, v.size), now = G.put(v.board, p, c, v.size).board;
+    const caught = all.filter(g => v.board[g[0]] !== c && now[g[0]] && mean(kept, g) > .4 && mean(left, g) < 0).sort(large)[0];
+    // the ground around the stone itself, unless far more changes hands somewhere else
+    const spots = places(kept, left, v.size), here = spots.find(x => x.place === where(p, v.size)), won = x => x.now - x.then, ground = won(here) > won(spots[0]) * .6 ? here : spots[0];
+    return {
+      gain: k * (more.best.lead - more.pass.lead), ground,
+      lost: all.filter(g => v.board[g[0]] === c && mean(left, g) < -.5 && mean(kept, g) > .4).sort(large)[0],
+      caught, sure: caught && mean(kept, caught) > .65,
+    };
+  }
+  // Is there nothing beside this point, and little around it?
+  const clear = (v, p) => G.sides(v.size)[p].every(n => !v.board[n]) && v.board.filter((c, q) => c && where(q, v.size) === where(p, v.size)).length < 3;
+
   // First a nudge, then the point itself
-  function hint(v, look, level) {
+  function hint(v, look, level, more) {
     const best = top(v, look);
     if (!best) return level === 1 ? { title: 'What to look for', text: 'Is there any point left that nobody has surrounded? If not, the game may be finished.' } : { title: 'Pass', text: 'There is nothing left to gain. When both of you pass, the board is counted.' };
-    const f = facts(v, best.p), place = where(best.p, v.size);
+    const f = facts(v, best.p), place = where(best.p, v.size), s = stake(v, best.p, more), apart = f.apart.length > 1 && f.apart, small = s && s.gain < 2;
     if (level === 1) return { title: 'What to look for', text: f.took.length ? 'You can take something. Which of their groups has only one free side left?'
       : f.saved.length ? 'One of your groups has only one free side left. Can you give it more room?'
+      : s && s.lost ? 'One of your groups will probably be lost if you leave it. Which one needs help?'
+      : s && s.caught ? 'You can catch some of their stones. Which of their groups is short of room?'
       : f.pressed.length ? `Look around ${place}. Can you leave one of their groups short of room?`
-      : f.joined ? `Look around ${place}. Your stones there are stronger together.`
-      : v.moves.length < 8 ? `There is still open space. Look around ${place}.` : `The most important place now is around ${place}.` };
-    const why = reasons(v, f);
-    return { title: `Play ${G.name(best.p, v.size)}`, cards: [best.p], text: why ? `It ${why}.` : v.moves.length < 8 ? `It claims space around ${place} while there is still plenty to claim.` : `It is worth the most just now, around ${place}.` };
+      : f.joined ? `Look around ${place}. Your stones there are not joined yet.`
+      : apart ? `Look around ${place}. Their stones there are not joined yet.`
+      : clear(v, best.p) ? `There is still open space around ${place}. Where would a stone claim the most of it?`
+      : small ? `Only small gains are left, and one of the largest is around ${place}.`
+      : `The most important place now is around ${place}. What would happen if they played there first?` };
+    const why = reasons(v, f), said = [why && `It ${why}.`];
+    // stones it has just named are "those stones" from then on, if it named only one lot
+    const same = (g, l) => g.includes(l[0]) && !f.took.length && !(f.saved.length && f.pressed.length), those = g => g.length === 1 ? 'that stone' : 'those stones', held = s && s.lost && same(s.lost, f.saved);
+    const caught = () => { const end = s.sure ? 'cannot get away' : 'will probably be caught'; return same(s.caught, f.pressed) ? `T${those(s.caught).slice(1)} ${end}.` : `After this, their ${stones(s.caught, v.size)} ${end}.`; };
+    if (held) said.push(`If you play elsewhere, ${those(s.lost)} will probably be lost.`);
+    if (s && s.caught) said.push(caught());
+    if (s && s.lost && !held) said.push(`If you play elsewhere, your ${stones(s.lost, v.size)} will probably be lost.`);
+    if (!said.some(Boolean) && apart) said.push(`It keeps their stones at ${G.name(apart[0][0], v.size)} and ${G.name(apart[1][0], v.size)} apart.`);
+    if (!said.some(Boolean) && clear(v, best.p)) said.push(`It claims open space around ${place}.`);
+    if (s && !s.caught && !s.lost && !f.took.length && !small && s.ground.now - s.ground.then > 1) {
+      const { place: at, now, then } = s.ground;
+      if (now > 1.5 && then < -1.5) said.push(`It decides who holds ${at}.`);
+      else if (now > 1.5 && then > 0) said.push(`It makes ${at} more surely yours.`);
+      else if (now < -.5) said.push(`It makes their hold on ${at} smaller.`);
+      else if (!clear(v, best.p)) said.push(`It gains ground around ${at}.`); // after open space it would only repeat itself
+    }
+    if (s) said.push(small ? 'Only small gains are left, and this is one of the largest.' : `${/^If you play elsewhere/.test(said[said.length - 1]) ? 'That' : 'Playing elsewhere'} would cost you about ${Math.round(s.gain)} points.`);
+    return { title: `Play ${G.name(best.p, v.size)}`, cards: [best.p], text: said.filter(Boolean).join(' ') || `It is worth the most just now, around ${place}.` };
   }
 
   // How bad a loss is, in points. Small ones are within what KataGo itself can miss.
@@ -114,11 +168,21 @@ const coach = (() => {
   function trouble(v, p, before, after) {
     const c = mine(v), k = sign(c), f = facts(v, p), name = G.name(p, v.size);
     if (f.room === 1 && !f.took.length) return `Your ${G.group(f.board, p, v.size).stones.length === 1 ? 'stone' : 'group'} at ${name} has only one free side left, so it can be taken.`;
-    const slipped = f.board.map((x, q) => q).filter(q => f.board[q] === c && q !== p && k * before.own[q] > .2 && k * after.own[q] < -.2);
-    if (slipped.length) return `Your stones around ${G.name(slipped[0], v.size)} are now in danger.`;
-    if (k * after.own[p] < -.4) return `${name} is deep in their area, where a stone will have trouble finding room.`;
+    const was = before.own.map(o => o * k), now = after.own.map(o => o * k), mean = (own, g) => g.reduce((n, s) => n + own[s], 0) / g.length, large = (a, b) => b.length - a.length;
+    const reply = after.best[0] && after.best[0].p >= 0 && G.put(f.board, after.best[0].p, 3 - c, v.size);
+    if (reply && reply.took.length) return `They can now take ${reply.took.length === 1 ? 'your stone' : `${count(reply.took.length).split(' ')[0]} of your stones`} at ${G.name(reply.took[0], v.size)}.`;
+    const all = groups(v.board, v.size), them = l => l.length === 1 ? ['was', 'it'] : ['were', 'they'];
+    const slipped = all.filter(g => v.board[g[0]] === c && mean(was, g) > .3 && mean(now, g) < -.45).sort(large)[0], freed = all.filter(g => v.board[g[0]] !== c && f.board[g[0]] && mean(was, g) > .4 && mean(now, g) < -.3).sort(large)[0];
+    if (slipped) return `Your ${stones(slipped, v.size)} ${mean(was, slipped) > .55 ? `${them(slipped)[0]} safe` : 'could still have been saved'}, and now ${them(slipped)[1]} will probably be lost.`;
+    if (freed) return `${mean(was, freed) > .55 ? `Their ${stones(freed, v.size)} ${them(freed)[0]} nearly caught` : `You could have caught their ${stones(freed, v.size)}`}, and now ${them(freed)[1]} can get away.`;
+    if (was[p] < -.8 && now[p] < -.6) return `They already held ${name}, and a stone there does not change that.`;
+    if (now[p] < -.4) return `${name} is deep in their area, where a stone will have trouble finding room.`;
+    const ground = places(was, now, v.size)[0], given = ground.now > .5 && ground.then < -1 ? `It lets them take over ${ground.place}.` : ground.now - ground.then > 1 ? ground.place === where(p, v.size) ? `It gives up ground around ${ground.place}.` : `It leaves ground around ${ground.place} for them to take.` : '';
+    const beside = G.sides(v.size)[p];
+    if (beside.length < 4 && beside.every(n => !v.board[n]) && v.board.filter(Boolean).length < v.size * 2) return `${name} is right on the edge, where a stone surrounds very little.`;
+    if (was[p] > .8) return `You already held ${name}, so a stone there gains nothing. ${given}`.trim();
     const best = top(v, before), place = best && where(best.p, v.size);
-    return !best ? 'It was not needed.' : place === where(p, v.size) ? 'There was a better point close by.' : `A move around ${place} was worth more.`;
+    return given || (!best ? 'It was not needed.' : place === where(p, v.size) ? 'There was a better point close by.' : `A move around ${place} was worth more.`);
   }
 
   // What a move gave away, from a look before it and one after

@@ -26,6 +26,7 @@ const review = {
   at: null,         // the move on the board, or null for the summary
   shown: null,      // which of the two moves is played out on the board: 'mine' or 'best'
   seen: null,       // moves whose better move may be told
+  stakes: {},       // what the coach needs to say why the better move is better, by move
   attempt: null,    // a costly move waits for another try: { held, p, busy, cost, look }
   spot: null,       // where the keyboard is
   touch: false,
@@ -57,7 +58,7 @@ const review = {
   },
 
   open(item) {
-    Object.assign(this, { item, views: item ? analysis.replay(item) : null, looks: [], turns: [], failed: false, at: null, shown: null, seen: new Set(), attempt: null });
+    Object.assign(this, { item, views: item ? analysis.replay(item) : null, looks: [], turns: [], stakes: {}, failed: false, at: null, shown: null, seen: new Set(), attempt: null });
     $('pick').hidden = !item;
     if (!item) {
       $('table').innerHTML = `<div class="go-room"><span></span><div class="go-board">${draw.board(Array(81).fill(0), 9)}</div><span></span></div>`;
@@ -260,12 +261,22 @@ const review = {
     const title = waiting || !n ? 'A mistake' : `Mistake ${n} of ${list.length}`;
     if (a.failed) return `${top(title)}<p>The coach has stopped. Something went wrong on this device.</p>${buttons(btn('retry', 'Try again', true))}`;
     const known = this.seen.has(i), wrong = a.p !== null && !a.busy && analysis.bad(a), key = `<i class="go-disc c${go.colourOf(v, v.me)}"></i>`;
+    if (!waiting && t.best >= 0 && !(i in this.stakes)) {
+      const { stakes } = this;
+      stakes[i] = null; // until it is here, usually before anyone asks
+      kata.stakes(v, this.looks[i]).then(more => { stakes[i] = more; if (more && this.stakes === stakes && this.at === i && this.seen.has(i)) this.renderPanel(); });
+    }
     const best = known ? { do: 'playBest', name: name(t.best), what: 'Better move', stand: this.standing(t.before), key: '<i class="rv-dot"></i>', on: this.shown === 'best' } : { do: 'showBetter', name: 'Show me', what: 'A better move', ask: true };
     const two = card.two(wrong ? { do: 'retry', name: 'Try again', what: 'Put it back', ask: true } : { do: 'playMine', name: name(t.p), what: 'You played this', stand: this.standing(t.lead), key, on: this.shown === 'mine' }, best);
+    // the coach's answer, told afterwards: name the move, and leave out the cost, which is already here
+    const better = () => {
+      const said = coach.hint(v, this.looks[i], 2, this.stakes[i]).text.replace(/ ?(That|Playing elsewhere) would cost you about .*$/, '').replace(/^It /, `${name(t.best)} `).replace(/^After this/, `After ${name(t.best)}`);
+      return said.includes(name(t.best)) || t.best < 0 ? said : `${name(t.best)} was worth more. ${said}`.trim();
+    };
     const wasted = t.p < 0 ? `Passing gave up ${about(t.cost)}.` : coach.trouble(v, t.p, this.looks[i], this.looks[i + 1]);
     const said = a.busy ? '' : wrong ? `${coach.trouble(v, a.p, this.looks[i], a.look)} It would cost ${about(a.cost)}.`
-      : a.p !== null ? `${why(a.p)} ${a.grade === 'best' ? '' : a.cost < .8 ? 'It is as good as the best move.' : `It is within ${count(Math.ceil(a.cost), 'point')} of the best move.`}`
-      : this.prompt(a) || `${wasted} ${known ? coach.hint(v, this.looks[i], 2).text.replace(/^It /, `${name(t.best)} `) : 'Tap the board to try something better.'}`;
+      : a.p !== null ? `${a.p === t.best ? better() : why(a.p)} ${a.grade === 'best' ? '' : a.cost < .8 ? 'It is as good as the best move.' : `It is within ${count(Math.ceil(a.cost), 'point')} of the best move.`}`
+      : this.prompt(a) || `${wasted} ${known ? better() : 'Tap the board to try something better.'}`;
     return `${top(title)}${two}<p>${a.p !== null ? `<strong>${this.verdict(a)}</strong> ` : ''}${said}</p>`;
   },
 };

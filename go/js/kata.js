@@ -60,6 +60,12 @@ const kata = {
     if (look.after == null && !coach.top(v, look)) look.after = (await this.look([...v.moves, -1], v.size)).lead;
     return look;
   },
+  // Two more looks for the coach's words: after the best move, and after a pass. Nothing if they do not come
+  async stakes(v, look) {
+    const best = coach.top(v, look);
+    if (!best) return null;
+    return Promise.all([this.look([...v.moves, best.p], v.size), this.look([...v.moves, -1], v.size)]).then(([best, pass]) => ({ best, pass }), () => null);
+  },
   async ask(list, size) {
     if (this.broken) throw new Error('no engine');
     if (!this.worker && Date.now() - this.failed < 15000) throw new Error('the engine did not load');
