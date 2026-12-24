@@ -169,7 +169,7 @@ const shell = {
       this.backdrop();
       if (saved) this.sit(saved.name, saved.table, saved.host);
       else if (net.joining(code)) this.sit(net.account().name);
-      else net.back(`${this.key}-table`, code).then(old => { if (old) this.sit(old.name, old.table, old.host); else { this.linked = true; this.invitation('join'); } });
+      else net.back(`${this.key}-table`, code).then(old => { if (old) this.sit(old.name, old.table, old.host); else { this.linked = true; counting.invited(); this.invitation('join'); } });
     } else { this.solo(false, ending.back()); if (net.meeting()) this.invite(); }
   },
   pref(name) { const b = document.querySelector(`[data-pref="${name}"]`); return !b ? false : b.type === 'checkbox' ? b.checked : b.value; },
@@ -250,7 +250,7 @@ const shell = {
       if (!e) this.said = '';
       if (v.phase !== 'over') this.due = this.sung = this.noted = false;
       else if (e && !this.sung) this.due = true;
-      if (e && v.phase === 'over' && !this.noted) { this.noted = true; counting.played(); this.report(v); }
+      if (e && v.phase === 'over' && !this.noted) { this.noted = true; counting.played(); if (!this.duel.hosting) counting.stayed(this.code); this.report(v); }
       if (e && v.phase === 'over' && this.game.finished) this.game.finished(v);
       this.render(e);
       if (e && this.game.moved) this.game.moved(e, v);
@@ -315,6 +315,7 @@ const shell = {
     this.told = [];
     if (!this.duel.net) counting.begun('solo');
     const done = this.duel.act(action);
+    if (done && !this.duel.hosting) counting.joined(this.code);
     if (done && action.type !== 'ready') lake.stir();
     if (!done) this.advice = was;
     else if (late) verdict.then(a => { if (a && now === this.acts && !this.advice) { this.advice = a; this.render(); } });

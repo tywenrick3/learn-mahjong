@@ -61,6 +61,28 @@ with tempfile.TemporaryDirectory() as d:
     now[0] += 86400; who(2)
     w = s.report()['returns'][-1]; ok((w['new'], w['back']) == (3, 1), 'one of three came back within seven days')
     s.close()
+# Which link people came by
+with tempfile.TemporaryDirectory() as d:
+    now = [time.mktime((2026, 12, 20, 12, 0, 0, 0, 0, -1))]
+    s = T.Stats(d, lambda: now[0])
+    n = lambda who, what='open', source=None, how='solo': s.note({'what': what, 'who': '%032x' % who, 'game': 'cribbage', 'how': how, 'page': 'play', 'from': source})
+    n(1, source='reddit'); n(2, source='reddit'); n(3, source='invite'); n(4); n(5, source='<b>x'); n(6, source=['reddit'])
+    n(1, 'begin'); n(1, 'begin'); n(1, 'end'); n(2, 'begin'); n(4, 'begin'); n(4, source='reddit'); n(1, source='invite')
+    n(3, 'invite', 'invite', 'friend'); n(3, 'invite-begin', 'invite', 'friend')
+    get = lambda: {x.pop('from'): x for x in s.report()['sources']}
+    ok(get() == {'reddit': {'new': 2, 'began': 2, 'ended': 1, 'back': 0, 'ripe': 0, 'second': 0}, 'invite': {'new': 1, 'began': 0, 'ended': 0, 'back': 0, 'ripe': 0, 'second': 0}}, 'only new people count, once, by the link they first came by')
+    ok(s.report()['games']['cribbage']['invite'] == 1 and s.report()['games']['cribbage']['invite-begin'] == 1 and s.report()['today']['games'] == 4, 'invitations opened, and games begun from one')
+    n(3, 'join', 'invite', 'friend'); n(3, 'stay', 'invite', 'friend')
+    ok((get()['invite']['began'], get()['invite']['ended']) == (1, 1) and s.report()['today']['games'] == 4, 'a guest is known to have played, and the game is not counted twice')
+    now[0] += 3 * 86400; n(1)
+    now[0] += 5 * 86400; n(2)
+    ok(get()['reddit'] == {'new': 2, 'began': 2, 'ended': 1, 'back': 2, 'ripe': 0, 'second': 0}, 'back on another day, and the second week not judged early')
+    now[0] += 6 * 86400
+    ok((get()['reddit']['ripe'], get()['reddit']['second']) == (2, 1), 'one of two came back in the second week')
+    s.second = [0, 0]
+    for i in range(T.MAX_SOURCES + 5): now[0] += 1; n(100 + i, source=f'made-up-{i}')
+    ok(len(get()) == T.MAX_SOURCES + 1 and get()['other']['new'] == 7, 'a flood of made-up links stops')
+    s.close()
 UA = {'Chrome 120 on Android': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36', 'Edge 121 on Windows': 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36 Edg/121.0', 'Firefox 130 on Mac': 'Mozilla/5.0 (Macintosh; rv:130.0) Gecko/20100101 Firefox/130.0', 'Chrome 119 on iPhone': 'Mozilla/5.0 (iPhone; CPU) AppleWebKit/605.1.15 CriOS/119.0 Mobile Safari/604.1', 'A browser on something else': ''}
 ok(all(T.browser(v) == k for k, v in UA.items()), 'browsers by name')
 t0 = time.time(); [T.browser(a) for a in ('Version/1 ' * 6500, 'Version/' + '1' * 65000, 'Chrome/' * 9000, 'Safari Version/1 ' * 4000)]; ok(time.time() - t0 < .05, 'an enormous browser name takes no time')

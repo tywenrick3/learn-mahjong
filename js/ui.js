@@ -111,7 +111,7 @@ const ui = {
     const before = this.said;
     if (action.type === 'discard') this.said = this.review(action.tile);
     else if (action === 'next') this.said = null;
-    if (this.remote) { this.remote(action); if (action.type === 'discard') lake.stir(); return true; }
+    if (this.remote) { this.remote(action); if (action.type === 'discard') { lake.stir(); counting.joined(mp.code); } return true; }
     const ok = this.engine ? this.engine.act(this.seat, action) : false;
     if (!ok) this.said = before;
     else if (action.type === 'discard') lake.stir();
@@ -226,7 +226,7 @@ const ui = {
     motion.before();
     const focus = document.activeElement;
     this.whereKeys(board);
-    if (this.state && !this.state.gameOver && engine.gameOver) { counting.played(); mp.report(engine); }
+    if (this.state && !this.state.gameOver && engine.gameOver) { counting.played(); if (this.remote) counting.stayed(mp.code); mp.report(engine); }
     this.state = engine;
     engine.players.forEach(p => { p.name = cleanName(p.name) || 'Player'; });
     const me = this.seat;

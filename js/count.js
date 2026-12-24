@@ -13,10 +13,18 @@ const counting = (() => {
   const write = (key, value) => { try { localStorage.setItem(key, value); return true; } catch (err) { return false; } };
   const off = () => read('ts-uncounted') === 'yes' || (navigator.webdriver && read('ts-count-tests') !== 'yes'); // the owner may leave themselves out, and so do our own tests
 
+  // A link we post somewhere ends in ?from=a-name, and a link to a friend's table has a room.
+  // Someone new is remembered as having come by it. The name leaves the address at once,
+  // so that it is not passed on when they share the page
+  const asked = new URLSearchParams(location.search), room = () => new URLSearchParams(location.search).get('room') || '';
+  const by = room() ? 'invite' : /^[a-z0-9][a-z0-9-]{0,23}$/.test(asked.get('from') || '') ? asked.get('from') : '';
+  if (asked.has('from')) { asked.delete('from'); history.replaceState(history.state, '', `${location.pathname}${String(asked) && `?${asked}`}${location.hash}`); }
+
   let who = read('ts-visitor');
   if (!who && !off()) {
     who = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
     if (!write('ts-visitor', who)) who = null; // cannot be remembered, so it would look like someone new every time
+    else if (by) write('ts-from', by);
   }
   // What breaks, a few times a page at most. Only faults in our own files: extensions have theirs
   const told = new Set(), version = ((document.currentScript.src.match(/[?&]v=(\w+)/) || [])[1]) || '';
@@ -33,9 +41,10 @@ const counting = (() => {
   addEventListener('unhandledrejection', e => { if (e.reason instanceof Error) broke(e.reason); });
 
   const friend = () => document.body && document.body.classList.contains('with-friend') && !document.body.classList.contains('inviting');
+  const from = read('ts-from') || undefined;
   function send(what, how = friend() ? 'friend' : 'solo') {
     if (off()) return;
-    fetch('/api/note', { method: 'POST', keepalive: true, body: JSON.stringify({ what, who, game, how, page }) }).catch(() => {}); // it does not matter if one is lost
+    fetch('/api/note', { method: 'POST', keepalive: true, body: JSON.stringify({ what, who, game, how, page, from }) }).catch(() => {}); // it does not matter if one is lost
   }
 
   // Still here: once a minute, while the page is in view and has been touched lately
@@ -48,6 +57,8 @@ const counting = (() => {
   try { open = JSON.parse(read('ts-open-games')) || {}; } catch (err) { /* start again */ }
   const keep = (how, id) => { const k = `${game}-${how}`; if (id === undefined) delete open[k]; else open[k] = id; write('ts-open-games', JSON.stringify(open)); };
   const same = (how, id) => open[`${game}-${how}`] === id;
+  const invited = { get code() { try { return sessionStorage.getItem('ts-invited') || ''; } catch (err) { return ''; } }, set code(c) { try { sessionStorage.setItem('ts-invited', c); } catch (err) { /* off */ } } };
+  const byLink = () => { if (friend() && room() && invited.code === room()) { invited.code = `${room()} began`; send('invite-begin', 'friend'); } };
   let lessons = {};
   try { lessons = JSON.parse(read('ts-counted-lessons')) || {}; } catch (err) { /* start again */ }
   return {
@@ -62,7 +73,23 @@ const counting = (() => {
       write('ts-counted-lessons', JSON.stringify(lessons));
     },
     // id tells one table of friends from another
-    begun(how, id = 'on') { if (!same(how, id)) { keep(how, id); send('begin', how); } },
+    begun(how, id = 'on') {
+      if (same(how, id)) return;
+      keep(how, id);
+      send('begin', how);
+      byLink();
+    },
+    // The host's page counts a game of friends for everyone. A guest's own page only says that
+    // the guest played: joined at their first move, stayed when they saw it to the end
+    joined(id) {
+      if (same('friend', id)) return;
+      keep('friend', id);
+      send('join', 'friend');
+      byLink();
+    },
+    stayed(id) { if (same('friend', id)) { keep('friend'); send('stay', 'friend'); } },
+    // somebody opened the link to a friend's table
+    invited() { if (invited.code.split(' ')[0] !== room()) { invited.code = room(); send('invite', 'friend'); } },
     ended(how, id = 'on') { if (same(how, id)) { keep(how); send('end', how); } },
     // a game was finished here, whoever you are: for the games you play most, if you have an account
     played() {

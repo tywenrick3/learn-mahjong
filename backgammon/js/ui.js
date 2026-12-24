@@ -328,6 +328,7 @@ const ui = {
     const before = this.game.board(this.me);
     if (!(this.table ? this.table.act('play', { from, to }) : this.game.play(from, to))) return;
     if (!this.table) counting.begun('solo');
+    else if (!net.isHost()) counting.joined(friends.code);
     this.selected = null;
     const told = this.hint ? this.hint.findIndex(s => s.from === from && s.to === to) : -1; // while you follow the coach, its other arrows stay
     this.hint = told < 0 || this.hint.length < 2 ? null : this.hint.filter((s, i) => i !== told);
@@ -563,6 +564,7 @@ const ui = {
     counting.played();
     if (this.table) net.friends('result', this.table.t.id, [[friends.other().cid, this.game.result.winner === this.me ? 'me' : 'them']]);
     if (!this.table) counting.ended('solo');
+    else if (!net.isHost()) counting.stayed(friends.code);
     if (this.game.cubed && !this.table) { // points add up from game to game
       const score = this.score();
       score[this.game.result.winner] += this.game.points();

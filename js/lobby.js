@@ -55,7 +55,7 @@ const mp = {
         this.code = code;
         if (net.joining(code)) { this.join(net.account().name); return; }
         net.back('ts-mahjong-table', code).then(old => {
-          if (old) { kept.keepTable(old); this.join(cleanName(old.name) || 'Player'); } else { this.linked = true; this.mode = 'join'; this.render(); }
+          if (old) { kept.keepTable(old); this.join(cleanName(old.name) || 'Player'); } else { this.linked = true; counting.invited(); this.mode = 'join'; this.render(); }
         });
         return;
       }

@@ -21,7 +21,7 @@ const friends = {
     ui.backdrop();
     if (saved) this.sit(saved.name, saved.table);
     else if (net.joining(code)) this.sit(net.account().name);
-    else net.back('ts-bg-table', code).then(old => { if (old) this.sit(old.name, old.table); else { this.linked = true; this.show('join'); } });
+    else net.back('ts-bg-table', code).then(old => { if (old) this.sit(old.name, old.table); else { this.linked = true; counting.invited(); this.show('join'); } });
     return true;
   },
 

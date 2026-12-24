@@ -3,7 +3,8 @@
 Pages send small notes (js/count.js): a page was opened, someone is still there, a game
 began, a game ended, a lesson was begun or finished, something on the page broke. A
 browser is known only by a random number it made up, and only a hash of that is kept. No
-names, no internet addresses.
+names, no internet addresses. Someone new who came by a link we posted (?from=a-name), or
+by a link to a friend's table, is remembered as having come that way.
 
 Nobody on the Pi's own home connection is counted: that is the owner, and our tests.
 
@@ -33,10 +34,12 @@ MAX_HERE = 5000          # browsers remembered as present
 MAX_NEW = 20000          # different browsers counted in one day
 MAX_NOTES = 200          # notes a second, from everyone together
 MAX_PROBLEMS = 200       # different problems kept in one day
+MAX_SOURCES = 60         # different links that people came by
 MAX_LESSONS = 300        # different lessons counted in one day
 KEEP_PROBLEMS = 60       # days
 WEEKS = 8                # of new visitors, to see who came back
 BACKUP_LATE = 3 * 86400  # seconds without a backup before it is worth saying
+SOURCE_RE = re.compile(r'[a-z0-9][a-z0-9-]{0,23}')
 ID_RE = re.compile(r'^[0-9a-f]{32}$')
 LESSON_RE = re.compile(r'[1-9]\d? [^\x00-\x1f<>]{1,70}')     # its place and its title
 PLACE_RE = re.compile(r'[\w./-]{1,80}(:\d{1,6})?')           # a file of ours, and the line
@@ -46,6 +49,7 @@ TABLES = '''
 CREATE TABLE IF NOT EXISTS counts (day TEXT, what TEXT, game TEXT, how TEXT, n INTEGER, PRIMARY KEY (day, what, game, how));
 CREATE TABLE IF NOT EXISTS seen (day TEXT, who TEXT, PRIMARY KEY (day, who)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS people (who TEXT PRIMARY KEY, first TEXT) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS came (who TEXT PRIMARY KEY, source TEXT, began INTEGER, ended INTEGER) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS peaks (what TEXT PRIMARY KEY, n INTEGER, at INTEGER);
 CREATE TABLE IF NOT EXISTS lessons (day TEXT, game TEXT, lesson TEXT, begun INTEGER, done INTEGER, PRIMARY KEY (day, game, lesson));
 CREATE TABLE IF NOT EXISTS problems (day TEXT, text TEXT, place TEXT, page TEXT, browser TEXT, version TEXT, n INTEGER, at INTEGER,
@@ -127,10 +131,10 @@ class Stats:
         if m.get('what') in ('lesson', 'lesson-done'):
             return self.lesson(m)
         what, game, how, page, who = (m.get(k) for k in ('what', 'game', 'how', 'page', 'who'))
-        if what not in ('open', 'here', 'begin', 'end') or page not in PAGES:
+        if what not in ('open', 'here', 'begin', 'end', 'join', 'stay', 'invite', 'invite-begin') or page not in PAGES:
             return False
         if game not in GAMES:
-            if page != 'home' or what in ('begin', 'end'):
+            if page != 'home' or what not in ('open', 'here'):
                 return False
             game = ''
         how = how if how == 'friend' else 'solo'
@@ -144,8 +148,11 @@ class Stats:
                 self.present(who, (now, game, how, page))
                 if self.db.execute('SELECT COUNT(*) FROM seen WHERE day = ?', (today,)).fetchone()[0] < MAX_NEW:
                     self.db.execute('INSERT OR IGNORE INTO seen VALUES (?, ?)', (today, who))
-                    self.db.execute('INSERT OR IGNORE INTO people VALUES (?, ?)', (who, today))
-            if what != 'here':
+                    if self.db.execute('INSERT OR IGNORE INTO people VALUES (?, ?)', (who, today)).rowcount:
+                        self.came(who, m.get('from'))
+                if what in ('begin', 'end', 'join', 'stay'):
+                    self.db.execute(f"UPDATE came SET {'began' if what in ('begin', 'join') else 'ended'} = 1 WHERE who = ?", (who,))
+            if what not in ('here', 'join', 'stay'):  # the host has counted the game
                 self.add(today, page if what == 'open' else what, game, how if what != 'open' else '')
             self.save(now)
         return True
@@ -157,6 +164,12 @@ class Stats:
         self.here[who] = seen
         self.here = {k: v for k, v in self.here.items() if now - v[0] < HERE_SECONDS}
         self.peak('people', len(self.here))
+
+    def came(self, who, source):
+        if not isinstance(source, str) or not SOURCE_RE.fullmatch(source):
+            return
+        known = [s for s, in self.db.execute('SELECT DISTINCT source FROM came')]
+        self.db.execute('INSERT OR IGNORE INTO came VALUES (?, ?, 0, 0)', (who, source if source in known or len(known) < MAX_SOURCES else 'other'))
 
     def add(self, day, what, game, how):
         self.db.execute('INSERT INTO counts VALUES (?, ?, ?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1', (day, what, game, how))
@@ -193,6 +206,14 @@ class Stats:
             back = q("SELECT COUNT(*) FROM people WHERE first BETWEEN ? AND ? AND EXISTS (SELECT 1 FROM seen WHERE seen.who = people.who AND day > first AND day <= date(first, '+7 days'))", start, end)[0][0]
             out.append({'from': start, 'to': end, 'new': new, 'back': back})
         return out[::-1]
+
+    def sources(self, q):
+        """The people each link brought: how many began a game, finished one, came back on another day,
+        and came back in their second week, of those whose second week is over."""
+        later = "EXISTS (SELECT 1 FROM seen WHERE seen.who = came.who AND day {})"
+        return [dict(zip(('from', 'new', 'began', 'ended', 'back', 'ripe', 'second'), r)) for r in q(f'''SELECT source, COUNT(*), SUM(began), SUM(ended), SUM({later.format('> first')}),
+            SUM(first <= ?), SUM(first <= ? AND {later.format("BETWEEN date(first, '+7 days') AND date(first, '+13 days')")})
+            FROM came JOIN people USING (who) GROUP BY source ORDER BY COUNT(*) DESC, source''', self.day(14), self.day(14))]
 
     def backed_up(self):
         """When the daily copy last finished: it leaves a mark here."""
@@ -234,6 +255,7 @@ class Stats:
                 'broke': q('SELECT COALESCE(SUM(n), 0) FROM problems WHERE at > ?', int(now) - 86400)[0][0],
                 'lessons': lessons,
                 'returns': self.returns(q),
+                'sources': self.sources(q),
                 'backup': {'at': self.backed_up(), 'late': bool(self.backed_up()) and now - self.backed_up() > BACKUP_LATE},
                 'now': {'people': len(here), 'playing': tables, 'learning': sum(v[3] == 'learn' for v in here)},
                 'since': first,

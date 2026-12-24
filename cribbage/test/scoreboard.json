@@ -1,0 +1,92 @@
+{
+  "practice": {
+    "throwNudge": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "throwAnswer": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "throwComment": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "cardNudge": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "cardAnswer": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "cardComment": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "all": 100
+  },
+  "kept": {
+    "throwNudge": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "throwAnswer": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "throwComment": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "cardNudge": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "cardAnswer": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "cardComment": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "all": 100
+  }
+}
