@@ -205,6 +205,7 @@ const goGame = {
     if (a.type !== 'play' && a.type !== 'pass') return null;
     return Promise.all([kata.read(v), kata.look([...v.moves, a.type === 'pass' ? -1 : a.p], v.size)]).then(([before, after]) => coach.judge(v, a, before, after), () => null);
   },
+  winner: v => v.result.winner,
   result(v, them) {
     const r = v.result, won = r.winner === v.me;
     const more = v.moves.length < 2 ? '' : `<a class="lk-btn" href="review.html${this.kept ? `?game=${this.kept}` : ''}" ${shell.duel.net ? 'target="_blank"' : ''}>Review this game</a>`;

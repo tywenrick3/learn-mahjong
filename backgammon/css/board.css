@@ -58,7 +58,9 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
 #result { padding: 0 22px 14px; }
 #result .lk-paper { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: center; border: 3px solid #22304a; padding: 8px 18px; }
 #result h2 { font-size: 1.35rem; margin: 0; } #result h2, #result p { grid-column: 1; }
-#result .bg-buttons { grid-area: 1 / 2 / span 3; justify-content: end; }
+#result .bg-buttons { grid-area: 1 / 2 / span 3; justify-content: center; flex-direction: column; gap: 6px; } #result .bg-buttons .lk-btn { text-align: center; }
+#result .lk-paper { position: relative; min-height: 82px; align-content: center; padding-left: calc(clamp(120px, 26%, 220px) + 18px); }
+#result .lk-end { position: absolute; inset: 0 auto 0 0; width: clamp(120px, 26%, 220px); }
 .bg-water:has(#result > *) :is(.bg-now, .bg-actions, .bg-race) { display: none; } .bg-water:has(#result > *) .bg-foot { padding-bottom: 0; }
 #invite { z-index: 2; }
 #invite p { margin: 6px 0 14px; }
@@ -71,6 +73,7 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
   .bg-main { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .bg-side { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 }
+@media (max-height: 760px) and (min-width: 601px) { #result .lk-paper { padding-left: 114px; } #result .lk-end { width: 96px; } }
 @media (max-width: 600px) {
   .bg-main { padding: 0 0 32px; }
   .bg-side { padding: 0 14px; }
@@ -82,6 +85,8 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
   .bg-water:has(#result > *) .bg-foot { min-height: 0; }
   #result { padding: 0 14px 14px; }
   #result .lk-paper { grid-template-columns: minmax(0, 1fr); padding: 14px 18px; }
+  #result .bg-buttons { flex-direction: row; }
+  #result .lk-end { position: static; width: auto; height: clamp(56px, 12svh, 104px); margin: -14px -18px 12px; }
   #result .bg-buttons { grid-area: auto; justify-content: start; margin-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { body, .bg-water, .track i { transition: none; } }
@@ -110,7 +115,8 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
   #invite p { margin: 2px 0 8px; }
   #invite .bg-buttons { margin-top: 4px; }
   #result { grid-column: 2; padding: 0 0 14px; }
-  #result .lk-paper { display: block; padding: 12px 14px; }
+  #result .lk-paper { display: block; min-height: 0; padding: 12px 14px; }
+  #result .lk-end { position: static; width: auto; height: 64px; margin: -12px -14px 10px; }
   #result .bg-buttons { margin-top: 10px; justify-content: start; }
   .bg-main:has(#result > *) { grid-template-rows: auto auto 1fr; }
   .bg-main:has(#result > *) .bg-stage { grid-row: 1 / 4; }

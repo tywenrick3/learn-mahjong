@@ -706,8 +706,9 @@ const ui = {
     const cubed = this.game.cubed, s = this.table ? [this.me, 1 - this.me].map(i => this.table.t.score[i]) : this.score(), tally = cubed ? ` So far: you ${s[0]}, ${them} ${s[1]}.` : '';
     const worth = cubed ? `${r.value > 1 ? ',' : ''} ${points(this.game.points())}` : '';
     const again = this.table ? friends.again() : { note: '', button: '<button type="button" class="lk-btn primary" data-do="newGame">Play again</button>' };
-    $('result').innerHTML = `<div class="lk-paper" role="dialog" aria-label="Game over"><h2>${won ? `You win${how}` : `${Them} wins${how}`}${worth}</h2><p>${why}${tally}</p>${again.note}
+    const html = `<div class="lk-paper" role="dialog" aria-label="Game over">${closing.draw('backgammon', won ? 'win' : 'lose')}<h2>${won ? `You win${how}` : `${Them} wins${how}`}${worth}</h2><p>${why}${tally}</p>${again.note}
       <div class="bg-buttons">${again.button}<a class="lk-btn" href="review.html" ${this.table ? 'target="_blank"' : ''}>Review this game</a></div></div>`;
+    if (this.resultHtml !== html || !$('result').firstChild) $('result').innerHTML = this.resultHtml = html; // left alone while nothing changes
   },
 };
 

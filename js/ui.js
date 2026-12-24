@@ -390,7 +390,7 @@ const ui = {
         </table>`;
     }
     return `<div class="result" role="dialog" aria-label="Round result">
-      <div class="result-card lk-paper">${body}
+      <div class="result-card lk-paper">${engine.gameOver ? this.renderClosing(engine) : ''}${body}
 ${engine.gameOver ? this.renderFinal(engine) : ''}
         ${this.renderReady(engine)}
       </div></div>`;
@@ -405,6 +405,11 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
     if (ready[this.seat]) return `<p class="ready" tabindex="-1" role="status">Waiting for ${list(slow) || 'the others'}.${over ? '' : ' The next round is dealt when everyone is ready, or within a minute.'}</p>`;
     const note = !quick.length ? '' : `<span>${list(quick)} ${over ? 'would like to play again.' : `${are(quick)} ready. The next round is dealt within a minute.`}</span>`;
     return `<div class="next"><button class="lk-btn primary" data-act="next">${over ? 'Play again' : slow.length || quick.length ? 'Ready for the next round' : 'Deal the next round'}</button>${over && this.friends ? net.friends('after', mp.seats.map(s => s.cid).filter(c => c && c !== net.id)) : ''}${note}</div>`;
+  },
+
+  renderClosing(engine) {
+    const best = Math.max(...engine.scores);
+    return closing.draw('mahjong', engine.scores[this.seat] < best ? 'lose' : engine.scores.filter(s => s === best).length > 1 ? 'draw' : 'win');
   },
 
   // After the last round: who came where

@@ -107,11 +107,11 @@ const lake = {
   // while you are working something out. How each thing moves is in lake.css
   stirred: 0,
   stir() {
-    const svg = document.querySelector('#scene .lk-scene, #shore .lk-scene');
-    if (!svg || this.calm.matches || document.hidden || Date.now() - this.stirred < 25000) return;
+    const drawn = document.querySelectorAll('#scene .lk-scene, #shore .lk-scene'); // the strip, and the low one that may stand in for it
+    if (!drawn.length || this.calm.matches || document.hidden || Date.now() - this.stirred < 25000) return;
     this.stirred = Date.now();
-    svg.classList.add('lk-stir');
-    setTimeout(() => svg.classList.remove('lk-stir'), 3600);
+    drawn.forEach(svg => svg.classList.add('lk-stir'));
+    setTimeout(() => drawn.forEach(svg => svg.classList.remove('lk-stir')), 3600);
   },
   // Fetch what the game itself will need while someone is still reading its lessons
   early(files) {

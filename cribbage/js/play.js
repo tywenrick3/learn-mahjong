@@ -44,7 +44,7 @@ const cribbage = {
     return show;
   },
   beam(show) {
-    const sheet = ending.sheet(show, document.querySelector('.dl-table')), box = sheet.getBoundingClientRect(), lamp = document.querySelector('.lk-lamp').getBoundingClientRect(), long = Math.hypot(box.width, box.height);
+    const sheet = ending.sheet(show, document.querySelector('.dl-table')), box = sheet.getBoundingClientRect(), lamp = ([...document.querySelectorAll('.dl-scene .lk-lamp')].map(x => x.getBoundingClientRect()).find(r => r.width) || { width: 0 }), long = Math.hypot(box.width, box.height);
     const el = document.createElement('i');
     el.className = 'cb-beam';
     el.style.cssText = `left:${lamp.width ? lamp.left + lamp.width / 2 - box.left : 0}px;top:${lamp.width ? lamp.top + lamp.height / 2 - box.top : 0}px;width:${long}px;height:${long * .3}px;margin-top:${long * -.15}px`;

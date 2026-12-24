@@ -367,7 +367,7 @@ const shell = {
     }
     if (done) {
       const r = game.result(v, this.them()), { mine, yes, no } = duel.net ? duel.votes : {}, closed = duel.many && duel.left, add = duel.net ? net.friends('after', duel.others.map(o => o.cid)) : '';
-      html = `<div class="lk-paper" role="dialog" aria-label="The game is over"><h2>${r.title}</h2><p>${r.text}</p>${!duel.net || closed ? '' : mine ? `<p>Waiting for ${listed(no)} to say yes…</p>` : yes.length ? `<p><strong>${listed(yes)} want${yes.length > 1 ? '' : 's'} to play again.</strong></p>` : ''}
+      html = `<div class="lk-paper" role="dialog" aria-label="The game is over">${closing.draw(game.id, this.how(v))}<h2>${r.title}</h2><p>${r.text}</p>${!duel.net || closed ? '' : mine ? `<p>Waiting for ${listed(no)} to say yes…</p>` : yes.length ? `<p><strong>${listed(yes)} want${yes.length > 1 ? '' : 's'} to play again.</strong></p>` : ''}
         ${(closed || (duel.net && mine)) && !r.more && !add ? '' : `<div class="dl-buttons">${closed || (duel.net && mine) ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>'}${add}${r.more || ''}</div>`}</div>`;
       this.sing(v);
     }
@@ -378,6 +378,11 @@ const shell = {
     this.overHtml = html;
   },
   // The last moment of a game. The table stays as it is until it is over.
+  // 'win', 'lose' or 'draw', for the picture beside the result
+  how(v) {
+    const winner = this.game.winner ? this.game.winner(v) : v.winner, won = this.game.won ? this.game.won(v) : winner === null ? null : winner === v.me;
+    return won === null ? 'draw' : won ? 'win' : 'lose';
+  },
   finale(v) {
     const show = this.game.finale && this.game.finale(v);
     if (!show) return false;

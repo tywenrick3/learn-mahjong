@@ -84,6 +84,9 @@ const seasons = (() => {
     return `<clipPath id="${id}">${lake.river.peak(base, x, w, h, 'near')}</clipPath><g clip-path="url(#${id})">${p(`M${x - w} ${top - 2}H${x + w}V${low}Q${x + 3 * k} ${low + h * .16} ${x + 2 * k} ${low - h * .04}T${x + k * .6} ${low}T${x - k * .8} ${low - h * .02}T${x - 2.2 * k} ${low + h * .02}T${x - w} ${low}Z`, 'snow')}${p(`M${x + w * .04} ${top}Q${x + w * .16} ${top + h * .3} ${x + w * .12} ${low + h * .1}L${x + w} ${low}V${top}Z`, 'shade')}</g>`;
   };
 
+  // cribbage's lighthouse, its foot at (x, y)
+  const tower = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k}) translate(-278 -116)">${p('M258 116L265 48H291L298 116Z', 'snow')}${p('M281 48H291L298 116H284Z', 'shade')}${p('M262 78H294L296 98H260Z', 'near')}${p('M260 48V40H296V48ZM267 40V24H289V40ZM263 24L278 11L293 24Z', 'near')}${lake.snow('M278 9L291 21Q284 26 278 21Q272 27 264 22ZM257 41Q260 35 268 37T288 36T299 41Z')}
+        <rect class="lk-lamp" x="271" y="27" width="14" height="12" style="fill:var(--lamp)"/></g>`;
   const PLACES = {
     // backgammon: the peak
     lake: () => {
@@ -105,8 +108,7 @@ const seasons = (() => {
         ${far('M0 122Q160 140 330 126T700 132T1020 112V150H0Z')}${flat}${lake.glint(640, 153)}${strewnAt([[52, 160], [548, 158, .8], [752, 162], [968, 157]])}
         ${ground('M110 170Q190 134 290 134T470 170Z', 'M164 170Q226 150 300 150T432 170Z')}${lake.snowy ? p('M96 170Q118 160 140 164T190 162T250 165Q310 158 360 163Q420 162 486 170Z', 'near') + p('M264 135H292V140H264Z', 'near') : ''}${woods([[176, 153, 24], [198, 147, 18, 1], [392, 153, 22]])}
         ${dots(by({ spring: [[222, 143], [236, 146, 1.7], [320, 142], [338, 146, 1.7], [354, 147]], summer: [[222, 143, 1.8], [238, 146, 1.5], [322, 142, 1.8], [344, 147, 1.5]] }) || [], ...(by({ spring: ['bloom', 'petal'], summer: ['snow', 'pale'] }) || ['snow']))}
-        <linearGradient id="${id}-beam" gradientUnits="userSpaceOnUse" x1="40" x2="516"><stop stop-opacity="0" style="stop-color:var(--lamp)"/><stop offset=".5" style="stop-color:var(--lamp)"/><stop offset="1" stop-opacity="0" style="stop-color:var(--lamp)"/></linearGradient><path class="lk-beam" d="M278 100L40 76V124ZM278 100L516 76V124Z" fill="url(#${id}-beam)"/><g transform="translate(278 138) scale(.46) translate(-278 -116)">${p('M258 116L265 48H291L298 116Z', 'snow')}${p('M281 48H291L298 116H284Z', 'shade')}${p('M262 78H294L296 98H260Z', 'near')}${p('M260 48V40H296V48ZM267 40V24H289V40ZM263 24L278 11L293 24Z', 'near')}${lake.snow('M278 9L291 21Q284 26 278 21Q272 27 264 22ZM257 41Q260 35 268 37T288 36T299 41Z')}
-        <rect class="lk-lamp" x="271" y="27" width="14" height="12" style="fill:var(--lamp)"/></g>${lake.sail(860, 150, .5)}`,
+        <linearGradient id="${id}-beam" gradientUnits="userSpaceOnUse" x1="40" x2="516"><stop stop-opacity="0" style="stop-color:var(--lamp)"/><stop offset=".5" style="stop-color:var(--lamp)"/><stop offset="1" stop-opacity="0" style="stop-color:var(--lamp)"/></linearGradient><path class="lk-beam" d="M278 100L40 76V124ZM278 100L516 76V124Z" fill="url(#${id}-beam)"/>${tower(278, 138, .46)}${lake.sail(860, 150, .5)}`,
     // hanafuda: the hill, with the tree of the season at its edge as on the cards
     hill: () => {
       const twig = line('M1030 92Q972 98 926 122', 'near', 7) + line('M984 100Q956 94 934 98', 'near', 4), falls = by({ winter: 'bloom', spring: 'petal', summer: 'iris', autumn: 'gold' });
@@ -157,13 +159,31 @@ const seasons = (() => {
       ${p('M441 139Q500 150 561 136L557 143Q500 152 446 145Z', 'rust')}${line('M470 145H482M512 145H526', 'pale', 3)}${line('M462 134L506 151', 'straw', 3)}${p('M438 138Q500 153 564 134Q558 156 540 160H462Q444 156 438 138Z', 'near')}${line('M446 146Q500 158 556 143', 'straw', 2)}${line('M506 151L524 163', 'straw', 3)}${p('M519 159L526 157L538 168L531 172Z', 'straw')}${lake.snow('M438 138Q500 153 564 134Q562 139 558 141Q540 140 528 146T496 148T462 145Q444 145 438 138Z')}</g>
       ${ground('M0 170V148Q70 140 150 154L190 170Z', 'M0 170V160Q60 152 120 164L134 170Z')}${ground('M1020 170V144Q940 142 860 170Z', 'M1020 170V158Q970 154 920 170Z')}${woods([[46, 148, 34, 'fir'], [78, 148, 24], [986, 148, 34], [958, 151, 22, 1]])}${band(-60, 146, 210, 7, .3)}`;
   };
+  // The same places for a strip too low for them (.lk-low in lake.css): everything small enough to be
+  // whole. What matters stands between x 200 and 820; on a wide strip more of the shore comes into view
+  const LOW = {
+    lake: () => `${p('M330 74L392 60L418 64L486 44L536 60L560 56L632 74Z', 'near')}${p('M486 44L512 52L506 53L501 59L494 53L486 61L479 53L470 56L464 51Z', 'snow')}${p('M486 44L512 52L506 53L501 59L494 53L491 56L487 51Z', 'shade')}
+      ${ground('M250 76Q340 67 460 71T660 76Z')}${woods([[292, 74, 12, 'fir'], [306, 73, 16, 'fir'], [322, 73, 11], [600, 74, 14, 'fir'], [618, 74, 10]])}`,
+    harbour: () => `${lake.sail(486, 75, .28)}${lake.sail(572, 73, .17)}${lake.sail(694, 75, .21)}${ground('M190 76Q250 63 316 68T400 76Z', 'M210 76Q270 70 330 72T384 76Z')}${woods([[256, 69, 14], [272, 69, 10, 1], [292, 70, 13, 'fir']])}`,
+    pier: () => `${ground('M330 76Q420 63 490 65T640 76Z', 'M380 76Q440 70 500 71T600 76Z')}${tower(462, 66, .21)}${woods([[412, 70, 11], [424, 69, 8, 1], [540, 71, 11]])}${lake.sail(720, 74, .19)}${lake.sail(262, 73, .13)}`,
+    hill: () => `${ground('M250 76Q400 50 540 60T820 76Z', 'M330 76Q450 62 560 68T740 76Z')}${woods([[388, 62, 14], [404, 60, 11, 1], [596, 64, 12, 1], [612, 65, 15]])}${[[458, -5], [464, 2], [472, 6]].map(([x, l]) => line(`M${x} 61Q${x + l * .2} 55 ${x + l} 50q${l > 0 ? 3 : -3} 1 ${l > 0 ? 4 : -4} 4`, lake.snowy ? 'near' : 'snow', 1.2)).join('')}`,
+    isles: () => `${[[300, 20, 17], [326, 20, 25], [650, 20, 20], [680, 22, 27], [708, 16, 15]].map(a => lake.river.peak(72, ...a, 'near') + capped(72, ...a)).join('')}${ground('M410 76Q440 67 490 67T590 76Z', 'M436 76Q480 70 520 71T570 76Z')}${lake.river.pavilion(486, 68, .4)}${lake.river.pine(516, 69, .32)}${woods([[452, 71, 11]])}`,
+    birch: () => `${ground('M230 76Q330 65 470 67T640 76Z', 'M260 76Q380 71 480 72T610 76Z')}${lake.grove.house(488, 70, .29)}${woods([[438, 70, 12], [536, 71, 13], [548, 71, 9, 1]])}${ground('M640 76Q720 68 830 76Z')}${[[300, 73, 74, 5, 5], [318, 74, 70, -4, 4], [372, 72, 72, 6, 5], [716, 73, 74, -5, 5], [742, 74, 70, 5, 4]].map(a => lake.grove.birch(...a)).join('')}`,
+    keep: () => `${p('M418 76L440 67L462 65L472 62H502L512 65L532 67L552 76Z', 'near')}${lake.castle(486, 67, .165)}${lake.snow('M418 76L440 67L462 65L468 68L452 70L436 74Z')}${ground('M240 76Q310 66 424 76Z')}${ground('M556 76Q660 63 790 76Z')}${woods([[298, 71, 12], [314, 71, 9, 1], [340, 72, 11, 'fir'], [640, 70, 12, 'fir'], [656, 69, 16, 'fir'], [676, 69, 12], [430, 74, 9], [544, 74, 9]])}`,
+  };
+  const wide = [-700, -320, 820, 1220].map((x, i) => ground(`M${x} 77Q${x + 130} ${64 + i % 2 * 3} ${x + 220} 67T${x + 400} 77Z`)).join('');
+  const lowScene = (place, sky) => `<svg class="lk-scene lk-low" viewBox="200 42 620 38" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <defs><linearGradient id="${sky}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="26" y2="72"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>
+      <rect x="-900" y="-200" width="2820" height="274" fill="url(#${sky})"/><g transform="translate(-400)">${lake.stars(90, 1820, 22, 44)}</g>${sun(596, 7, 'calc(var(--sun-y) * .1 + 46px)')}
+      ${far('M-900 74V66Q-780 54-640 63T-400 62T-160 64T90 60T330 64T560 60T790 64T1040 58T1300 64T1560 60T1920 64V74Z')}<path d="M-900 72H1920V200H-900Z" style="fill:var(--water)"/>
+      ${wide}${woods([[-240, 69, 13], [-222, 69, 10, 1], [-100, 70, 12, 'fir'], [-86, 70, 15, 'fir'], [900, 70, 14, 'fir'], [916, 69, 18, 'fir'], [934, 69, 12], [1010, 70, 12, 1], [1290, 68, 13]])}${LOW[place]()}</svg>`;
   lake.scene = place => {
-    const id = `lk-sky-${++lake.drawn}`; // each drawing needs its own sky
-    return `<svg class="lk-scene" viewBox="0 0 1020 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    const n = ++lake.drawn, id = `lk-sky-${n}`; // each drawing needs its own sky
+    return `<div class="lk-strip"><svg class="lk-scene" viewBox="0 0 1020 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="170"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>
-      <rect width="1020" height="150" fill="url(#${id})"/>${lake.stars(64, 1020, 4, 126)}${PLACES[place](id)}</svg>`;
+      <rect width="1020" height="150" fill="url(#${id})"/>${lake.stars(64, 1020, 4, 126)}${PLACES[place](id)}</svg>${LOW[place] ? lowScene(place, `lk-low-${n}`) : ''}</div>`;
   };
 
-  return { now, by, far, fir, ground, GROUND, places: Object.keys(PLACES).filter(x => x !== 'mist'), pine, tree, grown, cloud, gulls, geese, flower, maple, dots, air, water, p, line, at };
+  return { now, by, far, fir, ground, GROUND, places: Object.keys(LOW), tower, capped, pine, tree, grown, cloud, gulls, geese, flower, maple, dots, air, water, p, line, at };
 })();
 if (typeof module !== 'undefined') module.exports = seasons;

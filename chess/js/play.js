@@ -173,6 +173,7 @@ const chessGame = {
     if (a.type !== 'move') return null;
     return Promise.all([brain.look(v), brain.look({ from: v.from, moves: [...v.moves, a.m] })]).then(([before, after]) => coach.judge(v, a, before, after), () => null);
   },
+  winner: v => v.result.winner,
   result(v, them) {
     const { why, winner } = v.result, won = winner === v.me, more = v.moves.length < 4 ? '' : `<a class="lk-btn" href="review.html${this.kept ? `?game=${this.kept}` : ''}" ${shell.duel.net ? 'target="_blank"' : ''}>Review this game</a>`;
     const n = plural(Math.ceil(v.moves.length / 2), 'move');
