@@ -93,6 +93,12 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .hm-play .hm-smoke-3 { animation-delay: 1s; }
 @keyframes hm-smoke { 0% { opacity: 0; transform: scale(.7); } 15% { opacity: .9; } 50% { transform: translate(7px, -34px) scale(1.15); } 100% { opacity: 0; transform: translate(2px, -78px) scale(1.9); } }
 
+/* The season: a little snow, petals or leaves fall, and on summer nights the fireflies rise */
+.hm-play .hm-air { animation: hm-air 3.3s cubic-bezier(.35, 0, .5, 1); }
+@keyframes hm-air { 50% { transform: translate(-9px, 86px); } 100% { transform: translateY(168px); } }
+.hm-panel .hm-flies { transition: transform 2.4s ease-in-out; }
+.hm-live .hm-flies { transform: translate(6px, -14px); }
+
 .hm-blossom { transform: translateY(70px); }
 
 /* In em, so that with larger text the panels stay in rows, where the words have room.
@@ -113,7 +119,8 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
   .hm-open { flex: 0 0 var(--wide); }
   .hm-panel svg { inset: 0 auto auto 50%; margin: 0; width: var(--wide); height: var(--art); aspect-ratio: auto; transform: translate(calc(-50% + var(--look, 0) * var(--wide)), -3%); transition: transform var(--fold); }
   .hm-open svg { transform: translate(-50%, -3%); }
-  .hm-blossom { transform: translateY(58px); }
+  .hm-blossom { transform: translate(-50px, 58px); transition: transform var(--fold); } /* a slice shows the end of the branch */
+  .hm-open .hm-blossom { transform: translateY(58px); }
   .hm-words { position: absolute; left: 0; bottom: 0; width: var(--wide); padding: 0 22px 20px 14px; transform: translateY(calc(100% - 58px)); transition: transform var(--fold), padding var(--fold); }
   .hm-open .hm-words { transform: none; padding-left: 22px; }
   .hm-go .primary::after { top: calc(var(--tall) * -1); } /* the words are a box of their own here: reach up over the picture */
@@ -139,10 +146,11 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
   .hm-line { order: 3; width: 100%; }
   .hm-screen { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 0 0 20px; min-height: 0; }
   .hm-panel { min-height: 212px; padding-top: 0; display: grid; grid-template-columns: 42% minmax(0, 1fr); align-items: center; }
+  .hm-low { display: none; }
   .hm-panel svg { width: 42%; height: calc(100% + 40px); margin-top: 0; aspect-ratio: auto; overflow: hidden; } /* a little low, so that the peaks are whole */
   .hm-words { grid-column: 2; padding: 12px 14px; }
   .hm-words h2 { font-size: min(1.7rem, 7.6vw); }
   .hm-words p { font-size: .95rem; }
   .hm-words .hm-players { margin-bottom: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { body, .hm-panel, .hm-panel svg, .hm-panel svg *, .hm-words, .hm-words *, .hm-open .hm-words > :not(h2) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { body, .hm-panel, .hm-panel svg, .hm-panel svg *, .hm-panel .hm-blossom, .hm-words, .hm-words *, .hm-open .hm-words > :not(h2) { transition: none; } }

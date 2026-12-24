@@ -166,6 +166,22 @@ const lake = {
     });
   },
 
+  // ---- the season, by the calendar where you are. 'ts-season' in this browser's storage shows another ----
+  // js/seasons.js draws them, so far only for the start screen. It sets snowy in winter: the tables and
+  // the History scenes share the buildings and the birches, and stay as they are
+  snowy: false,
+  sides: false, // and it asks for buildings with a side in the shade
+  side(d) { return this.sides ? `<path d="${d}" style="fill:var(--shade)"/>` : ''; },
+  SEASONS: ['winter', 'spring', 'summer', 'autumn'],
+  SOUTH: /^(Australia|Antarctica)\/|^Pacific\/(Auckland|Chatham|Easter|Fiji|Tongatapu|Noumea)|^America\/(Argentina|Sao_Paulo|Santiago|Montevideo|Asuncion|La_Paz|Lima|Punta_Arenas|Buenos_Aires|Campo_Grande|Cuiaba)|^Africa\/(Johannesburg|Harare|Maputo|Windhoek|Gaborone|Maseru|Mbabane|Lusaka)|^Indian\/(Mauritius|Reunion|Antananarivo)/,
+  season(date = new Date(), zone) {
+    try { const s = localStorage.getItem('ts-season'); if (this.SEASONS.includes(s)) return s; } catch (err) { /* off */ }
+    if (zone === undefined) try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (err) { /* the north, then */ }
+    return this.SEASONS[(Math.floor((date.getMonth() + 1) % 12 / 3) + (this.SOUTH.test(zone || '') ? 2 : 0)) % 4];
+  },
+  // Only in winter: snow, shaped as d
+  snow(d) { return this.snowy ? `<path d="${d}" style="fill:var(--snow)"/>` : ''; },
+
   // A junk under sail. Its waterline is a little above y
   sail: (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><g class="lk-boat"><path d="M0-112Q48-82 42-22L0-16ZM-6-96Q-40-66-36-20L-6-16Z" style="fill:var(--snow)"/><path d="M-46-8H52L38 14H-32Z" style="fill:var(--near)"/>
       <path d="M0-90L43-58M0-52L46-36M-6-74L-32-54M-6-42L-37-34" style="stroke:var(--near)" stroke-width="2.5"/>${lake.lantern(45, -15)}</g></g>`,
@@ -180,16 +196,16 @@ const lake = {
   river: {
     peak: (base, x, w, h, c) => `<path d="M${x - w} ${base}C${x - w * .56} ${base - h * .12} ${x - w * .66} ${base - h} ${x - w * .06} ${base - h}S${x + w * .5} ${base - h * .16} ${x + w} ${base}Z" style="fill:var(--${c})"/>`,
     pavilion: (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-21-25H21V0H-21Z" style="fill:var(--snow)"/><path d="M-6-17H6V0H-6Z" style="fill:var(--lamp)"/>
-      <path d="M-21-25H-17V0H-21ZM17-25H21V0H17ZM-27-3H27V3H-27ZM-35-30Q-13-31-4-48H4Q13-31 35-30Q30-23 24-23H-24Q-30-23-35-30ZM-2-54H2V-46H-2Z" style="fill:var(--near)"/></g>`,
+      <path d="M-21-25H-17V0H-21ZM17-25H21V0H17ZM-27-3H27V3H-27ZM-35-30Q-13-31-4-48H4Q13-31 35-30Q30-23 24-23H-24Q-30-23-35-30ZM-2-54H2V-46H-2Z" style="fill:var(--near)"/>${lake.snow('M-35-31Q-13-32-5-49H5Q13-32 35-31Q26-36 18-37Q12-33 6-38Q1-34-5-38Q-11-33-18-37Q-26-36-35-31Z')}</g>`,
     pine: (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" style="fill:var(--near)"><g class="lk-lean"><path d="M-4 2Q-8-20 6-31T22-54" fill="none" style="stroke:var(--near)" stroke-width="5"/>
-      <path d="M4-52Q8-65 24-64T46-52ZM18-34Q24-46 40-44T60-33ZM-26-31Q-20-42-8-40T8-30Z"/></g></g>`,
+      <path d="M4-52Q8-65 24-64T46-52ZM18-34Q24-46 40-44T60-33ZM-26-31Q-20-42-8-40T8-30Z"/>${lake.snow('M4-52Q8-65 24-64T46-52Q36-58 25-58T4-52ZM18-34Q24-46 40-44T60-33Q50-39 40-39T18-34ZM-26-31Q-20-42-8-40T8-30Q0-35-8-35T-26-31Z')}</g></g>`,
   },
 
   // The castle in chess: a tall keep, a tower topped like a rook, and a small one.
   // It stands on (x, y), about 116 wide, and its walls run on below so the rock can rise in front
   castle: (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><g class="lk-flag"><path d="M1-151L25-143L1-135Z" style="fill:var(--sun)"/><path d="M0-152V-124" style="stroke:var(--near)" stroke-width="2.5"/></g>
-      <path d="M-15 24V-94H15V24ZM-52 24V-46H-57V-68H-48V-59H-42V-68H-33V-59H-27V-68H-18V-46H-23V-26H34V-52H54V24Z" style="fill:var(--snow)"/>
-      <path d="M-21-92L0-134L21-92ZM29-50L44-80L59-50Z" style="fill:var(--near)"/><path class="lk-lamp" d="M-5-58V-70Q-5-76 0-76T5-70V-58Z" style="fill:var(--near)"/></g>`,
+      <path d="M-15 24V-94H15V24ZM-52 24V-46H-57V-68H-48V-59H-42V-68H-33V-59H-27V-68H-18V-46H-23V-26H34V-52H54V24Z" style="fill:var(--snow)"/>${lake.side('M7 24V-94H15V24ZM-31 24V-46H-27V-68H-18V-46H-23V24ZM47 24V-52H54V24Z')}
+      <path d="M-21-92L0-134L21-92ZM29-50L44-80L59-50Z" style="fill:var(--near)"/>${lake.snow('M0-135L13-108L7-112L2-103L-4-111L-8-106L-13-108ZM44-81L54-60L48-64L44-56L40-63L34-60Z')}<path class="lk-lamp" d="M-5-58V-70Q-5-76 0-76T5-70V-58Z" style="fill:var(--near)"/></g>`,
 
   // Durak: white birches, and a wooden house with carved eaves. A birch grows from
   // (x, y) to h above it, leaning, with n marks; the house stands on (x, y), 84 wide
@@ -203,10 +219,16 @@ const lake = {
     // a hanging branch with leaves down both sides
     leaves: (x, y, reach, drop, n, size, c = 'near') => {
       const p = t => [x + reach * t, y + drop * t * t];
-      return `<path d="M${x} ${y}Q${x + reach / 2} ${y} ${x + reach} ${y + drop}" fill="none" style="stroke:var(--near)" stroke-width="${size * .22}"/>${Array.from({ length: n }, (_, i) => { const [a, b] = p((i + 1) / n), up = i % 2 ? 1 : -1; return `<path d="M0 0Q${size * .55} ${size * .45} 0 ${size * 1.25}Q${-size * .55} ${size * .45} 0 0Z" transform="translate(${a.toFixed(1)} ${b.toFixed(1)}) rotate(${up * 26 - (reach > 0 ? 12 : -12)})" style="fill:var(--${c})"/>`; }).join('')}`;
+      return `<path d="M${x} ${y}Q${x + reach / 2} ${y} ${x + reach} ${y + drop}" fill="none" style="stroke:var(--near)" stroke-width="${size * .22}"/>${lake.snowy ? lake.grove.twigs(p, n, size, reach) : Array.from({ length: n }, (_, i) => { const [a, b] = p((i + 1) / n), up = i % 2 ? 1 : -1; return `<path d="M0 0Q${size * .55} ${size * .45} 0 ${size * 1.25}Q${-size * .55} ${size * .45} 0 0Z" transform="translate(${a.toFixed(1)} ${b.toFixed(1)}) rotate(${up * 26 - (reach > 0 ? 12 : -12)})" style="fill:var(--${[c].flat()[i % [c].flat().length]})"/>`; }).join('')}`;
+    },
+    // the same branch in winter: bare twigs, with a little snow along it
+    twigs: (p, n, size, reach) => {
+      const some = Array.from({ length: n }, (_, i) => { const [a, b] = p((i + .9) / n), k = size * [1.5, .8, 1.9, 1.1, 1.4, .7][i % 6] * (1 - i / n * .45), out = Math.sign(reach); return `M${a.toFixed(1)} ${b.toFixed(1)}q${(out * k * .32).toFixed(1)} ${(k * .25).toFixed(1)} ${(out * k * .3).toFixed(1)} ${k.toFixed(1)}`; }).join('');
+      const top = [.08, .2, .34, .48, .62].map(t => p(t).map((v, i) => i ? (v - size * .13).toFixed(1) : v.toFixed(1)).join(' ')).join('L');
+      return `<path d="${some}" fill="none" stroke-linecap="round" style="stroke:var(--near)" stroke-width="${size * .11}"/><path d="M${top}" fill="none" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--snow)" stroke-width="${size * .17}"/>`;
     },
     house: (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M17-86H27V-50H17ZM-34 6V-40H34V6Z" style="fill:var(--near)"/><path d="M-43-36L0-79L43-36Z" style="fill:var(--near)"/>
-      <path d="M-44-34L0-78L44-34" fill="none" style="stroke:var(--snow)" stroke-width="5"/><path d="M-36-34H36" style="stroke:var(--snow)" stroke-width="3"/><path d="${[-30, -20, -10, 0, 10, 20, 30].map(a => `M${a - 4}-33L${a}-26L${a + 4}-33Z`).join('')}" style="fill:var(--snow)"/>
+      <path d="M-44-34L0-78L44-34" fill="none" style="stroke:var(--snow)" stroke-width="5"/>${lake.side('M0-81.5L45.8-35.8L42.2-32.2L0-74.5Z')}${lake.snow('M-50-31Q-51-37-46-40L-4-82Q0-86 4-82L46-40Q51-37 50-31Q45-28 41-33L0-73L-41-33Q-45-28-50-31ZM14-86Q15-92 22-92T30-86V-83H14Z')}${lake.snowy ? lake.side('M0-85Q2-84 4-82L46-40Q51-37 50-31Q45-28 41-33L0-73Z') : ''}<path d="M-36-34H36" style="stroke:var(--snow)" stroke-width="3"/><path d="${[-30, -20, -10, 0, 10, 20, 30].map(a => `M${a - 4}-33L${a}-26L${a + 4}-33Z`).join('')}" style="fill:var(--snow)"/>
       <path d="M-5-46H5V-58L0-63L-5-58Z" style="fill:var(--snow)"/>${[-20, 0, 20].map(a => `<path d="M${a - 7}-5V-19L${a}-25L${a + 7}-19V-5Z" style="fill:var(--snow)"/><rect ${a ? 'class="lk-lamp"' : ''} x="${a - 4}" y="-18" width="8" height="10.500" style="fill:var(--${a ? 'near' : 'lamp'})"/><path d="M${a}-18V-7.500" style="stroke:var(--near)" stroke-width="1.4"/>`).join('')}</g>`.replace(/\.500/g, '.5'),
   },
 

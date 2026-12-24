@@ -54,5 +54,41 @@ assert(root.style.set['--sky1'], 'until they go back to the clock');
 lake.along(null);
 assert(!root.style.set['--sky1'], 'no game, no drift');
 
+// the season, by the calendar, turned round in the south
+const on = (month, zone = 'Europe/Paris') => lake.season(new Date(2027, month - 1, 15), zone);
+assert([12, 1, 2].every(m => on(m) === 'winter') && [3, 4, 5].every(m => on(m) === 'spring') && [6, 7, 8].every(m => on(m) === 'summer') && [9, 10, 11].every(m => on(m) === 'autumn'), 'three months to a season');
+assert(on(12, 'Australia/Sydney') === 'summer' && on(7, 'America/Argentina/Cordoba') === 'winter' && on(7, 'Pacific/Auckland') === 'winter' && on(1, 'America/New_York') === 'winter' && on(1, '') === 'winter', 'winter comes in July in the south');
+kept['ts-season'] = 'winter';
+assert(on(7) === 'winter', 'a season can be chosen to look at');
+kept['ts-season'] = 'monsoon';
+assert(on(7) === 'summer', 'nonsense is passed over');
+delete kept['ts-season'];
+
+// the shared buildings and birches: snow only where a page asks for it
+const shared = () => lake.river.pavilion(0, 0, 1) + lake.river.pine(0, 0, 1) + lake.castle(0, 0, 1) + lake.grove.house(0, 0, 1) + lake.grove.leaves(0, 0, 80, 60, 8, 14);
+const plain = shared();
+lake.snowy = true;
+const white = shared();
+assert(!lake.grove.leaves(0, 0, 80, 60, 8, 14).includes('fill:var(--near)') && white !== plain && !/NaN|undefined/.test(white), 'snow on the roofs, and bare birches');
+lake.snowy = false;
+assert(shared() === plain && !lake.snow('M0 0'), 'and gone again');
+
+// the start screen, drawn whole in every season
+const drawn = {};
+for (const season of lake.SEASONS) {
+  kept['ts-season'] = season;
+  const parts = {}, el = id => parts[id] = parts[id] || { innerHTML: '', classList: { add() {}, remove() {}, toggle() {} } };
+  const page = { ...box, setTimeout() {}, clearTimeout() {}, IntersectionObserver: class { observe() {} }, document: { documentElement: root, getElementById: el, querySelectorAll: () => [] } };
+  vm.runInNewContext(`${['lake', 'seasons'].map(f => fs.readFileSync(`js/${f}.js`, 'utf8')).join(';')}; lake.picker = () => {}; ${fs.readFileSync('js/home.js', 'utf8')}`, page);
+  const html = drawn[season] = parts.games.innerHTML;
+  assert((html.match(/<article/g) || []).length === 7 && !/NaN|undefined|\[object/.test(html), `${season}: seven whole panels`);
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
+  assert(new Set(ids).size === ids.length, `${season}: no name used twice`);
+  for (const [, c] of html.matchAll(/var\(--(\w+)\)/g)) assert(lake.LIGHTS.every(l => known[l]['--' + c] || css.includes(`--${c}:`)), `${season}: ${c} is a colour in every light`);
+}
+assert(new Set(Object.values(drawn)).size === 4, 'four different seasons');
+for (const c of ['shade', 'bloom', 'petal', 'fresh', 'lush', 'gold', 'pale', 'rust', 'straw', 'iris']) assert(lake.LIGHTS.every(l => /^#[0-9a-f]{6}$/.test(known[l]['--' + c])), `${c} in every light`);
+delete kept['ts-season'];
+
 console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

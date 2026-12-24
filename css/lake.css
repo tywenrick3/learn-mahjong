@@ -6,6 +6,7 @@
    Rules for every game:
    - pieces are paper and ink, each with a rim of the other colour
    - --coach (seal red) means "the coach is pointing here" and nothing else
+   - the last line of each light is for the seasons (js/seasons.js) and only colours scenery
    - no gradients except the sky, no shadows, no textures behind pieces */
 
 :root {
@@ -23,18 +24,21 @@
   --page: #e9e6df; --text: #22304a; --muted: #4f5b70; --line: rgba(34, 48, 74, .25);
   --sky1: #a9c4cf; --sky2: #f3cfae; --far: #b9b3c2; --near: #5e7590; --snow: #fbf1e2; --sun: #e8825c; --sun-y: 92px; --lamp: var(--sun);
   --water: #b7cdd0; --p1: #8fb0b8; --p2: #d3dcd6; --on-water: #22304a;
+  --shade: #dcd8dd; --bloom: #eeaaa6; --petal: #f8cfc6; --fresh: #8aa58a; --lush: #a9bf9c; --gold: #dfa355; --pale: #efc583; --rust: #b9704f; --straw: #b8a06c; --iris: #8f86b4; --bird: #5e7590;
 }
 [data-light=noon] {
   color-scheme: light;
   --page: #dfeaea; --text: #1c3444; --muted: #456072; --line: rgba(28, 52, 68, .25);
   --sky1: #5d9dbd; --sky2: #cfe3e2; --far: #8fb3bd; --near: #3f6f70; --snow: #ffffff; --sun: #fff6dc; --sun-y: 52px; --lamp: var(--sun);
   --water: #8fbfc2; --p1: #65a0a7; --p2: #b9dad7; --on-water: #12303c;
+  --shade: #d2e2e9; --bloom: #eeb0bd; --petal: #fad6dc; --fresh: #6fa384; --lush: #93bf98; --gold: #dfa648; --pale: #f0c878; --rust: #b8733f; --straw: #b5a05e; --iris: #8c88c2; --bird: #3f6f70;
 }
 [data-light=dusk] {
   color-scheme: dark;
   --page: #4a4563; --text: #f7e8d6; --muted: #d5c6cd; --line: rgba(247, 232, 214, .3);
   --sky1: #5c5a86; --sky2: #f0a07c; --far: #8d6d8c; --near: #3a3a5c; --snow: #f6c4ac; --sun: #f7d9a0; --sun-y: 112px; --lamp: var(--sun);
   --water: #726b90; --p1: #5e587f; --p2: #9a8dac; --on-water: #fff8ec;
+  --shade: #cf9fa4; --bloom: #d98a98; --petal: #f4b3b0; --fresh: #5d6b72; --lush: #7b8580; --gold: #dc9354; --pale: #f0b673; --rust: #a05c55; --straw: #9c7a62; --iris: #b9a4e0; --bird: #3a3a5c;
 }
 [data-light=night] {
   color-scheme: dark;
@@ -42,6 +46,7 @@
   --page: #17233a; --text: #e9e4d4; --muted: #b3bdca; --line: rgba(233, 228, 212, .28);
   --sky1: #121d33; --sky2: #456488; --far: #263c58; --near: #0f182a; --snow: #a9bccb; --sun: #f5eedf; --sun-y: 46px; --lamp: #f3c26b;
   --water: #4a6a86; --p1: #3a5873; --p2: #6485a0; --on-water: #ffffff;
+  --shade: #8299ae; --bloom: #9d7f9b; --petal: #c4a5b8; --fresh: #2b4a55; --lush: #3e6268; --gold: #b1874b; --pale: #cfab6a; --rust: #93604f; --straw: #585548; --iris: #7f87bd; --bird: #8ea4b8;
 }
 
 .lk-scene { display: block; width: 100%; height: 100%; }
