@@ -34,6 +34,6 @@ const card = {
     return b('back', back, 'Previous', typeof back === 'string' ? back : `Previous ${word}`) + b('next', next, 'Next', typeof next === 'string' ? next : `Next ${word}`) + b('overview', true, 'Summary', 'Summary');
   },
   list(rows) {
-    return `<ul class="rv-worst">${rows.map(r => `<li><button type="button" data-do="${r.do || 'open_turn'}" data-turn="${r.turn}"><span class="rv-verdict" aria-hidden="true">${r.symbol}</span>${r.text}<span class="cost">${r.cost}</span></button></li>`).join('')}</ul>`;
+    return `<ul class="rv-worst">${rows.map(r => `<li><button type="button" data-do="${r.do || 'open_turn'}" data-turn="${r.turn}">${r.mark || `<span class="rv-verdict" aria-hidden="true">${r.symbol}</span>`}${r.text}<span class="cost">${r.cost}</span></button></li>`).join('')}</ul>`;
   },
 };

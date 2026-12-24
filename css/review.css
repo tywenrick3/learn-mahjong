@@ -144,3 +144,14 @@ a.rv-done { display: none; }
   .rv-crib #graph { height: 44px; } .rv-crib #table { min-height: 316px; } .rv-crib .cb-mid { min-height: 92px; } .rv-crib .cb-pile { min-height: 74px; }
   .rv-crib :is(.cb-spot .cb-stack, .cb-pile) { --card: 40px; } .rv-crib .rv-two button { min-height: 68px; }
 }
+
+/* the marks beside the names of moves, and the card about a whole game (js/gamecard.js) */
+.gc-mark { flex: none; width: 24px; height: 24px; } .rv-top .gc-mark { display: inline-block; vertical-align: -4px; margin-right: 8px; }
+.gc-card { margin: -20px -20px 18px; border-bottom: 2px solid var(--line); } .gc-card figcaption { padding: 14px 20px 18px; } .gc-card h2 { margin: 0 0 4px; }
+.gc-scene { display: block; width: 100%; height: auto; }
+#panel summary { cursor: pointer; font-weight: 700; padding: 10px 0; } #panel .gc-how summary { font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
+#panel .rv-worst + p { margin-top: 12px; } .gc-more { margin-top: 6px; } .gc-more .rv-worst { margin: 0 0 8px; } .gc-count { border-top: 2px solid var(--line); margin-top: 12px; }
+.gc-count table { width: 100%; border-collapse: collapse; } .gc-count :is(td, th) { padding: 5px 0; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.gc-count thead :is(td, th) { border-top: 0; } .gc-count tbody th { display: flex; align-items: center; gap: 10px; text-align: left; } .gc-count :is(td, th) + :is(td, th) { padding-left: 14px; }
+@media (max-width: 600px) and (min-height: 481px) { .gc-card { margin: -10px -14px 14px; } .gc-card figcaption { padding: 12px 14px 16px; } }
+@media (max-height: 480px) and (min-width: 561px) { .gc-card { margin: -8px -12px 12px; } .gc-card figcaption { padding: 8px 12px 12px; } }
