@@ -326,7 +326,7 @@ const ui = {
 
     strip.place(focus);
     this.renderCoach(engine, { canTsumo, list, step, claim });
-    strip.update({ mine: !!(myTurn || claim), friend: false, away: false, off: this.help() === 'off', coach: this.help() !== 'off', asked: !!(list ? step : claim && this.asked.step) });
+    strip.update({ mine: !!(myTurn || claim), friend: false, away: false, off: this.help() === 'off', coach: this.help() !== 'off', asked: !!(list ? step : claim && this.asked.step), tell: Boolean(myTurn && !step && this.greet(engine)) });
     const wait = motion.after(engine);
     this.refocus();
     if (engine.roundOver && reading) { const card = board.querySelector('.result'); card.classList.add('read'); card.firstElementChild.scrollTop = at; }
@@ -427,6 +427,16 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
     more.hidden = el.scrollHeight - el.clientHeight - el.scrollTop < 6;
   },
 
+  // Until your first discard ever, the coach says what the game is about
+  greet(engine) {
+    let met = true;
+    try { met = Boolean(localStorage.getItem('ts-mahjong-met')); } catch (err) { /* off: say nothing extra */ }
+    if (met || this.help() === 'off') return false;
+    if (engine.roundNum === 1 && !engine.players[this.seat].discards.length) return true;
+    try { localStorage.setItem('ts-mahjong-met', '1'); } catch (err) { /* full */ }
+    return false;
+  },
+
   renderCoach(engine, { canTsumo, list, step, claim }) {
     const el = document.getElementById('coach-says');
     const you = engine.players[this.seat], off = this.help() === 'off';
@@ -457,6 +467,8 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
       text = `<p>${three ? 'You already have this set in your hand. A kan shows it as a set of four and lets you draw an extra tile, but it still counts as one set.' : you.melds.length ? 'Taking it gives you another finished set. Your hand is already open, so calling again costs no han.' : 'Taking it gives you a finished set, but everyone sees it, and a concealed hand scores one han more.'}</p>` + (this.asked.step
         ? `<p><strong>${coach.claimAdvice(you.hand, claim.tile, t => this.unseen(engine, t), you.seatWind, this.around(engine))}</strong></p>`
         : button('Should I take it?'));
+    } else if (this.greet(engine) && !step) {
+      text = `<p><strong>Collect four sets and a pair</strong> before the others do. A set is three tiles the same, or three in a row in one suit.</p><p><a href="learn.html">New here? See the lessons</a></p>${list ? button('Give me a hint') : ''}`;
     } else if (list) {
       const best = list[0];
       if (step > 2) {

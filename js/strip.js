@@ -9,6 +9,7 @@
 //     friend  a table with friends: there is no coach, only news of who is there
 //     away    the strip is not in use now, as after a game: the coach goes back to its place
 //     off     the coach is off: there is no button, unless its panel has news of the game
+//     tell    the coach has something a new player needs, so it opens once by itself
 //     coach, asked, thinking   for the heron: is there a coach, has it been asked, is it working it out
 const strip = (() => {
   const phone = matchMedia('(max-width: 560px)'), $ = s => document.querySelector(s);
@@ -20,7 +21,7 @@ const strip = (() => {
   ask.setAttribute('aria-controls', 'coach');
   shut.setAttribute('aria-label', 'Close the coach');
   shut.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>';
-  let now = { away: true }, open = false, knocked = false, read = '', slid = 0, left = 0;
+  let now = { away: true }, told = false, open = false, knocked = false, read = '', slid = 0, left = 0;
 
   const question = () => coach.querySelector('[data-do="ask"], [data-do="askCube"], [data-coach="hint"]');
   const further = b => /^(Show me|Narrow it down)$/.test(b.textContent.trim()); // the next step of a hint you have had
@@ -52,6 +53,7 @@ const strip = (() => {
       open = false;
     }
     if (now.off && coach.hidden) open = false;
+    if (now.tell && !told) told = open = true;
     const knock = !!coach.querySelector('[data-do="letIn"]');
     if (knock && !knocked) open = true; // someone is at the door
     knocked = knock;

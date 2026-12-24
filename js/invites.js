@@ -120,6 +120,7 @@ const invites = (() => {
     show();
     if (table) { fill(); if (table.handlers && table.handlers.onWho) table.handlers.onWho(); }
   }
-  return { begin, fill, over, face, mark, after, result };
+  const picture = cid => { const f = cid && table && table.who[cid]; return f && f.picture ? pictures.draw(f.picture) : ''; }; // of somebody with an account
+  return { begin, fill, over, face, picture, mark, after, result };
 })();
 invites.begin();

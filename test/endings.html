@@ -49,9 +49,6 @@ async function play(id, won) {
   w.Storage.prototype.setItem = () => {}; // your own games stay as they are
   await wait(900);
   if (id === 'mahjong') {
-    const alone = [...w.document.querySelectorAll('button')].find(b => /Play alone/.test(b.textContent));
-    if (alone) alone.click();
-    await wait(300);
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'x' })); // skip the deal
     await wait(400);
   }
