@@ -2,14 +2,16 @@
 //   node test/scenes.test.js
 const fs = require('fs'), path = require('path');
 globalThis.lake = new Function('document', 'localStorage', 'matchMedia', 'location', 'setInterval', 'addEventListener', `${fs.readFileSync(path.join(__dirname, '../js/lake.js'), 'utf8').split('\nlake.apply();')[0]}\nreturn lake;`)({ documentElement: { dataset: {} } }, {}, () => ({ matches: false }), {}, () => {}, () => {});
+globalThis.seasons = new Function('localStorage', `${fs.readFileSync(path.join(__dirname, '../js/seasons.js'), 'utf8')}\nreturn seasons;`)({});
 const scenes = require('../js/scenes.js');
+const css = fs.readFileSync(path.join(__dirname, '../css/lake.css'), 'utf8');
 let failed = 0;
 const ok = (yes, what) => { console.log(yes ? 'ok' : 'FAIL', what); if (!yes) failed++; };
 
 // whatever the season outside, a scene stays as it was
 const plain = scenes.names.map(n => scenes.draw(n).replace(/hs-sky-\d+/g, ''));
-Object.assign(lake, { snowy: true, sides: true });
-ok(scenes.names.every((n, i) => scenes.draw(n).replace(/hs-sky-\d+/g, '') === plain[i]) && lake.snowy && lake.sides, 'the season outside does not reach the scenes');
+Object.assign(lake, { snowy: true, sides: false });
+ok(scenes.names.every((n, i) => scenes.draw(n).replace(/hs-sky-\d+/g, '') === plain[i]) && lake.snowy && !lake.sides, 'the season outside does not reach the scenes');
 
 const used = [];
 for (const game of ['mahjong', 'backgammon', 'cribbage', 'hanafuda', 'go', 'chess', 'durak']) {
@@ -21,7 +23,6 @@ for (const game of ['mahjong', 'backgammon', 'cribbage', 'hanafuda', 'go', 'ches
 }
 ok(used.every(n => scenes.names.includes(n)), 'every scene in a page is drawn');
 ok(scenes.names.every(n => used.includes(n)) && new Set(used).size === used.length, 'every scene drawn is used, once');
-const css = fs.readFileSync(path.join(__dirname, '../css/lake.css'), 'utf8');
 for (const n of scenes.names) {
   const svg = scenes.draw(n);
   const colours = [...svg.matchAll(/var\((--\w+)\)/g)].map(m => m[1]);
