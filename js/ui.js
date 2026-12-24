@@ -30,8 +30,9 @@ const ui = {
       const el = e.target.closest('[data-act]');
       if (!el) return;
       const act = el.dataset.act;
+      if (act === 'riichi' || act === 'notyet') { table.aiming = act === 'riichi'; this.renderBoard(this.state); return; }
       if (act === 'discard') motion.release(el);
-      this.send(act === 'discard' ? { type: 'discard', tile: el.dataset.tile } : act);
+      this.send(act === 'discard' ? { type: 'discard', tile: el.dataset.tile } : act === 'chi' ? { type: 'chi', tiles: el.dataset.tiles.split(',') } : act === 'ownkan' ? { type: 'kan', tile: el.dataset.tile } : act);
     });
     window.addEventListener('pointerdown', () => { this.keys = null; });
     motion.mount(board, tile => this.send({ type: 'discard', tile }));
@@ -72,9 +73,13 @@ const ui = {
     this.remote = null;
     this.shared = Boolean(opts.onState);
     this.said = null;
+    table.aiming = false;
     motion.reset();
     let back = Boolean(opts.saved);
-    this.engine = new MahjongEngine({
+    const full = opts.riichi; // { winds, red }: play full riichi
+    this.engine = new (full ? RiichiEngine : MahjongEngine)({
+      ...full,
+      autoMs: 900,
       rounds: opts.rounds,
       saved: opts.saved,
       seats: opts.seats,
@@ -94,7 +99,7 @@ const ui = {
       },
     });
     if (opts.saved) {
-      if (!this.engine.gameOver) this.addLog({ seat: null, other: `You are back in round ${this.engine.roundNum}.` });
+      if (!this.engine.gameOver) this.addLog({ seat: null, other: `You are back in ${full ? this.engine.roundName() : `round ${this.engine.roundNum}`}.` });
       this.engine.resume();
     }
   },
@@ -109,12 +114,14 @@ const ui = {
   // Everything the player does goes through here, as (seat, action).
   send(action) {
     const before = this.said;
-    if (action.type === 'discard') this.said = this.review(action.tile);
+    if (action.type === 'discard' && table.aiming) action.riichi = true;
+    if (table.on(this.state || {}) ? action !== 'pass' : action.type === 'discard') this.said = this.review(action);
     else if (action === 'next') this.said = null;
     if (this.remote) { this.remote(action); if (action.type === 'discard') { lake.stir(); counting.joined(mp.code); } return true; }
     const ok = this.engine ? this.engine.act(this.seat, action) : false;
     if (!ok) this.said = before;
     else if (action.type === 'discard') lake.stir();
+    if (ok) table.aiming = false;
     return ok;
   },
 
@@ -134,9 +141,15 @@ const ui = {
     return this.asked.list;
   },
 
-  review(tile) {
-    const v = this.state;
-    if (!v || !this.myTurn(v) || this.help() !== 'comments') return null;
+  review(action) {
+    const v = this.state, { tile } = action;
+    if (!v || this.help() !== 'comments') return null;
+    if (table.on(v)) {
+      const said = table.review(v, action);
+      if (!said || (said.kind === 'good' && this.asked.step > 2)) return null;
+      return { ...said, back: said.kind === 'costly' ? { table: this.engine.save(), tile } : null, turn: v.players[this.seat].discards.length, round: v.roundNum, melds: v.players[this.seat].melds.length + (tile ? 0 : 1) };
+    }
+    if (action.type !== 'discard' || !this.myTurn(v)) return null;
     const you = v.players[this.seat], list = this.choices(v), mine = list.find(c => c.tile === tile);
     if (!mine) return null;
     const said = coach.review(list, tile, you.hand, t => this.unseen(v, t), this.around(v));
@@ -151,7 +164,7 @@ const ui = {
     if (!back || !this.engine || this.engine.roundOver) return;
     this.said = null;
     motion.jump({ ...this.state, ...JSON.parse(back.table) });
-    if (this.engine.restore(back.table)) this.engine.say(this.seat, `You take back ${tileName(back.tile)}.`, null);
+    if (this.engine.restore(back.table)) this.engine.say(this.seat, back.tile ? `You take back ${tileName(back.tile)}.` : 'You take back the call.', null);
   },
 
   // Log entries carry two wordings; show the one meant for this seat.
@@ -172,15 +185,17 @@ const ui = {
 
   // How many copies of a tile you cannot see yet
   unseen(engine, tileId) {
-    let seen = engine.players[this.seat].hand.filter(t => t === tileId).length;
+    const same = t => plain(t) === tileId;
+    let seen = engine.players[this.seat].hand.filter(same).length + (engine.signs || []).filter(same).length;
     for (const p of engine.players) {
-      seen += p.discards.filter(t => t === tileId).length;
-      seen += p.melds.reduce((a, m) => a + m.tiles.filter(t => t === tileId).length, 0);
+      seen += p.discards.filter(same).length;
+      seen += p.melds.reduce((a, m) => a + m.tiles.filter(same).length, 0);
     }
     return Math.max(0, 4 - seen);
   },
 
-  renderMeld(m) {
+  renderMeld(m, v = this.state) {
+    if (table.on(v)) return table.meld(v, m);
     return `<span class="meld" title="${m.type === 'kan' ? 'Kan: four of a kind' : 'Pon: three of a kind'}">` +
       m.tiles.map(t => tileHTML(t)).join('') + `</span>`;
   },
@@ -192,7 +207,7 @@ const ui = {
     return `<div class="seat seat-${this.posOf(i)} ${active ? 'active' : ''}">
       <div class="plate">
         <span class="wind" title="${w.name} seat">${w.symbol}<i>${w.key}</i></span>
-        <span class="who"><strong>${p.name}</strong>${active ? '<span class="sr">playing now</span>' : ''}<span class="pts">${Number(engine.scores[i]).toLocaleString()}</span></span>
+        <span class="who"><strong>${p.name}${table.on(engine) ? `<span class="r-wind"> ${w.key}</span>` : ''}</strong>${active ? '<span class="sr">playing now</span>' : ''}<span class="pts">${Number(engine.scores[i]).toLocaleString()}</span></span>
       </div>
       <div class="backs" aria-label="${p.hand.length} hidden tiles">${tileBackHTML().repeat(p.hand.length)}</div>
       <div class="melds">${p.melds.map(m => this.renderMeld(m)).join('')}</div>
@@ -203,11 +218,12 @@ const ui = {
     const p = engine.players[i];
     const pos = this.posOf(i);
     const last = engine.lastDiscard && engine.lastDiscard.from === i ? p.discards.length - 1 : -1;
-    return `<div class="pond pond-${pos}" aria-label="${i === this.seat ? 'Your' : p.name + "'s"} discards">` +
-      p.discards.map((t, k) => tileHTML(t, { cls: k === last ? ['last'] : [] })).join('') + `</div>`;
+    return `<div class="pond pond-${pos}${p.discards.length > 18 ? ' full' : p.discards.length > 15 ? ' many' : ''}" aria-label="${i === this.seat ? 'Your' : p.name + "'s"} discards">` +
+      p.discards.map((t, k) => tileHTML(t, { cls: [...(k === last ? ['last'] : []), ...(table.on(engine) ? [...(k === p.turned ? ['lay'] : []), ...table.dora(engine, t)] : [])] })).join('') + `</div>`;
   },
 
   renderCompass(engine) {
+    if (table.on(engine)) return table.compass(engine);
     const cur = engine.roundOver ? -1 : engine.current;
     const cell = rel => {
       const i = this.seatAt(rel);
@@ -232,10 +248,12 @@ const ui = {
     const me = this.seat;
     const you = engine.players[me];
     const myTurn = engine.phase === 'discard' && engine.current === me && !engine.roundOver;
-    const canTsumo = myTurn && engine.drawnTile && isWinningHand(you.hand);
-    const list = myTurn && !canTsumo && this.help() !== 'off' ? this.choices(engine) : null;
+    const rich = table.on(engine), free = rich && myTurn ? table.free(engine) : () => true;
+    if (!myTurn) table.aiming = false;
+    const canTsumo = rich ? myTurn && engine.options.tsumo : myTurn && engine.drawnTile && isWinningHand(you.hand);
+    const list = myTurn && !canTsumo && this.help() !== 'off' ? (rich ? table : this).choices(engine) : null;
     const step = list ? this.asked.step : 0;
-    const marked = step > 2 ? [list[0].tile] : step === 2 ? list.slice(0, 3).map(c => c.tile) : [];
+    const marked = step > 2 ? [list[0].tile] : step === 2 ? (rich ? table.few(list) : list.slice(0, 3)).map(c => c.tile) : [];
 
     // --- your hand: sorted, with the tile you just drew set apart on the right ---
     let handTiles = sortHand(you.hand);
@@ -245,14 +263,15 @@ const ui = {
       handTiles.splice(handTiles.indexOf(drawn), 1);
     }
     const handTile = (t, isDrawn) => {
-      const cls = [];
+      const cls = rich ? table.dora(engine, t) : [];
       if (isDrawn) cls.push('drawn');
+      if (!free(t)) cls.push('shut');
       if (marked.includes(t)) { // one copy of each
         marked.splice(marked.indexOf(t), 1);
         cls.push(step > 2 ? 'suggest' : 'maybe');
       }
       if (engine.winner && engine.winner.idx === me && engine.winner.tile === t && isDrawn) cls.push('last');
-      return myTurn
+      return myTurn && free(t)
         ? tileHTML(t, { tag: 'button', cls, attrs: 'data-act="discard"' })
         : tileHTML(t, { cls });
     };
@@ -264,7 +283,8 @@ const ui = {
     const c = engine.claim;
     const claim = c && c.offers[me] && !(me in c.answers)
       ? { tile: c.tile, from: c.from, options: c.offers[me] } : null;
-    if (claim) {
+    if (rich) actions = table.prompt(engine, claim, myTurn);
+    if (actions) { /* full riichi has said it */ } else if (claim) {
       const from = engine.players[claim.from].name;
       const o = claim.options;
       actions = `<div class="prompt">
@@ -295,7 +315,7 @@ const ui = {
 
     const reading = board.querySelector('.result:not(.waiting) .result-card'), at = reading && reading.scrollTop; // leave a result in place while others get ready
     const w0 = this.windOf(you);
-    lake.along((engine.roundNum - (engine.roundOver ? 0 : Number(engine.wallLeft) / 70)) / engine.rounds);
+    lake.along(rich ? table.along(engine) : (engine.roundNum - (engine.roundOver ? 0 : Number(engine.wallLeft) / 70)) / engine.rounds);
     lake.keep(board, () => { board.innerHTML = `
       <div class="table">
         ${this.renderSeat(engine, this.seatAt(2))}
@@ -366,7 +386,8 @@ const ui = {
   renderResult(engine) {
     const w = engine.winner;
     let body;
-    if (!w) {
+    if (table.on(engine)) body = table.result(engine);
+    else if (!w) {
       body = `<h2>Round drawn</h2>
         <p>The wall ran out before anyone completed a hand. Nobody scores.</p>`;
     } else {
@@ -393,7 +414,7 @@ const ui = {
     return `<div class="result" role="dialog" aria-label="Round result">
       <div class="result-card lk-paper">${engine.gameOver ? this.renderClosing(engine) : ''}${body}
 ${engine.gameOver ? this.renderFinal(engine) : ''}
-        ${this.renderReady(engine)}
+        ${this.renderReady(engine)}${engine.gameOver && !table.on(engine) && !this.friends ? '<p class="r-try">This is the simple game. Full riichi adds calling runs, riichi, scoring patterns and bonus tiles. <button type="button" class="lk-btn" data-mp="riichi">Try full riichi</button> <a href="learn.html#more">Lessons on full riichi</a></p>' : ''}
       </div></div>`;
   },
 
@@ -430,7 +451,8 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
 
   // Until your first discard ever, the coach says what the game is about
   greet(engine) {
-    let met = true;
+    let met = table.on(engine);
+    if (met) return false;
     try { met = Boolean(localStorage.getItem('ts-mahjong-met')); } catch (err) { /* off: say nothing extra */ }
     if (met || this.help() === 'off') return false;
     if (engine.roundNum === 1 && !engine.players[this.seat].discards.length) return true;
@@ -449,12 +471,14 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
     // What it said about your last discard stays until your next turn, or
     // until your next discard if you can still take that one back
     let said = this.said;
-    if (said && (said.round !== engine.roundNum || engine.roundOver || (list && !said.back))) said = this.said = null;
+    if (said && (said.round !== engine.roundNum || engine.roundOver || (list && !said.back) || (engine.phase !== 'claim' && you.melds.length < said.melds))) said = this.said = null; // or somebody else took the tile
     const comment = said ? `<div class="said ${said.kind === 'good' ? 'good' : ''}"><p>${said.text}</p>${said.back ? '<button type="button" class="lk-btn" data-coach="back">Take it back</button>' : ''}</div>` : '';
 
     let text;
     if (off) {
       text = '';
+    } else if (table.on(engine)) {
+      text = table.coach(engine, { list, step, claim, button, comment });
     } else if (engine.roundOver) {
       text = engine.winner
         ? `<p>Look at the winning hand: four sets and a pair. The table shows why it scored what it did.</p>`

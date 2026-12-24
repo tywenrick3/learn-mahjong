@@ -34,10 +34,13 @@ class MahjongEngine {
     this.ready = []; // seats that have finished reading the result
     this.roundNum = 1;
     this.scores = [START_SCORE, START_SCORE, START_SCORE, START_SCORE];
+    this.setUp(opts);
     this.gen = 0;  // bumps every round so timers from an old round are ignored
     this.turn = 0; // bumps whenever someone gets a hand to play, so stale timers are ignored
     if (opts.saved) this.bringBack(opts.saved); else this.newRound();
   }
+
+  setUp() {} // for what another set of rules needs before the first deal (mahjong/js/riichi.js)
 
   get gameOver() { return this.roundOver && this.rounds > 0 && this.roundNum >= this.rounds; }
 

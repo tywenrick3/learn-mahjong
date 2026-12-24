@@ -1,0 +1,92 @@
+{
+  "practice": {
+    "looks": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "nudge": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "answer": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "comment": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "offer": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "call": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "all": 100
+  },
+  "kept": {
+    "looks": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "nudge": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "answer": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "comment": {
+      "true": 100,
+      "specific": 98,
+      "secret": 100,
+      "plain": 100,
+      "all": 98
+    },
+    "offer": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "call": {
+      "true": 100,
+      "specific": 100,
+      "secret": 100,
+      "plain": 100,
+      "all": 100
+    },
+    "all": 100
+  }
+}

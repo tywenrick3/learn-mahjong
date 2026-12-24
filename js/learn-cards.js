@@ -16,7 +16,7 @@ const cardStage = {
       const b = e.target.closest('[data-tap]');
       if (b && !b.disabled) this.tap(Number(b.dataset.tap));
     });
-    learn.start({ key: game.key, lessons: game.lessons, ready: game.ready, draw: (step, say) => { Object.assign(this, { step: step || {}, say, picked: [], done: false }); this.render(); } });
+    learn.start({ key: game.key, lessons: game.lessons, ready: game.ready, further: game.further, draw: (step, say) => { Object.assign(this, { step: step || {}, say, picked: [], done: false }); this.render(); } });
   },
   render() {
     const s = this.step, focus = document.activeElement && document.activeElement.dataset.tap;

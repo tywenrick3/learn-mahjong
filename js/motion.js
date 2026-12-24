@@ -100,7 +100,7 @@ const motion = (() => {
   }
 
   const picture = v => ({ seat: ui.seat, round: v.roundNum, over: v.roundOver, from: v.lastDiscard ? v.lastDiscard.from : null,
-    hands: v.players.map(p => p.hand.length), melds: v.players.map(p => p.melds.length), ponds: v.players.map(p => p.discards.length) });
+    hands: v.players.map(p => p.hand.length), melds: v.players.map(p => p.melds.length), kans: v.players.map(p => p.melds.filter(m => m.type === 'kan').length), riichi: v.players.map(p => p.riichi), signs: (v.dora || []).length, ponds: v.players.map(p => p.discards.length) });
 
   // Returns how long the result card should wait, in ms.
   function after(v) {
@@ -123,6 +123,7 @@ const motion = (() => {
         if (gone && gone.tile === tile) { from = gone.rect; spin = gone.ghost ? 6 : 0; }
         drop();
       } else start = Math.max(now, clear - 60);
+      if (p.riichi && !was.riichi[i] && !quiet) shout(i, 'Riichi!', start);
       const water = `.pond-${ui.posOf(i)}`;
       if (quiet) { sfx.play('discard'); return; }
       const to = box(find()), far = from && to ? Math.hypot(from.x - to.x, from.y - to.y) : 0;
@@ -134,20 +135,27 @@ const motion = (() => {
     v.players.forEach((p, i) => {
       if (p.melds.length !== was.melds[i] + 1) return;
       called = i;
-      const meld = p.melds[p.melds.length - 1], word = meld.type === 'kan' ? 'Kan!' : 'Pon!', start = Math.max(now, clear);
+      const meld = p.melds[p.melds.length - 1], word = { chi: 'Chi!', pon: 'Pon!', kan: 'Kan!' }[meld.type], took = meld.taken ?? 0, start = Math.max(now, clear);
       if (quiet) { sfx.play('call'); return; }
       shout(i, word, start);
       const k = p.melds.length, claimed = was.from !== null && old.ponds ? old.ponds[was.from] : null;
       const own = old.mine && i === ui.seat && old.mine[meld.tiles[0]];
-      meld.tiles.forEach((tile, j) => fly({ tile, from: j === 0 && claimed ? claimed : own || (old.hands && old.hands[i]), start: start + 260 + j * 55, ms: 260, turning: j > 0 && i !== ui.seat,
+      meld.tiles.forEach((tile, j) => fly({ tile, from: j === took && claimed && !meld.closed ? claimed : own || (old.hands && old.hands[i]), start: start + 260 + j * 55, ms: 260, turning: j !== took && i !== ui.seat,
         find: () => { const s = seatEl(i); return s && s.querySelector(`.melds .meld:nth-child(${k}) .tile:nth-child(${j + 1})`); },
         landed: j === 0 ? () => sfx.play('call') : null }));
     });
+    // a kan of your own: from four in the hand (above), or a fourth tile added to a pon
+    const kan = v.players.findIndex((p, i) => p.melds.filter(m => m.type === 'kan').length > was.kans[i]);
+    if (kan >= 0 && called < 0) { if (!quiet) shout(kan, 'Kan!', Math.max(now, clear)); sfx.play('call'); }
+    if ((v.dora || []).length > was.signs && !quiet) { // one more dora is turned over
+      const el = $('.r-dora .tile:last-child');
+      if (el) el.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 260, delay: Math.max(0, clear - now) + 200, fill: 'backwards', easing: 'ease-out' });
+    }
 
     // a tile from the wall
     if (!v.roundOver) v.players.forEach((p, i) => {
       const more = p.hand.length + p.melds.length * 3 - was.hands[i] - was.melds[i] * 3;
-      if (more !== 1 || (called === i && p.melds[p.melds.length - 1].type !== 'kan')) return;
+      if ((more !== 1 && kan !== i) || (called === i && p.melds[p.melds.length - 1].type !== 'kan')) return;
       if (quiet) { if (i === ui.seat) sfx.play('draw'); return; }
       const mine = i === ui.seat, start = Math.max(now, clear - 40);
       const find = mine ? () => $('.hand .tile.drawn') : () => { const s = seatEl(i); return s && s.querySelector('.backs .tile:last-child'); };
@@ -169,6 +177,7 @@ const motion = (() => {
   function finale(v, w, start, wait) {
     const mine = w.idx === ui.seat, best = Math.max(...v.scores), first = v.gameOver && v.scores[ui.seat] === best && v.scores.filter(n => n === best).length === 1;
     const show = ending.begin(), long = first ? 3500 : 1450;
+    for (const other of (v.winners || []).slice(1)) shout(other.idx, 'Ron!', start, true);
     shout(w.idx, w.type === 'ron' ? 'Ron!' : 'Tsumo!', start, true);
     const seat = seatEl(w.idx), tiles = seat ? [...seat.querySelectorAll(mine ? '.hand .tile' : '.backs .tile')] : [];
     const last = mine ? tiles.find(el => el.dataset.tile === w.tile) : null;

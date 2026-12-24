@@ -1,6 +1,7 @@
 // How a game of mahjong begins: straight at the table alone, greeted once, and with friends everyone sees the seats from their own
 const fs = require('fs');
 let failures = 0;
+globalThis.table = { on: v => v.rules === 'riichi' }; // full riichi greets nobody
 const assert = (ok, what) => { if (ok) console.log('ok  ', what); else { failures++; console.log('FAIL', what); } };
 const read = f => fs.readFileSync(f, 'utf8');
 

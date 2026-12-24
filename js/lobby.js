@@ -17,6 +17,12 @@ const kept = {
   write(where, key, v) { try { if (v) where().setItem(key, JSON.stringify(v)); else where().removeItem(key); } catch (err) { /* full or off */ } },
   solo(done) { const s = this.read(() => localStorage, 'ts-mahjong-game'); return s && MahjongEngine.usable(s) && (done || !(s.roundOver && s.roundNum >= s.rounds)) ? s : null; }, // done: a finished game too
   keepSolo(engine) { this.write(() => localStorage, 'ts-mahjong-game', engine); },
+  // Full riichi has a place of its own, so that neither game loses the other
+  riichi(done) { const s = this.read(() => localStorage, 'ts-riichi-game'); return s && RiichiEngine.usable(s) && (done || !(s.roundOver && s.last)) ? s : null; },
+  keepRiichi(engine) { this.write(() => localStorage, 'ts-riichi-game', engine); },
+  // What you last chose: { full, winds, red }
+  prefs() { const p = this.read(() => localStorage, 'ts-mahjong-prefs') || {}; return { full: p.full === true, winds: p.winds === 2 ? 2 : 1, red: p.red !== false }; },
+  keepPrefs(p) { this.write(() => localStorage, 'ts-mahjong-prefs', p); },
   table() { const t = this.read(() => sessionStorage, 'ts-mahjong-table'); return t && /^[A-Z]{5}$/.test(t.code) ? t : null; },
   keepTable(t) { net.keep('ts-mahjong-table', t); },
   name() {
@@ -42,6 +48,7 @@ const mp = {
       this.el = document.getElementById('lobby');
       this.view = document.getElementById('game-view');
       ui.init(document.getElementById('log'));
+      this.choices();
       this.view.addEventListener('click', e => {
         const b = e.target.closest('[data-mp]');
         if (b) this[b.dataset.mp](b);
@@ -61,6 +68,9 @@ const mp = {
         return;
       }
       if (net.meeting()) { this.create(); return; }
+      const link = new URLSearchParams(location.search).get('rules'); // from the lessons on full riichi
+      if (link === 'full') { kept.keepPrefs({ ...kept.prefs(), full: true }); this.choices(); }
+      if (link) history.replaceState(null, '', location.pathname);
       this.solo(false, ending.back());
     }
   },
@@ -92,13 +102,23 @@ const mp = {
 
   // ---- buttons ----
   // Alone: carry on where you left off, or start afresh. done: go back to the result of a finished game
+  // The choices in the New game card. They count from the next game on
+  choices() {
+    const get = id => document.getElementById(id), p = kept.prefs();
+    get('rules').value = p.full ? 'full' : 'simple';
+    get('length').value = String(p.winds);
+    get('red-fives').checked = p.red;
+  },
+  chosen() { const get = id => document.getElementById(id); return { full: get('rules').value === 'full', winds: Number(get('length').value), red: get('red-fives').checked }; },
+  riichi() { kept.keepPrefs({ ...kept.prefs(), full: true }); this.choices(); this.solo(!kept.riichi()); },
   solo(fresh = false, done = false) {
     this.myName();
     net.leave();
     this.mode = 'solo';
     this.setNote('');
     this.showTable(true);
-    ui.startGame({ rounds: ROUNDS, saved: fresh === true ? null : kept.solo(done === true), keep: engine => { kept.keepSolo(engine); this.count(engine, 'solo'); } });
+    const { full, winds, red } = kept.prefs(), saved = fresh === true ? null : full ? kept.riichi(done === true) : kept.solo(done === true);
+    ui.startGame({ rounds: ROUNDS, riichi: full ? { winds, red } : null, saved, keep: engine => { if (full) kept.keepRiichi(engine); else kept.keepSolo(engine); this.count(engine, 'solo'); } });
   },
   // For the owner's page: a game begins with your first discard
   count(engine, how, id) {
@@ -108,9 +128,14 @@ const mp = {
   },
   async newGame() {
     const v = ui.state, begun = v && !v.gameOver && (v.roundNum > 1 || v.players[0].discards.length);
-    const got = await newgame.ask({ many: true, name: kept.name(), named: Boolean(net.account && net.account()), lost: begun ? `You are in round ${v.roundNum} of ${v.rounds}. This game will be lost.` : '' });
+    const where = s => s.rules === 'riichi' ? `${WINDS[s.wind].name} ${s.dealer + 1}` : `round ${s.roundNum} of ${s.rounds}`, now = kept.prefs().full;
+    // The other game may have been left half way: then you carry on with that one
+    const waiting = () => { const { full } = this.chosen(); return full === now ? null : full ? kept.riichi() : kept.solo(); };
+    const lost = () => { const other = waiting(); return other ? { text: `You left ${other.rules === 'riichi' ? 'a game of full riichi' : 'a simple game'} in ${where(other)}.`, yes: 'Carry on' } : { text: begun && this.chosen().full === now ? `You are in ${where(v)}. This game will be lost.` : '' }; };
+    const got = await newgame.ask({ many: true, name: kept.name(), named: Boolean(net.account && net.account()), lost, withFriends: () => this.chosen().full ? ' With friends you play the simple game for now.' : '' });
     if (!got) return;
-    if (!got.friend) return this.solo(true);
+    if (!got.friend) { const back = Boolean(waiting()); kept.keepPrefs(this.chosen()); return this.solo(!back); }
+    this.choices();
     if (got.name) kept.keepName(cleanName(got.name) || 'Player');
     ui.putAway(); // your own game is kept for later
     this.create();

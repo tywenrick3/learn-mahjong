@@ -95,7 +95,7 @@ LEARN = {f'learn-{g}' for g in ('mahjong', 'backgammon', 'cribbage', 'hanafuda',
 SOLVED = {'chess-solved'}
 PLAYED = {'played'}          # which game, and when it ended. Only the server uses this
 GAMES = tuple(sorted(g[6:] for g in LEARN))
-SETTINGS = {'bg-prefs', 'bg-score', 'cribbage-prefs', 'hanafuda-prefs', 'go-prefs', 'chess-prefs', 'durak-prefs', 'mj-coach'}
+SETTINGS = {'bg-prefs', 'bg-score', 'cribbage-prefs', 'hanafuda-prefs', 'go-prefs', 'chess-prefs', 'durak-prefs', 'mahjong-prefs', 'mj-coach'}
 
 TABLES = '''
 CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, mail TEXT UNIQUE NOT NULL, username TEXT NOT NULL, handle TEXT UNIQUE NOT NULL,

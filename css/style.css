@@ -145,7 +145,7 @@ button.tile { cursor: pointer; }
 /* its letter, as in the corner of the tile */
 .wind { position: relative; padding-top: 7px; } .wind i { position: absolute; left: 3px; top: 2px; font: 700 9.9px/1 var(--body); }
 .who { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
-.who strong { font-size: .95rem; overflow-wrap: anywhere; }
+.who strong { font-size: .95rem; overflow-wrap: anywhere; } .r-wind { display: none; }
 .pts { font-size: .85rem; font-variant-numeric: tabular-nums; }
 .seat.active .plate, .you.active .plate { background: var(--paper); color: #22304a; border-color: #22304a; }
 .seat.active .wind, .you.active .wind { background: #22304a; color: var(--paper); }
@@ -193,6 +193,7 @@ button.tile { cursor: pointer; }
 .pond .tile { --tw: var(--pt); --thick: .07; }
 .pond .tile .idx { display: none; }
 .pond .tile .art { transform: translate(3px, 4px) scale(.9); } /* no number in the corner, so the picture has the whole face */
+.pond.full .tile { --tw: calc(var(--pt) * .8); } /* a very long round: smaller, so that the table keeps its height */
 .pond-top { grid-area: ptop; }
 .pond-left { --rows: 3; grid-area: pleft; }
 .pond-right { --rows: 3; grid-area: pright; }
@@ -223,6 +224,33 @@ button.tile { cursor: pointer; }
 }
 .c-mid strong { font: 700 30.4px/1 var(--head); font-variant-numeric: tabular-nums; }
 .c-mid span { font-size: 12.5px; } .c-mid i { font-style: normal; }
+
+/* ---- Full riichi (mahjong/js/table.js) ---- */
+.ctl-card:has(#rules option[value=simple]:checked) .full { display: none; }
+.compass.rich { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; line-height: 1; }
+.compass.rich > strong { font: 700 19px/1 var(--head); } .compass.rich > span { position: static; display: flex; align-items: center; gap: 2px; width: auto; height: auto; font: 400 13px/1 var(--body); }
+.compass.rich .r-dora { gap: 5px; font-weight: 700; } .r-dora .tile { --tw: 25px; --thick: .07; }
+.r-dora:is(.n3, .n4, .n5) { font-size: 0; gap: 2px; } .r-dora:is(.n4, .n5) .tile { --tw: 20px; }
+.compass.rich .r-more { font-size: 12px; } .compass.rich:has(.r-more) { gap: 3px; } .compass.rich:has(.r-more) .r-dora .tile { --tw: 22px; } .compass.rich:has(.r-more) .r-dora:is(.n4, .n5) .tile { --tw: 19px; }
+/* the bet of 1,000 lies on the edge in front of whoever declared riichi */
+.stick { position: absolute; z-index: 2; width: 60px; height: 7px; background: #f5eddd; border: 1.5px solid #22304a; border-radius: 4px; }
+.stick::after { content: ''; position: absolute; left: calc(50% - 2.5px); top: -.5px; width: 5px; height: 5px; border-radius: 50%; background: #b8432f; }
+.stick-top { top: -5px; left: calc(50% - 30px); } .stick-bottom { bottom: -5px; left: calc(50% - 30px); }
+.stick-left, .stick-right { top: calc(50% - 4px); transform: rotate(90deg); } .stick-left { left: -32px; } .stick-right { right: -32px; }
+/* a tile on its side: the riichi discard, and in a called set the one that was taken */
+.meld:has(.lay) { align-items: flex-end; }
+.meld .tile.lay { transform: translateY(calc(var(--tw) * .17)) rotate(90deg); margin: 0 calc(var(--tw) * .2); }
+.pond .tile.lay { transform: rotate(90deg) scale(.82); } /* no wider than its place, so that the rows stay as they are */
+/* a gold corner on every tile that is dora */
+.tile.dora::before { content: ''; position: absolute; z-index: 1; right: 0; top: 0; border: solid transparent; border-width: 0 calc(var(--tw) * .3) calc(var(--tw) * .3) 0; border-right-color: #d9a441; pointer-events: none; }
+.hand .tile.shut { filter: brightness(.72); }
+.r-pair { display: inline-flex; gap: 2px; } .prompt .r-pair .tile, .prompt .lk-btn .tile { --tw: 22px; --thick: .07; }
+.prompt .r-chi { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; } .prompt.rich .lk-btn { min-height: 44px; }
+.yaku i { font-style: normal; color: var(--muted); font-size: .92em; margin-left: 4px; }
+.r-under .tile { --tw: 24px; margin-left: 4px; vertical-align: middle; } .result-card hr { border: 0; border-top: 2px solid var(--text); margin: 0 0 18px; }
+.r-how { margin: -8px 0 18px; } .r-how summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; } .r-how .yaku { margin-bottom: 10px; } .r-how td { font-size: .95rem; padding: 4px 0; }
+.r-paid { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 12px; margin-bottom: 16px; font-variant-numeric: tabular-nums; } .r-paid li { display: grid; border-top: 2px solid var(--line); padding-top: 6px; } .r-paid .up { font-weight: 700; border-color: currentColor; }
+.r-near .tile { --tw: 24px; } .r-near .result-hand { margin-bottom: 10px; } .r-try { margin: 18px 0 0; } .r-try .lk-btn { margin-top: 8px; display: block; }
 
 /* your side of the table */
 .you { grid-area: you; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
@@ -316,7 +344,7 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
 .result-card h3 { font: 700 1.25rem/1.25 var(--head); margin-bottom: 6px; }
 .result-card .lk-end { height: clamp(90px, 20svh, 150px); margin: -24px -28px 18px; }
 .result.read .lk-end * { animation: none; }
-.result:has(.final) { position: fixed; z-index: 10; } /* the end of the game has the page to itself */
+.result:has(.final, .r-paid) { position: fixed; z-index: 10; } /* a long result has the page to itself */
 .final { list-style: none; padding: 0; margin-bottom: 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 12px; font-variant-numeric: tabular-nums; }
 .final li { display: grid; border-top: 2px solid var(--line); padding-top: 6px; }
 .final .me { font-weight: 700; border-color: currentColor; }
@@ -397,7 +425,7 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
   /* discards across from you and your own run the full width, so they stay one or two rows deep */
   .center { --pt: clamp(16px, 4.7vw, 28px); grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "ptop ptop ptop" "pleft compass pright" "pbottom pbottom pbottom"; gap: 6px; padding: 0 14px; }
   .pond { padding: 5px; min-height: calc((var(--pt) * 1.34 + 4px) * var(--rows) + 6px); }
-  .pond-top, .pond-bottom { --rows: 1; }
+  .pond-top, .pond-bottom { --rows: 1; } :is(.pond-left, .pond-right).many .tile { --tw: calc(var(--pt) * .8); }
   .compass { width: 112px; height: 112px; }
   .c-mid strong { font-size: 24px; }
   .c-mid span { font-size: 12px; } .c-mid i { display: none; } /* the winds need the room */
@@ -425,6 +453,8 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
   .seat .plate { gap: 6px; padding-right: 6px; }
   .seat .backs { display: none; } /* everyone holds the same number, so this says nothing new */
   .seat .melds { justify-content: center; gap: 4px 6px; } .seat .meld { padding-bottom: 2px; gap: 1px; } .seat .meld .tile { --tw: 16px; }
+  .meld .tile.lay { transform: translateY(1px) rotate(90deg) scale(.8); margin: 0 .5px; }
+  .compass.rich { gap: 4px; } .compass.rich > strong { font-size: 17px; }
   .seat .melds { min-height: 26px; align-content: flex-start; align-items: flex-start; } /* a called set has its place, so that nothing moves when it comes */
   .you .melds .tile { --tw: 22px; }
   .pond { padding: 4px; gap: 3px 2px; min-height: calc(var(--pt) * 1.34 * var(--rows) + 11px); }
@@ -473,10 +503,13 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
   .prompt-text { line-height: 1.3; }
   .compass { width: 92px; height: 92px; } .c-mid span { display: none; }
   .you { gap: 6px; }
+  .compass.rich, .compass.rich:has(.r-more) { gap: 2px; } .compass.rich > strong { font-size: 15px; } .compass.rich > span { font-size: 12px; } .compass.rich .r-dora .tile { --tw: 20px; } .stick { width: 50px; } .stick-top, .stick-bottom { left: calc(50% - 25px); } .stick-left { left: -27px; } .stick-right { right: -27px; }
 }
 @media (min-height: 481px) and (min-width: 601px), (min-height: 701px) and (min-width: 561px) {
   /* a question goes under your hand, so that the hand does not move */
   .you:has(.prompt .lk-btn) .you-top { display: contents; }
+  .table:has(.compass.rich) .you:not(:has(.prompt .lk-btn)) { padding-bottom: 68px; } /* there are many questions in full riichi, so their place is kept */
+  @media (max-height: 860px) and (min-width: 861px) { .table:has(.compass.rich) .you:not(:has(.prompt .lk-btn)) { padding-bottom: 62px; } }
   .you:has(.prompt .lk-btn) .plate { min-height: 52px; align-self: flex-start; }
   .you:has(.prompt .lk-btn) .prompt { order: 1; position: sticky; bottom: 0; z-index: 2; gap: 6px 4px; padding-bottom: 6px; background: var(--deep3); }
 }
@@ -524,6 +557,8 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
   .compass { width: 84px; height: 84px; } .compass > span { width: 21px; height: 21px; font-size: 16px; }
   .compass .c-top, .compass .c-bottom { left: calc(50% - 10px); } .compass .c-left, .compass .c-right { top: calc(50% - 10px); }
   .c-mid strong { font-size: 20.8px; } .c-mid span { display: none; }
+  .compass.rich, .compass.rich:has(.r-more) { gap: 2px; } .compass.rich > strong { font-size: 14px; } .compass.rich > span { font-size: 11.5px; } .compass.rich .r-more { font-size: 10.5px; } .compass.rich .r-dora .tile { --tw: 17px; } .stick { width: 46px; } .stick-top, .stick-bottom { left: calc(50% - 23px); } .stick-left { left: -25px; } .stick-right { right: -25px; }
+  .meld .tile.lay { transform: rotate(90deg) scale(.8); margin: 0 .5px; } .r-wind { display: inline !important; }
   #coach { grid-area: coach; min-height: 0; height: 0; min-height: 100%; overflow: auto; margin: 0; padding: 8px 12px; font-size: .95rem; line-height: 1.35; }
   #coach h2 { display: none; }
   #coach-more { position: sticky; bottom: -8px; width: calc(100% + 24px); min-height: 40px; margin: 6px -12px -8px; border: 0; border-top: 2px solid var(--line); background: var(--paper); color: var(--ink); font: 700 .95rem var(--body); }
@@ -549,3 +584,4 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
 @media (max-height: 330px) and (min-width: 561px) { .seat-top .who { flex-direction: row; align-items: baseline; gap: 6px; } }
 /* very large text on a phone: names go under their winds, so that they stay in one piece */
 @media (max-width: 17em) { .seat .plate { flex-direction: column; gap: 2px; padding: 4px 0; text-align: center; } .you-top { flex-wrap: wrap; } }
+.sl-open { display: none !important; } #game-view:has(.compass.rich) .ctl .sl-open { display: flex !important; } /* the scoring list belongs to full riichi */

@@ -19,7 +19,9 @@ const DRAGONS = [
   { key: 'W', name: 'White Dragon', symbol: '白', index: 'Wh' },
 ];
 
-// Tile ids: "m1".."m9", "p1".."p9", "s1".."s9", "wE","wS","wW","wN", "dR","dG","dW"
+// Tile ids: "m1".."m9", "p1".."p9", "s1".."s9", "wE","wS","wW","wN", "dR","dG","dW".
+// Full riichi also has a red five in each suit: "m0", "p0", "s0". plain() makes it an ordinary 5
+const isRedFive = id => id[1] === '0', plain = id => isRedFive(id) ? `${id[0]}5` : id;
 function buildTileSet() {
   const tiles = [];
   for (const id of allTileIds()) for (let i = 0; i < 4; i++) tiles.push(id);
@@ -35,7 +37,7 @@ function allTileIds() {
 }
 
 function isTileId(s) {
-  return typeof s === 'string' && /^([mps][1-9]|w[ESWN]|d[RGW])$/.test(s);
+  return typeof s === 'string' && /^([mps][0-9]|w[ESWN]|d[RGW])$/.test(s);
 }
 
 function isHonor(id) { return id[0] === 'w' || id[0] === 'd'; }
@@ -49,8 +51,8 @@ function tileInfo(id) {
     const d = DRAGONS.find(x => x.key === id[1]);
     return { id, kind: 'dragon', name: d.name, symbol: d.symbol, index: d.index };
   }
-  const num = parseInt(id.slice(1));
-  return { id, kind: id[0], num, name: `${num} of ${SUITS[id[0]].name}`, index: String(num) };
+  const num = parseInt(plain(id).slice(1));
+  return { id, kind: id[0], num, name: `${isRedFive(id) ? 'red ' : ''}${num} of ${SUITS[id[0]].name}`, index: String(num) };
 }
 
 function tileName(id) { return tileInfo(id).name; }
@@ -67,7 +69,7 @@ function sortHand(hand) {
   const order = id => {
     if (id[0] === 'w') return 30 + WINDS.findIndex(x => x.key === id[1]);
     if (id[0] === 'd') return 40 + DRAGONS.findIndex(x => x.key === id[1]);
-    return { m: 0, p: 10, s: 20 }[id[0]] + parseInt(id.slice(1));
+    return { m: 0, p: 10, s: 20 }[id[0]] + (isRedFive(id) ? 4.9 : parseInt(id.slice(1)));
   };
   return [...hand].sort((a, b) => order(a) - order(b));
 }
@@ -145,6 +147,7 @@ function kanji(ch, y, size, colour) {
 
 function tileArt(id) {
   const suit = id[0];
+  if (isRedFive(id)) return tileArt(plain(id)).replace(/#[0-9a-f]{6}/g, c => c === INK.bone ? c : INK.red);
   if (suit === 'm') {
     const n = parseInt(id[1]);
     return kanji(KANJI_NUM[n - 1], 33, 34, INK.black) + kanji('萬', 73, 36, INK.red);
@@ -167,7 +170,7 @@ function tileArt(id) {
 function tileSVG(id) {
   const info = tileInfo(id);
   return `<svg viewBox="0 0 60 80" aria-hidden="true" focusable="false">` +
-    `<text class="idx" x="3.5" y="12.5" font-size="13" font-weight="700" fill="${INK.black}">${info.index}</text>` +
+    `<text class="idx" x="3.5" y="12.5" font-size="13" font-weight="700" fill="${isRedFive(id) ? INK.red : INK.black}">${info.index}</text>` +
     `<g class="art" transform="translate(5 9.5) scale(.86)">${tileArt(id)}</g></svg>`;
 }
 

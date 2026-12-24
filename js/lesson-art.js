@@ -142,8 +142,20 @@ const lessonArt = (() => {
       [[25, 36, -4, 1], [31, 26, 5, 3], [27, 15, -7, 1]].map(([x, y, a, n]) => turned(x, y, a, box(-24, -3.7, 48, 7.4, 3.7, 'ink') + box(-22.8, -2.5, 45.6, 5, 2.5, 'paper') + Array.from({ length: n }, (_, i) => dot((i - (n - 1) / 2) * 6, 0, 1.8, 'sun')).join(''))).join('') + tile(54, 25, 9, 'red', .95),
       // your first game
       climb(tile(17, 37, -10, 'd1', .52) + tile(30, 40, 12, 'red', .52)),
-      // at a real table
-      p('M24 13H42L62 38H4Z', 'gold') + line('M33-1V6', 'ink', 1.6) + p('M27 5H39L44 14H22Z', 'ink') + p('M-1 38H67V42H-1Z', 'ink') + p('M-1 42H67V49H-1Z', 'mid') + hidden(20, 31, 0, .52) + hidden(31, 31, 0, .52) + hidden(42, 31, 0, .52) + tile(56, 31, 0, 'east', .52) + p('M4 30H13V35Q13 38 8.5 38T4 35Z', 'paper'),
+      // chi: the last of three comes from the left
+      p('M-1 40H67V49H-1Z', 'mid') + tile(31, 30, 0, 'd1', .95) + tile(51, 30, 0, 'd2', .95) + tile(12, 16, -90, 'd3', .82) + sweep('M7 29Q8 40 17 38', 17, 38, -12, 'paper'),
+      // a pattern: the list, with its seal
+      turned(24, 25, -5, box(-17.2, -21.2, 34.4, 42.4, 2.5, 'ink') + box(-16, -20, 32, 40, 1.5, 'paper') + line('M-10-12H10M-10-5H10M-10 2H4M-10 9H1', 'shade', 2.6)) + turned(33, 34, -8, box(-7.5, -7.5, 15, 15, 2, 'sun') + line('M-3.6-3H3.6V1.6H-3.6ZM0-5V5', 'paper', 1.5)) + tile(53, 21, 8, 'red', .92),
+      // riichi: the tile lies sideways, and the stick goes down
+      p('M-1 38H67V49H-1Z', 'mid') + tile(9, 32, 0, 'none', .78) + tile(54, 32, 0, 'none', .78) + tile(31, 34, 90, 'd1', .86) + turned(34, 11, -7, box(-24, -3.9, 48, 7.8, 3.9, 'ink') + box(-22.8, -2.7, 45.6, 5.4, 2.7, 'paper') + dot(0, 0, 2.3, 'sun')),
+      // dora: one tile turned up in the wall
+      dot(33, 21, 18, 'gold') + sparks(33, 21, 19, [-62, -31, 0, 31, 62], 'paper') + p('M-1 40H67V49H-1Z', 'mid') + [6, 60].map(x => hidden(x, 33, 0, .8)).join('') + tile(33, 25, 0, 'd3', 1.2),
+      // furiten: what you threw comes between you and the win
+      [12, 27].map((x, i) => tile(x, 33, 0, i ? 'd3' : 'd2', .85)).join('') + tile(52, 18, 10, 'd1', .9) + line('M42 32L62 4', 'paper', 5.6) + line('M42 32L62 4', 'sun', 3) + sweep('M52 38Q46 45 38 42', 38, 42, 200, 'paper'),
+      // playing safe: a roof over your tile
+      [[7, 7], [20, 2], [49, 3], [61, 10], [4, 25], [62, 28]].map(([x, y]) => line(`M${x} ${y}l-2.5 7`, 'light', 2)).join('') + line('M33 6V38Q33 44 28 43', 'ink', 2) + p('M10 25Q12 7 33 7T56 25Q52 20.5 48 25Q44 20.5 40.7 25Q37 20.5 33 25Q29 20.5 25.3 25Q22 20.5 18 25Q14 20.5 10 25Z', 'sun') + p('M25.3 25Q26 12 33 7Q40 12 40.7 25Q37 20.5 33 25Q29 20.5 25.3 25Z', 'gold') + tile(46, 38, 6, 'd1', .62),
+      // what a hand pays: each step is twice the last
+      p('M-1 42H67V49H-1Z', 'mid') + [[12, 1], [33, 3], [54, 6]].map(([x, n]) => Array.from({ length: n }, (_, i) => box(x - 9, 36.4 - i * 6, 18, 6.6, 3.2, 'ink') + box(x - 7.9, 37.5 - i * 6, 15.8, 4.4, 2.2, 'paper') + dot(x, 39.7 - i * 6, 1.5, 'sun')).join('')).join(''),
     ],
 
     cribbage: () => [

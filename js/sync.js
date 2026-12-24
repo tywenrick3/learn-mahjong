@@ -14,7 +14,7 @@ const sync = (() => {
   const FINISHED = ['bg-finished', 'chess-finished', 'cribbage-finished', 'go-finished'];
   const LEARN = Object.keys(GAMES).map(g => `learn-${g}`);
   const SOLVED = ['chess-solved'];
-  const SETTINGS = ['bg-prefs', 'bg-score', 'cribbage-prefs', 'hanafuda-prefs', 'go-prefs', 'chess-prefs', 'durak-prefs', 'mj-coach']; // light and sound are about where you are, so each device has its own
+  const SETTINGS = ['bg-prefs', 'bg-score', 'cribbage-prefs', 'hanafuda-prefs', 'go-prefs', 'chess-prefs', 'durak-prefs', 'mahjong-prefs', 'mj-coach']; // light and sound are about where you are, so each device has its own
   const YOURS = /^(mj-name|ts-name|ts-played|ts-learn-\w+|ts-mj-coach|ts-(?!last-)\w+-(finished|prefs|score|solved|game|reviews|opening|table-last))$/; // everything here that is about one person
   // ts-played holds games finished, until the account has counted them
   const KEEP = 20, ONCE = 200000; // games of each kind, and letters in one go

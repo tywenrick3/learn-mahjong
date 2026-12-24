@@ -1,0 +1,25 @@
+// What the table says in full riichi.  node mahjong/test/riichi-table.test.js
+const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', '..');
+const ui = { seat: 0, posOf: i => ['bottom', 'right', 'top', 'left'][i], seatAt: i => i, nameOf: (v, i) => i ? v.players[i].name : 'You', unseen: () => 2 }, esc = s => String(s);
+eval(['js/tiles.js', 'js/hand.js', 'mahjong/js/yaku.js', 'mahjong/js/table.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n') + '\n;Object.assign(globalThis, { table, sortHand });');
+let failures = 0;
+const assert = (ok, what) => { if (!ok) failures++; console.log(ok ? 'ok  ' : 'FAIL', what); };
+const T = s => s.split(' ').flatMap(g => [...g.slice(1)].map(n => g[0] + n)), laid = s => table.sets(T(s)).map(x => x.join('')).join(' ');
+assert(laid('m340 p777 s123 s456 dRR') === 'm3m4m0 p7p7p7 s1s2s3 s4s5s6 dRdR' || /m3m4m0/.test(laid('m340 p777 s123 s456 dRR')), 'a red five stays in its set');
+assert(table.sets(T('m1133 p5588 s2299 dRR')).length === 7 && table.sets(T('p05 m1133 p88 s2299 dRR')).flat().filter(t => t === 'p0').length === 1, 'seven pairs are laid out as pairs');
+assert(table.sets(T('m19 p19 s19 wESWN dRGWW')).flat().length === 14, 'thirteen orphans are in one row');
+const me = more => ({ waits: ['m1', 'm4'], thrown: [], furiten: true, missed: '', riichi: 0, ...more }), why = more => table.whyNot({ roundOver: false, players: [me(more)] });
+assert(/threw one of your winning/.test(why({ thrown: ['m4'] })), 'it says when you threw a winning tile');
+assert(/no scoring pattern/.test(why({ missed: 'pattern' })), 'when there was no pattern');
+assert(/until you draw/.test(why({ missed: 'pass' })) && /after riichi/.test(why({ missed: 'pass', riichi: 1 })), 'and when you let one go');
+assert(why({ furiten: false }) === '', 'and otherwise nothing');
+const v = { rules: 'riichi', dora: ['m5'], players: [{ name: 'You' }], options: { barred: ['s1'], riichi: ['s9'], kan: [] } };
+assert(/r-|dora/.test(tileHTML('m0', { cls: table.dora(v, 'm0') })), 'a red five can be dora too');
+assert(!table.free(v)('s1') && table.free(v)('s9'), 'a barred tile can’t be pressed');
+table.aiming = true;
+assert(table.free(v)('s9') && !table.free(v)('m2'), 'and in riichi only the tiles that keep you ready');
+const shut = table.meld(v, { type: 'kan', closed: true, taken: -1, tiles: T('m1111') });
+assert((shut.match(/tile back/g) || []).length === 2 && !/lay/.test(shut), 'a closed kan shows two tiles and two backs');
+assert(/lay/.test(table.meld(v, { type: 'chi', closed: false, taken: 0, tiles: T('m312') })), 'the tile that was taken lies sideways');
+console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
+process.exit(failures ? 1 : 0);

@@ -1,0 +1,15 @@
+/* scoring.css — the scoring list, over the table or the lessons */
+.sl { width: min(620px, calc(100vw - 24px)); max-width: none; max-height: min(860px, calc(100svh - 24px)); padding: 0; overflow: hidden; }
+.sl[open] { display: flex; flex-direction: column; }
+.sl-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 24px 12px; border-bottom: 2px solid #22304a; }
+.lk-ask .sl-top :is(h2, form) { margin: 0; } .sl-top h2:focus { outline: none; }
+.sl-page { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 16px 24px 24px; } .sl-page:focus-visible { outline: 3px solid #22304a; outline-offset: -4px; }
+.sl p { margin: 0 0 8px; } .sl h3 { margin: 26px 0 6px; font: 700 1.25rem var(--display, 'Zen Old Mincho', serif); }
+.sl ul { list-style: none; margin: 0; padding: 0; } .sl li { padding: 12px 0 10px; border-top: 1px solid rgba(34, 48, 74, .3); } .sl li p { margin: 0 0 4px; }
+.sl-name { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; } .sl-name i { margin-left: 4px; font-style: normal; font-weight: 400; } .sl-name > span { font-variant-numeric: tabular-nums; }
+.sl-hand { display: flex; flex-wrap: wrap; gap: 6px 9px; padding: 5px 0 6px; } .sl-hand > span { display: flex; gap: 2px; }
+.sl-tile { flex: none; width: 27px; height: 36px; box-sizing: border-box; background: #f5eedf; border: 1px solid #22304a; border-bottom: 3px solid #5f8f72; border-radius: 3px; } .sl-tile svg { display: block; width: 100%; height: 100%; }
+.sl table { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-variant-numeric: tabular-nums; } .sl :is(th, td) { padding: 7px 0; text-align: right; border-bottom: 1px solid rgba(34, 48, 74, .3); } .sl th:first-child { text-align: left; } .sl tbody th { font-weight: 400; }
+@media (max-width: 600px) { .sl-top { padding: 10px 14px 8px; } .sl-page { padding: 12px 14px 18px; } .sl-tile { width: 25px; height: 33px; } .sl-hand { gap: 5px 7px; } .sl-hand > span { gap: 1px; } }
+@media (max-height: 480px) { .sl-top { padding: 6px 16px; } .lk-ask .sl-top h2 { font-size: 1.3rem; } }
+.lc-stage .sl-open { margin-bottom: 14px; }

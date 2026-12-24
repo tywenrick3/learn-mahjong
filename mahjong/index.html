@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Old+Mincho:wght@500;700&display=swap">
   <link rel="stylesheet" href="../css/lake.css">
   <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="css/scoring.css">
   <link rel="stylesheet" href="../css/strip.css">
   <link rel="stylesheet" href="../css/controls.css">
   <link rel="stylesheet" href="../css/heron.css">
@@ -57,7 +58,13 @@
         <div class="settings ctl">
           <button type="button" class="lk-btn ctl-new solo" data-mp="newGame">New game</button>
           <button type="button" class="lk-btn friends" data-mp="leave">Leave the table</button>
+          <div hidden>
+              <label class="ctl-row" data-setup="computer">Rules <select id="rules"><option value="simple">Simple</option><option value="full">Full riichi</option></select></label>
+              <label class="ctl-row full" data-setup="computer">Length <select id="length"><option value="1">4 rounds or more</option><option value="2">8 rounds or more</option></select></label>
+              <label class="ctl-row full" data-setup="computer">Red fives <input type="checkbox" id="red-fives"></label>
+          </div>
           <div class="ctl-list">
+            <button type="button" class="ctl-line sl-open">Scoring list</button>
             <details>
               <summary>Settings</summary>
               <label class="ctl-row solo">Coach <select id="help"><option value="comments">Comments and hints</option><option value="quiet">Only when I ask</option><option value="off">Off</option></select></label>
@@ -83,7 +90,13 @@
   <script src="../js/newgame.js"></script>
   <script src="../js/motion.js"></script>
   <script src="js/think.js"></script>
+  <script src="js/yaku.js"></script>
+  <script src="js/scoring.js"></script>
+  <script src="js/riichi.js"></script>
+  <script src="js/players.js"></script>
   <script src="../js/coach.js"></script>
+  <script src="js/riichi-coach.js"></script>
+  <script src="js/table.js"></script>
   <script src="../js/ui.js"></script>
   <script src="../js/net.js"></script>
   <script src="../js/react.js"></script>
