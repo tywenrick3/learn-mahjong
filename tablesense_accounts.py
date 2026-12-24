@@ -49,7 +49,8 @@ import unicodedata
 import urllib.error
 import urllib.request
 
-PICTURES = ('boat', 'peak', 'light', 'moon', 'pavilion', 'castle', 'birch', 'blossom', 'maple', 'crane', 'lantern', 'fish')  # js/pictures.js
+PICTURES = ('boat', 'peak', 'light', 'moon', 'pavilion', 'castle', 'birch', 'blossom', 'maple', 'crane', 'lantern', 'fish',
+            'sparrow', 'fox', 'pine', 'wave', 'wisteria', 'knight')  # js/pictures.js
 RESERVED = {'admin', 'administrator', 'moderator', 'mod', 'support', 'help', 'staff', 'owner', 'official', 'system', 'root', 'security',
             'tablesense', 'coach', 'computer', 'player', 'guest', 'you', 'me', 'everyone', 'nobody', 'null', 'undefined', 'deleted'}
 MINUTE, HOUR, DAY = 60, 3600, 86400

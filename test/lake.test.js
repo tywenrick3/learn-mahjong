@@ -92,6 +92,8 @@ for (const season of lake.SEASONS) {
   const names = [...strips.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
   assert(new Set(names).size === names.length && [...strips.matchAll(/url\(#([^)]+)\)/g)].every(m => names.includes(m[1])), `${season}: every strip has its own sky`);
   strip[season] = strips;
+  const mist = vm.runInContext("lake.scene('mist')", page);
+  assert(!/NaN|undefined|\[object/.test(mist) && mist.includes('lk-boat') && [...mist.matchAll(/var\(--(\w[\w-]*)\)/g)].every(m => css.includes(`--${m[1]}:`)), `${season}: the boat on the page that is not there`);
   for (const [, c] of (html + strips).matchAll(/var\(--(\w+)\)/g)) assert(lake.LIGHTS.every(l => known[l]['--' + c] || css.includes(`--${c}:`)), `${season}: ${c} is a colour in every light`);
 }
 assert(new Set(Object.values(drawn)).size === 4 && new Set(Object.values(strip)).size === 4, 'four different seasons');
