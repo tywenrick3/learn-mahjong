@@ -324,6 +324,7 @@ const ui = {
         ${engine.roundOver ? this.renderResult(engine) : ''}
       </div>`; });
 
+    reactions.update(this.friends ? { others: mp.seats.filter(s => s.cid && s.cid !== net.id).map(s => ({ cid: s.cid, name: net.called(s.cid, s.name) })), over: engine.gameOver } : null);
     strip.place(focus);
     this.renderCoach(engine, { canTsumo, list, step, claim });
     strip.update({ mine: !!(myTurn || claim), friend: false, away: false, off: this.help() === 'off', coach: this.help() !== 'off', asked: !!(list ? step : claim && this.asked.step), tell: Boolean(myTurn && !step && this.greet(engine)) });
@@ -404,7 +405,7 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
     const slow = others(false), quick = others(true);
     if (ready[this.seat]) return `<p class="ready" tabindex="-1" role="status">Waiting for ${list(slow) || 'the others'}.${over ? '' : ' The next round is dealt when everyone is ready, or within a minute.'}</p>`;
     const note = !quick.length ? '' : `<span>${list(quick)} ${over ? 'would like to play again.' : `${are(quick)} ready. The next round is dealt within a minute.`}</span>`;
-    return `<div class="next"><button class="lk-btn primary" data-act="next">${over ? 'Play again' : slow.length || quick.length ? 'Ready for the next round' : 'Deal the next round'}</button>${over && this.friends ? net.friends('after', mp.seats.map(s => s.cid).filter(c => c && c !== net.id)) : ''}${note}</div>`;
+    return `<div class="next"><button class="lk-btn primary" data-act="next">${over ? 'Play again' : slow.length || quick.length ? 'Ready for the next round' : 'Deal the next round'}</button>${over && this.friends ? net.friends('after', mp.seats.map(s => s.cid).filter(c => c && c !== net.id)) + reactions.thanks() : ''}${note}</div>`;
   },
 
   renderClosing(engine) {

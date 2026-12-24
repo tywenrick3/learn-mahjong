@@ -118,8 +118,8 @@ const talk = {
     if (!mine || rated.length < 2) return null;
     const lost = best.score - mine.score, fewer = best.worth - mine.worth, out = `would win about ${Math.round(lost * 100)} more games out of 100`;
     if (throwing) {
-      if (lost < .005) return { symbol: '✓', title: 'The best throw', text: this.whyThrow(v, mine, rated) };
-      if (lost < .02) return { symbol: '✓', title: 'A good throw', text: `${this.whyThrow(v, mine, rated)}${fewer >= .1 && fewer < 1 && !this.close(rated) ? ` Throwing ${pairOf(best.a.cards)} is a touch better, by ${fewer.toFixed(1)} on average.` : ''}` };
+      if (lost < .005) return { symbol: '✓', title: lost < .001 ? 'The best throw' : 'A good throw', text: this.whyThrow(v, mine, rated) };
+      if (lost < .02) return { symbol: '?!', title: 'A small slip', text: `${this.whyThrow(v, mine, rated)}${fewer >= .1 && fewer < 1 && !this.close(rated) ? ` Throwing ${pairOf(best.a.cards)} is a touch better, by ${fewer.toFixed(1)} on average.` : ''}` };
       const points = fewer >= .3 && !this.close(rated); // early on, points say it best
       return { symbol: lost < .06 ? '?' : '??', title: 'There was a better throw', text: `Throwing ${pairOf(best.a.cards)} instead ${points ? `is worth about ${fewer.toFixed(1)} points more` : out}. ${this.whyThrow(v, best, rated, true)}` };
     }

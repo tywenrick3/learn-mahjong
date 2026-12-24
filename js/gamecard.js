@@ -18,11 +18,12 @@ const gamecard = (() => {
   const NAMES = { brilliant: 'Brilliant', great: 'Great', best: 'Best', good: 'Good', slip: 'Slip', mistake: 'Mistake', blunder: 'Blunder' };
   const mark = (name, cls = '') => `<svg class="gc-mark ${cls}" viewBox="-1 -1 22 22" aria-hidden="true">${MARKS[name]}</svg>`;
 
-  // How many of each, for both players: mine and theirs are { name: number }, others [mine, theirs] is moves without a name
-  function table(mine, theirs, them, others) {
+  // How many of each, for both players: mine and theirs are { name: number }, others [mine, theirs] is moves without a name.
+  // A name that is left out of mine is one the game does not use, and thing is what it calls a move
+  function table(mine, theirs, them, others, thing = 'move') {
     const row = (head, a, b, m = '') => `<tr><th scope="row">${m}${head}</th><td>${a}</td><td>${b}</td></tr>`;
-    return `<details class="gc-count"><summary>Count every move</summary><table><thead><tr><td></td><th scope="col">You</th><th scope="col">${them}</th></tr></thead><tbody>${
-      Object.keys(NAMES).filter(n => n !== 'brilliant' || mine[n] || theirs[n]).map(n => row(NAMES[n], mine[n], theirs[n], mark(n))).join('')}${others[0] || others[1] ? row('Others', ...others) : ''}</tbody></table></details>`;
+    return `<details class="gc-count"><summary>Count every ${thing}</summary><table><thead><tr><td></td><th scope="col">You</th><th scope="col">${them}</th></tr></thead><tbody>${
+      Object.keys(NAMES).filter(n => n in mine && (n !== 'brilliant' || mine[n] || theirs[n])).map(n => row(NAMES[n], mine[n], theirs[n], mark(n))).join('')}${others[0] || others[1] ? row('Others', ...others) : ''}</tbody></table></details>`;
   }
 
   // How many of each name a player has. names is a name, or null, for each move, and whose(i) is whether it was theirs
@@ -102,39 +103,40 @@ const gamecard = (() => {
   }
 
   // What the word means, beside the first blunder anyone sees. id is that move
-  function blunder(id) {
+  function blunder(id, thing = 'move') {
     try {
       if ((localStorage.getItem('ts-blunder') || id) !== id) return '';
       localStorage.setItem('ts-blunder', id);
     } catch (err) { /* storage is off: say it again */ }
-    return '<p>A blunder is a move that gives away a lot at once.</p>';
+    return `<p>A blunder is a ${thing} that gives away a lot at once.</p>`;
   }
 
   // Everything the card says, from: game, its name; bird; list, the names of your moves; accuracy; before,
-  // the accuracy of the games before; won, or null for a draw; moves, how many in all; them, the other player
-  function facts({ game, bird, list, accuracy, before, won, moves, them }) {
+  // the accuracy of the games before; won, or null for a draw; moves, how many in all, and word what they are; thing, what this game calls a move; them, the other player
+  function facts({ game, bird, list, accuracy, before, won, moves, word = 'move', thing = 'move', them }) {
     const all = tally(list), count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     const said = ['brilliant', 'great', 'mistake', 'blunder'].filter(x => all[x]).map(x => count(all[x], x === 'mistake' || x === 'blunder' ? x : `${x} move`)), words = said.length < 2 ? said.join('') : `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}`;
-    const line = who => `${words ? `${words}. ` : ''}${won === null ? `A draw after ${count(moves, 'move')}` : `${won ? 'You' : who} won in ${count(moves, 'move')}`}.`;
-    return { game, bird, list, accuracy, before, line: line(them), sent: line('The other player') }; // a picture that is sent does not name a friend
+    const line = who => `${words ? `${words}. ` : ''}${won === null ? `A draw after ${count(moves, word)}` : `${won ? 'You' : who} won in ${count(moves, word)}`}.`;
+    return { game, bird: accuracy === null ? null : bird, list, accuracy, before, thing, line: line(them), sent: line('The other player') }; // a picture that is sent does not name a friend
   }
 
   // A whole review before any move is opened. right and hardest are rows for card.list, or nothing; more is a
-  // list of them. mine and theirs are tallies, others the moves without a name, as in table()
-  function summary({ facts, headline, right, hardest, more, mine, theirs, them, others }) {
-    return `${top(facts)}<h2>${headline}</h2>${facts.bird ? '' : '<p>This game was too short to give you an accuracy or a bird.</p>'}
-      ${right ? `<h3>A move you got right</h3>${card.list([right])}` : ''}
-      ${hardest ? `<h3>A move to try again</h3>${card.list([hardest])}<div class="dl-buttons"><button type="button" class="lk-btn primary" data-do="open_turn" data-turn="${hardest.turn}" data-key="hardest">Try it again</button></div>` : '<p>You made no mistakes in this game.</p>'}
-      ${more.length ? `<details class="gc-more"><summary>${more.length} more to try</summary>${card.list(more)}</details>` : ''}
-      ${table(mine, theirs, them, others)}`;
+  // list of them. mine and theirs are tallies, others the moves without a name, as in table().
+  // about comes under the headline and also after the moves to try, for what only one game has
+  function summary({ facts, headline, about = '', right, hardest, none = 'You made no mistakes in this game.', more, also = '', mine, theirs, them, others }) {
+    return `${top(facts)}<h2>${headline}</h2>${facts.bird ? '' : '<p>This game was too short to give you an accuracy or a bird.</p>'}${about}
+      ${right ? `<h3>A ${facts.thing} you got right</h3>${card.list([right])}` : ''}
+      ${hardest ? `<h3>A ${facts.thing} to try again</h3>${card.list([hardest])}<div class="dl-buttons"><button type="button" class="lk-btn primary" data-do="open_turn" data-turn="${hardest.turn}" data-key="hardest">Try it again</button></div>` : `<p>${none}</p>`}
+      ${more.length ? `<details class="gc-more"><summary>${more.length} more to try</summary>${card.list(more)}</details>` : ''}${also}
+      ${table(mine, theirs, them, others, facts.thing)}`;
   }
 
   const between = l => l.length < 3 ? '' : `Your last ${l.length === 10 ? 'ten' : l.length} reviewed games: ${Math.min(...l)} to ${Math.max(...l)}.`;
-  function top({ bird, list, line, accuracy, before }) {
+  function top({ bird, list, line, accuracy, before, thing }) {
     if (!bird) return '';
     const [a, z] = longest(list), run = z - a + 1;
     return `<figure class="gc-card">${scene(bird, list)}<figcaption><h2>${title(bird)}</h2><p>${line}</p><p><b>Accuracy ${accuracy}.</b> ${between(before)}</p>
-      <details class="gc-how"><summary>What this means</summary><p>${WHY[bird]} Accuracy is how close your moves were to the best ones, out of 100. One game is too short to give you a rating.</p><p>Each stone is one of your moves. ${run > 1 ? `The pale ones are your longest run without a mistake, ${run} moves.` : ''} A ring is a mistake, and a double ring is a blunder.</p></details>
+      <details class="gc-how"><summary>What this means</summary><p>${WHY[bird]} Accuracy is how close your ${thing}s were to the best ones, out of 100. One game is too short to give you a rating.</p><p>Each stone is one of your ${thing}s. ${run > 1 ? `The pale ones are your longest run without a mistake, ${run} ${thing}s.` : ''} A ring is a mistake, and a double ring is a blunder.</p></details>
       <button type="button" class="lk-btn" data-do="share">Save picture</button></figcaption></figure>`;
   }
   const WHY = {

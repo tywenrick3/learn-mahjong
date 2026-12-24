@@ -346,6 +346,7 @@ const shell = {
       $('coach').hidden = off && !news;
       $('coach').innerHTML = this.hold || duel.net ? this.friendPanel() : off ? (news ? `<h2>${news.title}</h2><p>${news.text}</p>` : '') : this.coachPanel(v, mine);
     }
+    reactions.update(this.hold || !duel.net ? null : { others: duel.others.map(({ i, cid }) => ({ cid, name: duel.many ? duel.nameOf(i) : this.them() })), over: v.phase === 'over' });
     strip.update({ mine, friend: !!duel.net, away: this.hold || !!this.overHtml, off, coach: !this.hold && !duel.net && !off, asked: this.asked > 0, thinking: this.thinking });
     this.refocus(mine);
   },
@@ -367,7 +368,7 @@ const shell = {
       if (this.finale(v)) return;
     }
     if (done) {
-      const r = game.result(v, this.them()), { mine, yes, no } = duel.net ? duel.votes : {}, closed = duel.many && duel.left, add = duel.net ? net.friends('after', duel.others.map(o => o.cid)) : '';
+      const r = game.result(v, this.them()), { mine, yes, no } = duel.net ? duel.votes : {}, closed = duel.many && duel.left, add = duel.net ? net.friends('after', duel.others.map(o => o.cid)) + reactions.thanks() : '';
       html = `<div class="lk-paper" role="dialog" aria-label="The game is over">${closing.draw(game.id, this.how(v))}<h2>${r.title}</h2><p>${r.text}</p>${!duel.net || closed ? '' : mine ? `<p>Waiting for ${listed(no)} to say yes…</p>` : yes.length ? `<p><strong>${listed(yes)} want${yes.length > 1 ? '' : 's'} to play again.</strong></p>` : ''}
         ${(closed || (duel.net && mine)) && !r.more && !add ? '' : `<div class="dl-buttons">${closed || (duel.net && mine) ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>'}${add}${r.more || ''}</div>`}</div>`;
       this.sing(v);

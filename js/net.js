@@ -131,6 +131,8 @@ const net = {
       } else if (m.who) {
         this.who = Object.assign(Object.create(null), m.who); // looked up by ids that other browsers send
         if (handlers.onWho) handlers.onWho();
+      } else if (m.from && m.data && m.data.type === 'react') { // a duck: the same in every game (react.js)
+        if (typeof reactions !== 'undefined') reactions.hear(m.from, m.data.n);
       } else if (m.from) {
         handlers.onMessage && handlers.onMessage(m.from, m.data);
       }

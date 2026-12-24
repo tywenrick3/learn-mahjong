@@ -136,7 +136,7 @@ const friends = {
   again() {
     const t = this.table, [mine, theirs] = [t.t.again[t.me], t.t.again[1 - t.me]];
     return { note: mine ? `<p>Waiting for ${this.name()} to say yes…</p>` : theirs ? `<p><strong>${this.name()} wants to play again.</strong></p>` : '',
-      button: `${mine ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>'}${net.friends('after', [this.other().cid])}` };
+      button: `${mine ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>'}${net.friends('after', [this.other().cid])}${reactions.thanks()}` };
   },
 };
 

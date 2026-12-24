@@ -37,3 +37,34 @@ button.ctl-line::after { display: none; } /* it does something, and leads nowher
 
 /* a phone held sideways: a narrow column, so a choice goes under its name */
 @media (max-height: 480px) and (min-width: 561px) { .ctl { gap: 10px; } .ctl .ctl-row:has(select) { flex-wrap: wrap; gap: 0 10px; padding: 6px 0 8px; } .ctl .ctl-row select { flex: 1 1 100%; padding-inline: 9px; font-size: .92rem; } .ctl-card { padding: 14px 22px; } .ctl-card h2 { margin-bottom: 8px; } .ctl-card .ctl-row { min-height: 48px; } }
+
+/* Reactions at a table with friends (js/react.js): the ducks you can send, and the ones that come up */
+.duck { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--round); }
+.rx[hidden] { display: none !important; }
+.lk-paper.rx { padding: 14px 16px 8px; }
+.rx-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rx button { padding: 0; font: 400 .95rem/1.25 var(--body); color: #22304a; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+.rx [data-react] { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 4px; min-height: 44px; } .rx [data-react] .duck { width: min(100%, 56px); } .rx [data-react] span { justify-self: center; }
+.rx [aria-disabled] { cursor: default; } .rx [aria-disabled] .duck { opacity: .5; }
+.rx-hide { display: grid; justify-items: start; margin-top: 6px; } .rx-hide button { min-height: 44px; text-align: left; overflow-wrap: anywhere; }
+@media (max-height: 480px) and (min-width: 561px) { .rx { order: -1; } .lk-paper.rx { padding: 10px 10px 4px; } .rx-row { gap: 6px; } .rx button { font-size: .85rem; } }
+@media (hover: hover) { .rx-hide button:hover, .rx [data-react]:not([aria-disabled]):hover span { text-decoration: underline; text-underline-offset: 3px; } }
+.rx-badge:empty { display: none; } .rx-badge .duck { width: 26px; margin: -3px 8px -3px -4px; } .strip-ask:has(.rx-badge:not(:empty)) { display: inline-flex; align-items: center; }
+.strip .rx { display: none; }
+.strip.talking .rx { display: block; order: -3; flex: 1 0 100%; padding: 2px 34px 0 0; border: 0; background: none; } .strip .rx-hide { margin-top: 2px; }
+
+.rx-water { position: absolute; z-index: 5; display: flex; gap: 8px; height: 48px; overflow: hidden; pointer-events: none; } .rx-water.low { position: fixed; } .rx-water:empty { display: none; }
+.rx-said { flex: none; display: flex; align-items: center; gap: 9px; max-width: 100%; box-sizing: border-box; height: 48px; margin: 0; padding: 2px 14px 2px 2px; font: 400 1rem/1.2 var(--body); color: #22304a; background: #f5eedf; border: 2px solid #22304a; border-radius: var(--round); animation: rx-said 3.4s both; }
+.rx-said .duck { flex: none; width: 40px; } .rx-said span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rx-said .duck svg > g { animation: rx-duck 3.4s both; }
+.rx-water.beside .rx-said { width: 100%; } .rx-water.beside .rx-said span { display: grid; } .rx-water.beside .rx-said strong { overflow: hidden; text-overflow: ellipsis; }
+/* mahjong on small screens is one grid: the ducks take the coach's place, who is not there with friends */
+.side > .rx { grid-area: coach; }
+@media (max-width: 860px) { .side > .rx { margin: 0 14px; } }
+@media (max-height: 480px) and (min-width: 561px) {
+  #game-view:not(.in-lobby):has(#coach[hidden] + .rx:not([hidden])) { grid-template-columns: 84px minmax(0, 1fr) 84px 150px; }
+  .side > .rx { height: 0; min-height: 100%; box-sizing: border-box; margin: 0; overflow: auto; } .side > .rx .rx-row { grid-template-columns: 1fr 1fr; }
+}
+@keyframes rx-said { 0%, 100% { opacity: 0; } 4%, 95% { opacity: 1; } }
+@keyframes rx-duck { 0%, 100% { transform: translateY(52px); } 9%, 25%, 41%, 91% { transform: none; } 17%, 33% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .rx-said, .rx-said .duck svg > g { animation: none !important; } }

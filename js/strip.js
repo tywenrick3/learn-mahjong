@@ -18,6 +18,7 @@ const strip = (() => {
   const button = (cls, label) => Object.assign(document.createElement('button'), { type: 'button', className: cls, textContent: label });
   const ask = button('lk-btn strip-ask', ''), label = document.createElement('span'), shut = button('strip-shut', '');
   ask.append(heron.badge, label);
+  const ducks = () => (typeof reactions === 'undefined' ? null : reactions), quick = () => Boolean(ducks() && ducks().on()); // with friends (react.js)
   ask.setAttribute('aria-controls', 'coach');
   shut.setAttribute('aria-label', 'Close the coach');
   shut.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>';
@@ -38,10 +39,10 @@ const strip = (() => {
   // Put the coach where it belongs. The table may just have been redrawn, and the strip with it.
   function place(focus = document.activeElement) {
     const row = $('.strip'), used = phone.matches && !now.away && row;
-    if (used) { if (coach.parentElement !== row) row.append(coach, shut, ask); }
-    else if (coach.previousSibling !== home) { home.after(coach); ask.remove(); shut.remove(); }
+    if (used) { if (coach.parentElement !== row) { row.append(coach, shut, ask); if (ducks()) { coach.after(ducks().tray); ask.prepend(ducks().badge); } } }
+    else if (coach.previousSibling !== home) { home.after(coach); if (ducks()) coach.after(ducks().tray); ask.remove(); shut.remove(); }
     document.body.classList.toggle('has-strip', !!used);
-    if (focus && focus !== document.activeElement && focus.isConnected && (focus === ask || focus === shut || coach.contains(focus))) focus.focus({ preventScroll: true });
+    if (focus && focus !== document.activeElement && focus.isConnected && (focus === ask || focus === shut || coach.contains(focus) || (ducks() && ducks().tray.contains(focus)))) focus.focus({ preventScroll: true });
     return used;
   }
 
@@ -52,8 +53,8 @@ const strip = (() => {
       read = '';
       open = false;
     }
-    if (now.off && coach.hidden) open = false;
-    if (now.tell && !told) told = open = true;
+    if (now.off && coach.hidden && !quick()) open = false;
+    if (now.tell && !now.off && !told) told = open = true;
     const knock = !!coach.querySelector('[data-do="letIn"]');
     if (knock && !knocked) open = true; // someone is at the door
     knocked = knock;
@@ -72,7 +73,8 @@ const strip = (() => {
       : b && open && b.dataset.do === 'askCube' || b && open && further(b) ? b.textContent.trim()
       : b && !further(b) ? 'Hint' : now.off ? 'News' : now.friend ? 'Table' : 'Coach';
     ask.classList.toggle('news', !open && !!said);
-    ask.hidden = coach.hidden || (open && !b);
+    if (quick()) label.textContent = ducks().resting ? 'Sent' : 'React';
+    ask.hidden = (coach.hidden && !quick()) || (open && !b);
     ask.setAttribute('aria-expanded', !!open);
     if (now.mine || open) requestAnimationFrame(slide); // never while a card is in the air
   }
@@ -81,10 +83,11 @@ const strip = (() => {
   function slide() {
     const row = $('.strip');
     if (!row || !row.contains(coach)) return;
+    const most = document.documentElement.scrollHeight - document.documentElement.clientHeight; // the page is shorter once the strip has closed
     const above = $('.strip-over') || row.previousElementSibling, top = above.getBoundingClientRect().bottom;
-    const over = Math.ceil(top + row.offsetHeight - document.documentElement.clientHeight), by = over > 0 ? over : slid && Math.abs(scrollY - left) < 3 ? -Math.min(slid, -over) : 0;
+    const over = Math.ceil(top + row.offsetHeight - document.documentElement.clientHeight), by = over > 0 ? over : slid && Math.abs(scrollY - Math.min(left, most)) < 3 ? -Math.min(slid, -over) : 0;
     if (!by || top < 0) return; // you are reading further down
-    const from = scrollY, most = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+    const from = scrollY;
     left = Math.max(0, Math.min(most, from + by));
     slid = Math.max(0, slid + left - from);
     scrollTo({ top: left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -96,7 +99,8 @@ const strip = (() => {
     if (press) b.click();
     show();
   });
-  shut.addEventListener('click', () => { open = false; show(); ask.focus({ preventScroll: true }); });
+  const done = () => { open = false; show(); requestAnimationFrame(slide); }; // closed again, also when you have chosen a duck
+  shut.addEventListener('click', () => { done(); ask.focus({ preventScroll: true }); });
   phone.addEventListener('change', show);
-  return { update, place };
+  return { update, place, show, done };
 })();

@@ -78,9 +78,12 @@ const analysis = (() => {
   const choice = s => s.kind === 'throw' || (s.kind === 'play' && fits(s.see).length > 1); // is there anything to judge?
   const same = (a, b) => a.type === 'discard' ? a.cards.every(c => b.cards.includes(c)) : a.card === b.card;
 
+  const alike = (a, b) => { const r = x => (x.type === 'discard' ? x.cards : [x.card]).map(C.rank).sort((p, q) => p - q).join(); return r(a) === r(b); }; // the same ranks
+
   // The same lines the coach draws at the table (talk.js)
+  const decided = (kind, rated) => kind === 'play' && (rated[0].score < .02 || rated[rated.length - 1].score > .98); // whatever is played
   function grade(kind, cost, rated) {
-    if (kind === 'play' && (rated[0].score < .02 || rated[rated.length - 1].score > .98)) return 'fine'; // the game is decided
+    if (decided(kind, rated)) return 'fine';
     const [best, fine] = kind === 'throw' ? [.005, .02] : [.01, .025];
     return cost < best ? 'best' : cost < fine ? 'fine' : cost < .06 ? 'mistake' : 'blunder';
   }
@@ -88,7 +91,7 @@ const analysis = (() => {
   // less than nothing when the score asks for something else
   function weigh(step, a, rated) {
     const mine = rated.find(m => same(a, m.a)), best = rated[0], cost = Math.max(0, best.score - mine.score);
-    return { a, best, mine, cost, before: best.score, after: mine.score, points: step.kind === 'throw' ? best.worth - mine.worth : best.net - mine.net, grade: grade(step.kind, cost, rated) };
+    return { a, best, mine, cost, before: best.score, after: mine.score, points: step.kind === 'throw' ? best.worth - mine.worth : best.net - mine.net, grade: grade(step.kind, cost, rated), decided: decided(step.kind, rated), gap: best.score - (rated.find(m => !alike(m.a, best.a)) || best).score };
   }
   const bad = t => Boolean(t) && (t.grade === 'mistake' || t.grade === 'blunder');
 

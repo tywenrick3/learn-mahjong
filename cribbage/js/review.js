@@ -1,9 +1,12 @@
 // review.js — looks back at a finished game of cribbage: the ridge, each throw and card on
 // the table, and another try at the ones that cost the most. The sums are in analysis.js,
-// and the table and the coach's words are the same as in play (talk.js).
+// the names of the choices in names.js, and the table and the coach's words are the same as in play (talk.js).
 
 const $ = id => document.getElementById(id);
-const store = { get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (err) { return null; } } };
+const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (err) { return null; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* full or off */ } },
+};
 const SYMBOL = { best: '✓', fine: '✓', mistake: '?', blunder: '??' };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const safe = text => String(text).replace(/[<>&"]/g, '');
@@ -21,6 +24,7 @@ const review = {
   steps: null,      // everything that happened
   rated: [],        // for each step read so far, every choice there was, or null
   turns: [],        // the same, weighed against what was chosen
+  names: [],        // what each choice is called, or null, see names.js
   at: null,         // the step on the table, or null for the summary
   shown: null,      // whose cards are raised: 'mine' or 'best'
   seen: null,       // steps whose better choice may be told
@@ -50,7 +54,7 @@ const review = {
   },
 
   open(item) {
-    Object.assign(this, { item, steps: item ? analysis.replay(item) : null, rated: [], turns: [], at: null, shown: null, seen: new Set(), attempt: null });
+    Object.assign(this, { item, steps: item ? analysis.replay(item) : null, rated: [], turns: [], names: [], at: null, shown: null, seen: new Set(), attempt: null });
     $('pick').hidden = !item;
     if (!item) {
       this.table.picked = [];
@@ -76,8 +80,15 @@ const review = {
       if (this.item !== item) return;
       this.rated[i] = rated;
       this.turns[i] = rated && analysis.weigh(s, s.a, rated);
+      this.names[i] = names.one(this.turns[i]);
+      if (i === steps.length - 1) this.keep();
       if (this.at === i) this.enter(); else if (performance.now() - drawn > 120 || i === steps.length - 1) { drawn = performance.now(); this.drawGraph(); if (!this.attempt) this.renderPanel(); }
     }
+  },
+  // The game is read afresh each time, but how accurate it was is kept, to set later games beside
+  keep() {
+    const all = { ...(store.get('ts-cribbage-accuracy') || {}), [this.item.when]: names.accuracy(this.steps, this.turns, this.item.me) };
+    store.set('ts-cribbage-accuracy', Object.fromEntries(this.games.filter(g => g.when in all).map(g => [g.when, all[g.when]])));
   },
   get reading() { return this.turns.length < this.steps.length; },
 
@@ -94,7 +105,6 @@ const review = {
     this.render();
   },
   moments() { return analysis.summary(this.steps, this.turns, this.item).worst; },
-  first() { this.open_turn(this.moments()[0]); },
   next() { if (this.steps && this.at !== this.steps.length - 1) this.show(this.at === null ? 0 : this.at + 1, true); },
   back() { if (this.steps && this.at) this.show(this.at - 1); },
   overview() { Object.assign(this, { at: null, shown: null, attempt: null }); this.render(); },
@@ -187,25 +197,37 @@ const review = {
     if (this.reading) return `<h2>Reading the game…</h2><p>${this.turns.length} of ${this.steps.length} cards and counts. The ridge above the table shows how good your chances were, and it fills in as I go.</p>`;
     const s = analysis.summary(this.steps, this.turns, this.item), { mine, theirs, worst } = s, them = this.them(), won = this.item.winner === this.item.me;
     const row = (name, v) => { const w = Math.min(50, Math.abs(v) * 50); return `<b>${name}</b><span class="bar"><i style="width:${w}%;left:${v < 0 ? 50 - w : 50}%"></i></span><span class="num">${Math.round(Math.abs(v) * 100)}</span>`; };
+    const { me } = this.item, mark = i => gamecard.mark(this.names[i]), text = i => `<span>${this.place(i)}: ${cardsOf(this.steps[i].a).map(tag).join('')}</span>`, trial = i => ({ turn: i, mark: mark(i), text: text(i), cost: this.cost(i) });
+    const right = names.proudest(this.names, this.steps, this.turns, me), hardest = [...worst].sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0], none = who => names.chose(this.steps, this.turns, who).filter(t => !names.one(t)).length;
     const lost = [['throw', 'throwing'], ['play', 'playing']].filter(([k]) => mine.lost[k] >= .1).map(([k, word]) => `${points(mine.lost[k].toFixed(1))} by ${word}`);
     const hundred = worst.some(i => this.cost(i).endsWith('100'));
-    return `<div class="rv-sum"><h2>${analysis.headline(s, won, them)}</h2>
-      <div class="rv-bars"><span class="ends"><span>Helped ${this.item.friend ? them : 'computer'}</span><span>Helped you</span></span><span></span>${row('Cards', s.cards)}${row('Choices', s.play)}</div>
-      <p>You made ${mine.slips ? count(mine.slips, 'mistake') : 'no real mistakes'}, and ${them} made ${theirs.slips || 'none'}. ${lost.length ? `On average yours gave up ${list(lost)}. ` : ''}${worst.length > 1 ? `${mine.slips > worst.length ? `These ${worst.length} cost you the most. ` : ''}You can try each one again.` : worst.length ? 'You can try it again.' : ''}</p>
-      ${worst.length ? buttons(btn('first', worst.length > 1 ? 'Start with the first' : 'Go to it', true)) + card.list(worst.map(i => ({ turn: i, symbol: SYMBOL[this.turns[i].grade], text: `<span>${this.place(i)}: ${cardsOf(this.steps[i].a).map(tag).join('')}</span>`, cost: this.cost(i) }))) : ''}
-      <p class="rv-note">The bars count games out of 100: how many more you would win, or lose, because of the cards and because of what each of you chose.${hundred ? ' In the list, “3 in 100” means the better choice wins 3 more games in 100.' : ''}</p></div>`;
+    return gamecard.summary({ facts: this.facts(), headline: analysis.headline(s, won, them), them: this.item.friend ? them : 'Computer',
+      about: `<div class="rv-bars"><span class="ends"><span>Helped ${this.item.friend ? them : 'computer'}</span><span>Helped you</span></span><span></span>${row('Cards', s.cards)}${row('Choices', s.play)}</div>
+        <p class="rv-note">The bars count games out of 100: how many more you would win, or lose, because of the cards and because of what each of you chose.</p>${lost.length ? `<p>On average your mistakes gave up ${list(lost)}.</p>` : ''}`,
+      right: right !== undefined && { turn: right, mark: mark(right), text: text(right), cost: gamecard.NAMES[this.names[right]] },
+      hardest: hardest !== undefined && trial(hardest), more: worst.filter(i => i !== hardest).map(trial), also: hundred ? '<p class="rv-note">“3 in 100” means the better choice wins 3 more games in 100.</p>' : '',
+      mine: names.tally(this.names, this.steps, me), theirs: names.tally(this.names, this.steps, 1 - me), others: [none(me), none(1 - me)] });
   },
+
+  // What the card about the whole game says
+  facts() {
+    const { item, steps, turns } = this, { me, winner, when, log } = item, own = this.names.filter((n, i) => turns[i] && this.mine(i)), old = store.get('ts-cribbage-accuracy') || {};
+    return gamecard.facts({ game: 'Cribbage', bird: names.bird(own, steps, turns, me, winner), list: own, accuracy: names.accuracy(steps, turns, me), before: this.games.filter(g => g.when < when && old[g.when]).map(g => old[g.when]).slice(0, 10),
+      won: winner === me, moves: log.length, word: 'deal', thing: 'choice', them: this.them(true) });
+  },
+  share() { gamecard.picture(this.facts()).catch(() => { $('status').textContent = 'The picture could not be made on this device.'; }); },
 
   turnText() {
     const i = this.at, s = this.steps[i], t = this.turns[i], a = this.attempt, worst = this.moments(), { n, prev, next } = card.around(worst, i), throwing = s.kind === 'throw';
     const to = turn => turn === undefined ? null : { do: 'open_turn', turn };
-    const top = title => card.top(title, `${this.place(i)}, ${throwing ? 'throwing two cards' : s.kind === 'play' ? 'playing to 31' : 'counting up'}`, to(prev), to(next));
+    const label = name => `${gamecard.mark(name)}${gamecard.NAMES[name]}`, called = this.names[i];
+    const top = title => card.top(title, `${this.place(i)}, ${throwing ? 'throwing two cards' : s.kind === 'play' ? 'playing to 31' : 'counting up'}${a && n && !this.reading ? `, ${n} of ${worst.length} to try` : ''}`, to(prev), to(next));
     if (t === undefined) return `${top('Still reading')}<p>I have not reached this card yet.</p>`;
     const why = m => throwing ? this.table.whyThrow(s.see, m, this.rated[i]) : this.table.whyPlay(s.see, m, this.rated[i]);
 
     if (!a) {
-      const mine = this.mine(i), title = s.kind === 'show' ? points(s.points) : !t ? 'Only one card fitted' : !mine ? (analysis.bad(t) ? 'They slipped here' : 'A good choice by them') : t.grade === 'best' ? `The best ${throwing ? 'throw' : 'card'}` : 'Close to the best';
-      const text = s.kind === 'show' ? 'Tap a line on the table to see its cards.' : !t ? 'There was nothing to decide.' : !mine ? (analysis.bad(t) ? `${this.them(true)} had a better ${throwing ? 'throw' : 'card'}.` : `${this.them(true)} made the most of what they could see.`) : why(t.mine);
+      const mine = this.mine(i), title = s.kind === 'show' ? points(s.points) : !t ? 'Only one card fitted' : called ? label(called) : 'Nothing left to gain';
+      const text = s.kind === 'show' ? 'Tap a line on the table to see its cards.' : !t ? 'There was nothing to decide.' : !mine ? (analysis.bad(t) ? `${this.them(true)} had a better ${throwing ? 'throw' : 'card'}.` : called === 'slip' ? 'This was close to the best choice.' : `${this.them(true)} made the most of what they could see.`) : `${why(t.mine)}${called === 'slip' ? ` ${throwing ? `Throwing ${pairOf(cardsOf(t.best.a))}` : `The ${short(t.best.a.card)}`} would have been a little better.` : ''}`;
       return `${top(title)}<p>${s.kind === 'show' && !s.points ? 'Nothing scored here.' : text}</p><dl class="rv-path"><dt>Your chance of winning after this</dt><dd>${percent(this.high(i))}</dd></dl>`;
     }
 
@@ -213,7 +235,7 @@ const review = {
     const two = card.two(wrong ? { do: 'retry', name: 'Try again', what: 'Put it back', ask: true } : { do: 'playMine', name: name(s.a), what: did, stand: `${percent(t.after)} to win`, on: this.shown === 'mine' },
       known ? { do: 'playBest', name: name(t.best.a), what: throwing ? 'Better throw' : 'Better card', stand: `${percent(t.before)} to win`, on: this.shown === 'best' } : { do: 'showBetter', name: 'Show me', what: throwing ? 'A better throw' : 'A better card', ask: true });
     const said = tried ? `<strong>${this.verdict(tried)}</strong> ${wrong ? this.table.advise(s.see, this.rated[i], 1).text : why(tried.mine)}` : known ? why(t.best) : `It cost you ${this.cost(i).replace(' in 100', ' more wins in 100')}. ${this.table.advise(s.see, this.rated[i], 1).text}`;
-    return `${top(this.reading || !n ? 'A mistake' : `Mistake ${n} of ${worst.length}`)}${two}<p>${said}</p>`;
+    return `${top(label(called))}${two}${called === 'blunder' ? gamecard.blunder(`${this.item.when}:${i}`, 'choice') : ''}<p>${said}</p>`;
   },
 };
 

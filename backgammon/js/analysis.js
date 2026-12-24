@@ -19,7 +19,8 @@ const analysis = (() => {
   function weigh(turn, moves) {
     const played = moves.find(m => same(m.position, turn.after));
     if (!played) throw new Error('the engine does not know this move');
-    return { choices: moves.length, position: [...moves[0].position], best: chances(moves[0]), played: chances(played) };
+    const next = moves[1] || moves[0]; // the best of the other moves: what it gives away, and how often it still wins
+    return { choices: moves.length, position: [...moves[0].position], best: chances(moves[0]), played: chances(played), gap: short(moves[0].equity - next.equity), next: short(next.probabilities.win) };
   }
 
   // Ask about every turn, several at a time. ask: functions (position, dice) => promise of moves

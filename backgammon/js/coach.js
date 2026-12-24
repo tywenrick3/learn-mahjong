@@ -317,7 +317,7 @@ const coach = (() => {
 
   // ---------- Review ----------
 
-  const LABELS = { best: 'Best move', fine: 'Fine', mistake: 'Mistake', blunder: 'Blunder' };
+  const LABELS = { best: 'Best move', fine: 'Slip', mistake: 'Mistake', blunder: 'Blunder' };
 
   const gradeOf = loss => (loss < 0.02 ? 'best' : loss < 0.05 ? 'fine' : loss < 0.10 ? 'mistake' : 'blunder');
 
@@ -327,7 +327,7 @@ const coach = (() => {
     const same = best.join() === played.join();
     const grade = same ? 'best' : gradeOf(loss);
     if (same) return { grade, label: LABELS.best, text: 'No other move was better.' };
-    if (grade === 'best') return { grade, label: 'As good as best', text: 'The engine rates this about the same as its own first choice.' };
+    if (grade === 'best') return { grade, label: 'Good move', text: 'The engine rates this about the same as its own first choice.' };
     const b = features(before, best), p = features(before, played), found = differences(b, p, best, played);
     return { grade, label: LABELS[grade], text: found.length ? found.slice(0, 2).join(' ') : otherwise(b, p, before, best, played, odds) };
   }

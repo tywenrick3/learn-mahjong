@@ -388,7 +388,7 @@ const ui = {
     const played = moves.find(m => same(m.position, after));
     if (!played) return;
     const c = coach.compare(before, moves[0].position, after, Math.max(0, moves[0].equity - played.equity), [moves[0].probabilities, played.probabilities]);
-    this.advice = { title: c.label, text: c.text, symbol: SYMBOL[c.grade] };
+    this.advice = { title: c.label, text: c.text, symbol: c.grade === 'fine' ? '?!' : SYMBOL[c.grade] };
     this.renderCoach();
   },
 
@@ -670,6 +670,7 @@ const ui = {
   off() { return !this.table && !this.hold && $('help').value === 'off'; },
   renderCoach() {
     $('coach').hidden = this.off() && !(this.advice && this.advice.news);
+    reactions.update(!this.table || this.hold ? null : { others: [{ cid: friends.other().cid, name: friends.name() }], over: this.game.phase === 'over' });
     if (this.table || this.hold) { $('coach').innerHTML = friends.panel(); return; }
     if (this.off()) { $('coach').innerHTML = $('coach').hidden ? '' : `<h2>${this.advice.title}</h2><p>${this.advice.text}</p>`; return; }
     const g = this.game, done = g.phase === 'over', a = this.advice;
