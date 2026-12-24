@@ -35,7 +35,7 @@ assert(['wE', 'wN', 'dW', 'dG', 's9', 'p7'].every(t => coach.review(judge(early)
 const flush = T('m1 m2 m4 m5 m7 m8 m9 m9 m3 dR dR p5 p6 wE');
 assert(coach.review(judge(flush), 'p5', flush, leftFor(flush))?.kind !== 'costly', 'no scolding when you may be collecting one suit');
 assert(/finished set/.test(coach.describe(nearly, 0)) && !/North|9 of/.test(coach.describe(nearly, 0)), 'describes the hand without naming a tile');
-assert(!/North/.test(coach.nudge(judge(early), early)), 'the first hint names no tile');
+assert(!/North/.test(coach.nudge(judge(early), early, leftFor(early))), 'the first hint names no tile');
 assert(coach.claimAdvice(T('dR dR m1 m2 m3 p4 p5 p6 s1 s5 s9 wN wS'), 'dR', () => 2, 'E').includes('also scores'), 'values a set of dragons');
 
 // Danger: the same hand, with nobody near winning and then with somebody close

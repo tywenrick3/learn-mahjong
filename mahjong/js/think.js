@@ -184,12 +184,12 @@ const think = (() => {
     }
     return out.sort((a, b) => b.score - a.score);
   }
-  // Someone threw t: is a set of it worth calling? { call, pass } in points
+  // Someone threw t: is a set of it worth calling? { call, pass } in points, and all: every discard after calling
   function claim(v, t, tune = TUNE) {
     const c = Uint8Array.from(v.c), pass = hold(c, keysOf(c), v.melds, v, chances(v, tune), tune);
     c[t] -= 2;
-    const best = rate({ ...v, c, melds: [...v.melds, t] }, tune)[0];
-    return { call: best.score, pass: pass.value, best, stay: pass };
+    const all = rate({ ...v, c, melds: [...v.melds, t] }, tune);
+    return { call: all[0].score, pass: pass.value, best: all[0], stay: pass, all };
   }
 
   return { rate, claim, danger, han, far, keysOf, KEY, suitOf, TUNE };

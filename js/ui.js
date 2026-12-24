@@ -460,7 +460,7 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
       } else if (step === 2) {
         text = `<p>It’s one of the ${Math.min(3, list.length) === 3 ? 'three' : 'two'} marked tiles. Which does your hand need least?</p>${button('Show me')}`;
       } else if (step === 1) {
-        text = `<p>${coach.nudge(list, you.hand, this.around(engine))}</p>${button('Narrow it down')}`;
+        text = `<p>${coach.nudge(list, you.hand, t => this.unseen(engine, t), this.around(engine))}</p>${button('Narrow it down')}`;
       } else {
         text = `<p>${coach.describe(you.hand, you.melds.length)}</p>${button('Give me a hint')}`;
       }
