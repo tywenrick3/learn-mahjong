@@ -9,7 +9,7 @@ set -e
 cd "$(dirname "$0")"
 HOST="${1:-twenrick@raspberrypi.local}"
 V="$(git rev-parse --short HEAD)"
-FILES="index.html 404.html favicon.ico css js icons sounds mahjong backgammon cribbage hanafuda go chess durak stats you privacy"
+FILES="index.html 404.html favicon.ico robots.txt sitemap.xml css js icons sounds mahjong backgammon cribbage hanafuda go chess durak stats you privacy"
 LOCK=".tablesense-publishing"
 SITE="https://tablesense.twenrick.com"
 stop() { echo "Not published: $1" >&2; exit 1; }

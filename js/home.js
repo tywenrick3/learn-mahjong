@@ -108,7 +108,7 @@
       <defs><linearGradient id="sky-${g.id}" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>
       <rect x="-200" width="720" height="382" fill="url(#sky-${g.id})"/><rect x="-200" y="-900" width="720" height="901" style="fill:var(--sky1)"/><rect x="-200" y="380" width="720" height="900" style="fill:var(--water)"/>${lake.stars(46, 320, -150, 470)}${SCENES[g.id]()}</svg>
     <div class="hm-words"><h2>${g.name}</h2><p>${g.about}</p><p class="hm-players">${g.players}</p>
-      <div class="hm-go"><a class="lk-btn primary" href="${g.play}" aria-label="Play ${g.name}">Play</a><a class="lk-btn" href="${g.learn}" aria-label="Learn ${g.name}">Learn</a></div></div>
+      <div class="hm-go"><a class="lk-btn" href="${g.learn}" aria-label="Learn ${g.name}">Learn</a><a class="lk-btn primary" href="${g.play}" aria-label="Play ${g.name}">Play</a></div></div>
   </article>`).join('');
 
   // A panel comes alive while you point at it or tab to it. What has begun to fall finishes

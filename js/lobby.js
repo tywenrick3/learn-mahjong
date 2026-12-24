@@ -383,7 +383,7 @@ const mp = {
       const solo = kept.solo();
       html = `<form class="lobby-card lk-paper">
         <h1>${solo ? 'Play with friends' : 'Play a game'}</h1>
-        <p>${solo ? 'Open a table and send your friends the link. Empty seats are filled by the computer. Your own game is kept for later.' : 'Play on your own against three computer players, or open a table and send your friends the link. Empty seats are filled by the computer.'}</p>
+        <p>${solo ? 'Open a table and send your friends the link. Empty seats are filled by the computer. Your own game is kept for later.' : 'This is a simplified form of riichi mahjong. Play on your own against three computer players, or open a table and send your friends the link. Empty seats are filled by the computer.'}</p>
         ${this.nameField()}
         <div class="lobby-actions">
           <button type="submit" class="lk-btn primary">${solo ? 'Back to my game' : 'Play alone'}</button>

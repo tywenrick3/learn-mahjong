@@ -12,6 +12,8 @@ const LESSONS = (() => {
 
   return [
     { title: 'Meet the tiles', steps: [
+      { title: 'The mahjong you will learn', text: 'Mahjong is played in many ways. This is a simplified form of Japanese riichi mahjong, for your first games. You collect four sets and a pair, like these. A real riichi table has more rules. The last lesson, “At a real table”, covers the main ones.',
+        rows: [{ label: 'Four sets and a pair', cards: T('m2 m3 m4 p6 p7 p8 s3 s3 s3 dR dR dR wE wE') }] },
       { title: 'Three suits', text: 'There are 136 tiles: 34 different ones, and four copies of each. Most belong to three suits numbered 1 to 9. The small number in the corner helps you read them. Tap any tile to see its name.', look: true,
         rows: [{ label: 'Characters: the top symbol is the number', cards: T('m1 m2 m3 m4 m5 m6 m7 m8 m9'), tap: true }, { label: 'Dots: count the circles', cards: T('p1 p2 p3 p4 p5 p6 p7 p8 p9'), tap: true }, { label: 'Bamboo: count the sticks', cards: T('s1 s2 s3 s4 s5 s6 s7 s8 s9'), tap: true }] },
       { title: 'Winds and dragons', text: 'The other tiles have no number. There are four winds and three dragons. Tap one to see its name.', look: true,
@@ -90,5 +92,5 @@ const LESSONS = (() => {
 if (typeof document !== 'undefined') cardStage.start({
   key: 'ts-learn-mahjong', scene: 'harbour', lessons: LESSONS, sounds: ['draw', 'discard'], name: tileName,
   card: (t, { tap, more, off }) => tap ? `<button type="button" class="card ${more}" data-tap aria-label="${tileName(t)}" ${off ? 'disabled' : ''}>${tileSVG(t)}</button>` : `<span class="card ${more}" role="img" aria-label="${tileName(t)}">${tileSVG(t)}</span>`,
-  ready: { title: 'You are ready to play', text: 'Play a round against three computer players, with the coach beside you. Go slowly: nothing hurries you when you play alone.', links: [['Play a round', './']] },
+  ready: { title: 'You are ready to play', text: 'Play a round against three computer players, with the coach beside you. Go slowly: nothing hurries you when you play alone. Before you join a real riichi table, do the last lesson, about the rules we leave out.', links: [['Play a round', './']] },
 });

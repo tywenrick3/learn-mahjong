@@ -19,11 +19,10 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .hm-go .primary::after { content: ''; position: absolute; inset: 0; }
 .hm-go .lk-btn:not(.primary) { position: relative; z-index: 1; }
 /* the button you would press answers: Play for the whole panel, unless you point at Learn */
-.hm-go .lk-btn { transition: background .25s, color .25s, border-color .25s; }
+.hm-go .lk-btn { background: var(--ink); color: var(--paper); border-color: var(--paper); transition: background .25s, color .25s, border-color .25s; } /* learning counts as much as playing */
 @media (hover: hover) {
-  .hm-panel:hover .primary { background: var(--paper); color: var(--ink); border-color: var(--ink); }
+  .hm-panel:hover .primary, .hm-go .lk-btn:not(.primary):hover { background: var(--paper); color: var(--ink); border-color: var(--ink); }
   .hm-panel:has(.lk-btn:not(.primary):hover) .primary { background: var(--ink); color: var(--paper); border-color: var(--paper); }
-  .hm-go .lk-btn:not(.primary):hover { background: var(--on-water); color: var(--water); border-color: var(--on-water); }
 }
 
 /* A panel comes alive (hm-live, set in home.js): one move from the game and one touch in the
