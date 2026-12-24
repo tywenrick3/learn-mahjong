@@ -1,0 +1,210 @@
+// lesson-art.js — a small picture for each lesson, in the list on the Learn pages. It is pale until
+// the lesson is done, and then fills with colour (.ln-pic in learn.css).
+// One picture per lesson, in the order of the game's lessons.js, 66 wide and 48 high.
+
+const lessonArt = (() => {
+  const p = (d, c) => `<path d="${d}" style="fill:var(--l-${c})"/>`;
+  const line = (d, c, w) => `<path d="${d}" fill="none" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--l-${c})"/>`;
+  const dot = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:var(--l-${c})"/>`;
+  const box = (x, y, w, h, r, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" style="fill:var(--l-${c})"/>`;
+  const turned = (x, y, a, inner) => `<g transform="translate(${x} ${y}) rotate(${a})">${inner}</g>`;
+
+  // backgammon
+  const spike = (x, w, tip, base, c) => p(`M${x} ${base}L${x + w / 2} ${tip}L${x + w} ${base}Z`, c);
+  const checker = (x, y, r, dark = 1) => dot(x, y, r, dark ? 'paper' : 'ink') + dot(x, y, r - 1.3, dark ? 'ink' : 'paper');
+  const die = (x, y, a, s, pips, dark) => turned(x, y, a, box(-s - 1.2, -s - 1.2, s * 2 + 2.4, s * 2 + 2.4, 3.6, dark ? 'paper' : 'ink') + box(-s, -s, s * 2, s * 2, 2.6, dark ? 'ink' : 'paper') + pips.map(([i, j]) => dot(i * s * .52, j * s * .52, s * .19, dark ? 'paper' : 'ink')).join(''));
+  const [THREE, FOUR, FIVE] = [[[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]];
+
+  const write = (x, y, size, word, c = 'ink') => `<text x="${x}" y="${y}" font-size="${size}" font-weight="700" font-family="'Zen Old Mincho', Palatino, serif" text-anchor="middle" style="fill:var(--l-${c})">${word}</text>`;
+  const sweep = (d, x, y, a, c = 'sun', w = 2.4) => line(d, c, w) + turned(x, y, a, line('M-4.5-4L0 0L-4.5 4', c, w)); // a path that ends in an arrowhead, pointing a degrees round from right
+  const sparks = (x, y, r, turns, c = 'sun') => turns.map(a => turned(x, y, a, line(`M0 ${-r}V${-r - 4.5}`, c, 2.4))).join('');
+  // the first game, in every list: up the mountain, with something of the game at its foot
+  const climb = things => dot(54, 11, 5.5, 'gold') + p('M-4 40L14 25L22 29L36 9L52 30L58 27L72 40V50H-4Z', 'ink') + p('M36 9L44.5 20L41 19.5L38 24L34.5 19L31 22.5L28.5 20Z', 'paper') + p('M36 9L44.5 20L41 19.5L38 24L37 21L39 15Z', 'shade') + line('M36 10V1', 'ink', 1.5) + p('M36.5 1L45 3.5L36.5 6.5Z', 'sun') + p('M-2 50V41Q20 35 40 40T70 40V50Z', 'green') + things;
+
+  // chess: the pieces of the board itself (chess/js/draw.js), in these colours
+  const man = (n, x, y, s, a = 0) => turned(x, y, a, draw.piece(n).replace('<svg ', `<svg x="${-s / 2}" y="${-s / 2}" width="${s}" height="${s}" `));
+  const squares = (s, x0 = 0, y0 = 0) => { let d = ''; for (let j = 0; y0 + j * s < 48; j++) for (let i = 0; x0 + i * s < 66; i++) if ((i + j) % 2 === 0) d += `M${x0 + i * s} ${y0 + j * s}h${s}v${s}h${-s}Z`; return p(d, 'light'); };
+
+  // Go
+  const net = (s, x0, y0, edge = {}) => { let d = ''; for (let x = x0; x < 66; x += s) d += `M${x} ${edge.top ?? 0}V${edge.bottom ?? 48}`; for (let y = y0; y < 48; y += s) d += `M${edge.left ?? 0} ${y}H66`; return line(d, 'mid', 1.1); };
+  const stones = (r, black, white = []) => black.map(([x, y]) => checker(x, y, r)).join('') + white.map(([x, y]) => checker(x, y, r, 0)).join('');
+
+  // playing cards
+  const SUIT = {
+    h: ['M0 5.8C-7.5 .5-6.4-5-3.2-5C-1.2-5 0-3.6 0-2.4C0-3.6 1.2-5 3.2-5C6.4-5 7.5 .5 0 5.8Z', 'sun'], d: ['M0-6.4L4.8 0L0 6.4L-4.8 0Z', 'sun'],
+    s: ['M0-6C-7.5-.6-6.2 4-3.2 4C-1.8 4-.9 3.3-.6 2.6L-2 6.2H2L.6 2.6C.9 3.3 1.8 4 3.2 4C6.2 4 7.5-.6 0-6Z', 'ink'], c: ['M-2.7-3A2.7 2.7 0 1 1 2.7-3Q2.6-1.6 1.7-.9A2.8 2.8 0 1 1 .7 2.6L2 6.2H-2L-.7 2.6A2.8 2.8 0 1 1-1.7-.9Q-2.6-1.6-2.7-3Z', 'ink'],
+  };
+  const card = (x, y, a, rank, suit, k = 1) => turned(x, y, a, `<g transform="scale(${k})">${box(-11.2, -15.7, 22.4, 31.4, 3, 'ink') + box(-10, -14.5, 20, 29, 2, 'paper') + write(0, 0, 15, rank, SUIT[suit][1])}<g transform="translate(0 7.5) scale(.92)">${p(...SUIT[suit])}</g></g>`);
+  const back = (x, y, a, k = 1, c = 'mid') => turned(x, y, a, `<g transform="scale(${k})">${box(-11.2, -15.7, 22.4, 31.4, 3, 'ink') + box(-10, -14.5, 20, 29, 2, 'paper') + box(-8, -12.5, 16, 25, 1, c) + p('M0-7L4.5 0L0 7L-4.5 0Z', 'light')}</g>`);
+
+  // flower cards: [the colour behind, what is on it], in a card 20 wide and 32 high around 0,0
+  const ring = (n, r, rx, ry, c) => Array.from({ length: n }, (_, i) => `<ellipse cy="${-r}" rx="${rx}" ry="${ry}" transform="rotate(${360 / n * i})" style="fill:var(--l-${c})"/>`).join('');
+  const bloom = (x, y, k, c = 'pink') => `<g transform="translate(${x} ${y}) scale(${k})">${ring(5, 4, 2.7, 4, c) + dot(0, 0, 1.7, c === 'sun' ? 'gold' : 'sun')}</g>`;
+  const FLOWER = {
+    cherry: ['paper', () => line('M-10-6Q0-9 10-2', 'ink', 2) + bloom(-2.5, -7, .85) + bloom(3.4, 2, .75) + bloom(-3, 10, .62)],
+    plum: ['paper', () => line('M5 15Q-1 6 3-3T-8-10', 'ink', 2) + bloom(2.6, -3, .82, 'sun') + bloom(-3, 8, .75, 'sun') + bloom(-4, -10.5, .6, 'sun')],
+    iris: ['paper', () => line('M-6 16Q-6 6-8-2M0 16V-2M6 16Q6 8 8 0', 'green', 2.4) + p('M0-13C5-8 5-3 0 1C-5-3-5-8 0-13ZM-1-2C-9-6-10 2-6 5C-3 4-1 2-1-2ZM1-2C9-6 10 2 6 5C3 4 1 2 1-2Z', 'plum') + dot(0, -1, 1.6, 'gold')],
+    maple: ['paper', () => [[.5, -6, .95, 10], [-1.5, 7.5, .78, -25]].map(([x, y, k, a]) => turned(x, y, a, `<g transform="scale(${k})">${p('M0-8L2-4L7-5L5-1L8 3L3 3L1 7H-1L-3 3L-8 3L-5-1L-7-5L-2-4Z', 'sun') + line('M0 6V10', 'ink', 1.2)}</g>`)).join('')],
+    moon: ['sun', () => dot(0, -5, 6.5, 'paper') + p('M-10.4 16.4V8Q0-3 10.4 7V16.4Z', 'ink')],
+    cup: ['paper', () => p('M-8-2H8Q7 6 2 7V9H4V11H-4V9H-2V7Q-7 6-8-2Z', 'sun') + `<ellipse cy="-2" rx="8" ry="2.4" style="fill:var(--l-gold)"/>` + bloom(0, -10, .6, 'gold')],
+    ribbon: ['paper', () => line('M-10 11Q0 4 10 12', 'green', 2) + p('M-3.5-13H4.5V10L.5 7L-3.5 10Z', 'sun')],
+    bird: ['gold', () => p('M-8-4Q-4-9 1-6L9-9L5-1Q4 5-3 4Q-7 2-8-4Z', 'ink') + p('M-8-4L-10.5-2.5L-7-1.5Z', 'paper') + line('M-10 9H10M-2 4V9', 'ink', 1.6)],
+    pine: ['paper', () => line('M6 16Q-2 6 2-6', 'ink', 2.4) + p('M-9-2A7 6 0 0 1 5-2ZM-3-9A6 5 0 0 1 9-9ZM-9 8A6 5 0 0 1 3 8Z', 'green')],
+  };
+  const flower = (x, y, a, kind, k = 1) => turned(x, y, a, `<g transform="scale(${k})">${box(-11.2, -17.2, 22.4, 34.4, 2.4, 'ink') + box(-10, -16, 20, 32, 1.4, FLOWER[kind][0]) + FLOWER[kind][1]()}</g>`);
+
+  // mahjong tiles, 17 wide and 23 high, with their green backs showing below
+  const FACE = {
+    d1: () => dot(0, 0, 5.6, 'ink') + dot(0, 0, 3.4, 'paper') + dot(0, 0, 1.9, 'sun'), d2: () => dot(0, -4.8, 3.1, 'ink') + dot(0, 4.8, 3.1, 'sun'), d3: () => dot(-4.2, -6, 2.5, 'ink') + dot(0, 0, 2.5, 'sun') + dot(4.2, 6, 2.5, 'ink'),
+    b3: () => line('M0-8V-2.5M-3.5 2.5V8M3.5 2.5V8', 'green', 2.9), east: () => line('M-5.5-6H5.5M-4.2-3H4.2V2.5H-4.2ZM-4.2-.2H4.2M0-8.5V8.5M-.8 3L-5.5 7M.8 3L5.5 7', 'ink', 1.4), red: () => line('M-4.8-4H4.8V2.5H-4.8ZM0-8V8.5', 'sun', 2), none: () => '',
+  };
+  const tile = (x, y, a, face, k = 1) => turned(x, y, a, `<g transform="scale(${k})">${box(-9.6, -12.6, 19.2, 27.6, 3, 'ink') + box(-8.5, -8, 17, 21.9, 2, 'green') + box(-8.5, -11.5, 17, 22.8, 2, 'paper') + FACE[face]()}</g>`);
+  const hidden = (x, y, a, k = 1) => turned(x, y, a, `<g transform="scale(${k})">${box(-9.6, -12.6, 19.2, 27.6, 3, 'ink') + box(-8.5, -8, 17, 21.9, 2, 'paper') + box(-8.5, -11.5, 17, 22.8, 2, 'green')}</g>`);
+  const person = (x, y, c) => p(`M${x - 8} ${y + 16}Q${x - 8} ${y + 5} ${x} ${y + 5}T${x + 8} ${y + 16}Z`, c) + dot(x, y, 4.6, c);
+
+  const ALL = {
+    backgammon: () => [
+      // the board
+      [0, 1, 2, 3, 4, 5].map(i => spike(3 + i * 10 + (i > 2 ? 1 : 0), 9, 21, -1, i % 2 ? 'mid' : 'light') + spike(3 + i * 10 + (i > 2 ? 1 : 0), 9, 27, 49, i % 2 ? 'light' : 'mid')).join('') + line('M33.5 0V48', 'mid', 1.4) + [[7.5, 5], [7.5, 13], [48.5, 5, 0], [48.5, 13, 0]].map(([x, y, d]) => checker(x, y, 4.6, d)).join('') + [[7.5, 43, 0], [7.5, 35, 0], [7.5, 27, 0], [58.5, 43], [58.5, 35]].map(([x, y, d]) => checker(x, y, 4.6, d)).join(''),
+      // moving
+      [0, 1, 2, 3].map(i => spike(1 + i * 16, 16, 21, 49, i % 2 ? 'mid' : 'light')).join('') + `<g stroke-dasharray="1 5">${line('M12 33Q30-6 52 26', 'paper', 2.6)}</g>` + checker(9, 40, 7) + checker(57, 40, 7) + die(33, 32, -12, 8, THREE),
+      // hitting and safety
+      [0, 1, 2].map(i => spike(-2 + i * 23, 23, 12, 49, i % 2 ? 'light' : 'mid')).join('') + line('M36 8L38 13M46 6V12M56 9L53 14M31 17L36 19', 'sun', 2.6) + checker(33, 38, 8.5, 0) + checker(45, 26, 9.5) + checker(10, 41, 6.5) + checker(10, 30, 6.5),
+      // taking them off
+      [0, 1, 2].map(i => spike(i * 14, 14, 18, 49, i % 2 ? 'light' : 'mid')).join('') + box(47, -2, 14, 52, 0, 'mid') + box(49.5, 30, 9, 3.4, 1, 'ink') + box(49.5, 35, 9, 3.4, 1, 'ink') + box(49.5, 40, 9, 3.4, 1, 'ink') + line('M21 31Q26 8 42 11', 'paper', 2.2) + checker(7, 41, 6) + checker(21, 41, 6) + checker(21, 30, 6) + checker(44, 13, 7.5),
+      // playing well: a wall they cannot pass
+      [0, 1, 2, 3, 4].map(i => spike(17 + i * 9.8, 9.8, 14, 49, i % 2 ? 'light' : 'mid') + checker(22 + i * 9.8, 43, 4.8) + checker(22 + i * 9.8, 34, 4.8)).join('') + checker(9, 39, 6.5, 0) + line('M6 26Q14 14 22 21M17.5 22L22 21L21 16.5', 'sun', 2.2),
+      // your first game: up the mountain
+      climb(die(17, 38, -10, 5, FOUR) + die(29, 41, 14, 5, FIVE, 1)),
+      // doubling: the lantern
+      line('M33-1V6', 'ink', 1.6) + dot(33, 25, 21, 'light') + box(20, 5, 26, 4, 1.5, 'ink') + box(20, 40, 26, 4, 1.5, 'ink') + box(18, 9, 30, 31, 3, 'gold') + box(40, 9, 8, 31, 3, 'sun') + line('M18.5 17H47.5M18.5 32H47.5', 'ink', .7) + line('M28 21Q28 17 32 17T36 21Q36 24 28 31H36.5', 'ink', 2.8) + line('M33 44V48', 'sun', 2),
+    ],
+
+    chess: () => [
+      // the board
+      squares(16.5) + [-4, -2, -3, -5].map((n, i) => man(n, 8.25 + i * 16.5, 8, 16.5)).join('') + [4, 2, 3, 5].map((n, i) => man(n, 8.25 + i * 16.5, 40, 16.5)).join(''),
+      // rook, bishop and queen
+      line('M33 24V-9M33 24H80M33 24H-9M33 24L70-13M33 24L-4-13M33 24L70 61M33 24L-4 61', 'light', 3) + man(4, 12, 29, 25) + man(3, 54, 29, 25) + man(5, 33, 25, 38),
+      // knight, king and pawn: the knight jumps
+      squares(16.5, 0, 31.5) + `<g stroke-dasharray="1 5">${line('M24 14Q40-4 55 28', 'paper', 2.6)}</g>` + man(-1, 38, 30, 21) + man(2, 15, 27, 35) + dot(56, 37, 4.5, 'sun'),
+      // what pieces are worth
+      line('M33 9V43M22 44H44', 'ink', 2.6) + line('M12 16L54 5', 'ink', 2.4) + line('M12 16L4 34M12 16L20 34M54 5L47 21M54 5L61 21', 'ink', 1) + man(4, 12, 24.5, 21) + man(-1, 54, 12, 19) + p('M2 34H22Q20 40 12 40T2 34ZM44 21H64Q62 27 54 27T44 21Z', 'gold') + dot(33, 9, 2.6, 'sun'),
+      // keeping pieces safe
+      p('M33 0Q43 6 54 6Q56 34 33 49Q10 34 12 6Q23 6 33 0Z', 'ink') + p('M33 3Q42 8 51.5 8.3Q52.5 32 33 45.5Q13.5 32 14.5 8.3Q24 8 33 3Z', 'gold') + p('M33 3Q42 8 51.5 8.3Q52.5 32 33 45.5Z', 'sun') + man(2, 33, 23, 31),
+      // check and checkmate: the king falls
+      squares(16.5, 0, -1.5) + man(-5, 15, 21, 38) + man(6, 46, 32, 36, 78),
+      // special moves: castling
+      squares(16.5, 0, 31.5) + man(6, 18, 30, 32) + man(4, 49, 32, 27) + sweep('M50 16Q43 4 28 8', 28, 8, 165) ,
+      // two things at once
+      squares(16.5, 0, -1.5) + sweep('M27 26L19 18', 19, 18, 225) + sweep('M39 26L47 18', 47, 18, -45) + man(-4, 10, 11, 21) + man(-5, 56, 11, 21) + man(2, 33, 32, 31),
+      // starting a game
+      dot(33, 28, 19, 'gold') + sparks(33, 28, 21, [-60, -30, 0, 30, 60], 'paper') + p('M-1 37H67V49H-1Z', 'light') + [7, 20, 46, 59].map(x => man(1, x, 36, 20)).join('') + man(1, 33, 25, 26),
+      // finishing: nowhere left to go
+      squares(16.5, 0, -1.5) + line('M12 7H44M12 23.5H66', 'sun', 2.4) + man(4, 8.5, 7, 17) + man(4, 8.5, 24, 17) + man(-6, 55, 8, 18) + man(6, 41.5, 40, 17),
+    ],
+
+    go: () => [
+      // the board and the stones
+      net(12, 9, 0) + [[21, 12], [45, 12], [21, 36], [45, 36]].map(([x, y]) => dot(x, y, 1.5, 'mid')).join('') + stones(6, [[21, 24], [33, 12], [45, 36]], [[33, 24], [45, 24], [21, 36]]),
+      // free sides
+      net(16, 1, 8) + checker(33, 24, 9) + [[33, 8], [33, 40], [17, 24], [49, 24]].map(([x, y]) => dot(x, y, 4.5, 'back') + dot(x, y, 3.4, 'sun')).join(''),
+      // capturing: the stone in the middle is lifted off
+      net(14, 12, 12) + stones(7, [[26, 12], [12, 26], [40, 26], [26, 40]]) + dot(26, 26, 2, 'mid') + `<g stroke-dasharray="1 4.5">${line('M28 24Q36 10 47 10', 'paper', 2.4)}</g>` + checker(55, 11, 7.5, 0),
+      // where you cannot play
+      net(14, 5, 10) + stones(7, [], [[33, 10], [19, 24], [47, 24], [33, 38]]) + line('M29 20L37 28M37 20L29 28', 'sun', 3),
+      // staying alive: two eyes
+      net(11, 0, 2) + stones(5.7, [0, 1, 2, 3, 4].flatMap(i => [0, 1, 2].map(j => [11 + i * 11, 13 + j * 11])).filter(([x, y]) => y !== 24 || (x !== 22 && x !== 44))) + dot(22, 24, 3, 'sun') + dot(44, 24, 3, 'sun'),
+      // joining and cutting
+      net(12, 9, 0) + stones(6, [[9, 24], [21, 24], [45, 24], [57, 24]], [[33, 12], [33, 36]]) + dot(33, 24, 5.2, 'back') + line('M28.8 24A4.2 4.2 0 1 0 37.2 24A4.2 4.2 0 1 0 28.8 24Z', 'sun', 2.2),
+      // taking space: a corner
+      p('M8 9H44V42H8Z', 'gold') + net(11, 8, 9, { left: 8, bottom: 42 }) + line('M8 0V42H66', 'ink', 2) + stones(5.7, [[8, 9], [19, 9], [30, 9], [41, 20], [41, 31], [41, 42], [41, 9]]),
+      // the end of the game: whose is whose
+      box(0, 0, 28, 48, 0, 'mid') + box(38, 0, 28, 48, 0, 'light') + line('M5 4V48M16 4V48M50 4V48M61 4V48M0 4H66M0 14H66M0 24H66M0 34H66M0 44H66', 'back', 1.1) + stones(5.2, [4, 14, 24, 34, 44].map(y => [27.5, y]), [4, 14, 24, 34, 44].map(y => [38.5, y])) + [14, 24, 34].map(y => box(8, y - 2.5, 5, 5, .5, 'ink') + box(53, y - 2.5, 5, 5, .5, 'paper')).join(''),
+    ],
+
+    mahjong: () => [
+      // meet the tiles
+      tile(12, 26, -9, 'd1', 1.02) + tile(54, 26, 9, 'east', 1.02) + tile(33, 23, 0, 'b3', 1.25),
+      // build sets: three in a row
+      p('M-1 38H67V49H-1Z', 'mid') + tile(13, 24, 0, 'd1', 1.1) + tile(33, 24, 0, 'd2', 1.1) + tile(53, 24, 0, 'd3', 1.1),
+      // take a turn: draw one
+      [7, 20, 33].map(x => hidden(x, 6, 0, .72)).join('') + sweep('M47 5Q60 6 57 17', 57, 17, 105, 'paper') + ['b3', 'd2', 'east'].map((f, i) => tile(9 + i * 14, 38, 0, f, .74)).join('') + tile(55, 32, 8, 'd1', .8),
+      // call a discard
+      tile(13, 31, 0, 'red', 1) + tile(32, 31, 0, 'red', 1) + tile(53, 19, 18, 'red', 1) + sparks(53, 19, 16, [-45, -20], 'sun') + sweep('M57 38Q53 45 45 41', 45, 41, 205, 'paper'),
+      // win the round
+      dot(33, 34, 25, 'gold') + sparks(33, 34, 27, [-64, -42, 42, 64], 'paper') + p('M-1 42H67V49H-1Z', 'mid') + tile(10, 34, 0, 'd1', .75) + tile(24.5, 34, 0, 'd2', .75) + tile(39, 34, 0, 'd3', .75) + tile(55.5, 27, 6, 'red', .8),
+      // seats and the deal: the table from above
+      box(11, 2, 44, 44, 3, 'ink') + box(12.5, 3.5, 41, 41, 2, 'green') + [0, 90, 180, 270].map(a => turned(33, 24, a, box(-13, 14.5, 26, 4.5, 1, 'paper'))).join('') + tile(33, 23, 0, 'east', .78) + sweep('M59 34Q64 24 59 14', 59, 14, -112),
+      // score the hand: the counting sticks
+      [[25, 36, -4, 1], [31, 26, 5, 3], [27, 15, -7, 1]].map(([x, y, a, n]) => turned(x, y, a, box(-24, -3.7, 48, 7.4, 3.7, 'ink') + box(-22.8, -2.5, 45.6, 5, 2.5, 'paper') + Array.from({ length: n }, (_, i) => dot((i - (n - 1) / 2) * 6, 0, 1.8, 'sun')).join(''))).join('') + tile(54, 25, 9, 'red', .95),
+      // your first game
+      climb(tile(17, 37, -10, 'd1', .52) + tile(30, 40, 12, 'red', .52)),
+      // at a real table
+      p('M24 13H42L62 38H4Z', 'gold') + line('M33-1V6', 'ink', 1.6) + p('M27 5H39L44 14H22Z', 'ink') + p('M-1 38H67V42H-1Z', 'ink') + p('M-1 42H67V49H-1Z', 'mid') + hidden(20, 31, 0, .52) + hidden(31, 31, 0, .52) + hidden(42, 31, 0, .52) + tile(56, 31, 0, 'east', .52) + p('M4 30H13V35Q13 38 8.5 38T4 35Z', 'paper'),
+    ],
+
+    cribbage: () => [
+      // the race
+      turned(33, 27, -7, box(-40, -14, 80, 28, 2, 'ink') + box(-40, -12.7, 80, 25.4, 1, 'gold') + line('M-40 0H40', 'ink', .9) + [-26, -19, -12, -5, 2, 9, 16, 23].map(x => [-8.5, -4, 4, 8.5].map(y => dot(x, y, 1.3, 'ink')).join('')).join('')) + line('M37 20L39 4', 'ink', 5) + line('M37 20L39 4', 'sun', 2.8) + line('M22 35L23 18', 'ink', 5) + line('M22 35L23 18', 'paper', 2.8),
+      // fifteens
+      card(17, 26, -9, '10', 's', 1.15) + card(49, 26, 9, '5', 'h', 1.15) + dot(33, 12, 9.5, 'ink') + dot(33, 12, 8.2, 'gold') + write(33, 16, 11, '15'),
+      // pairs and runs
+      card(11, 28, -18, '6', 'h', 1) + card(25, 24, -6, '6', 's', 1) + card(40, 24, 6, '7', 'd', 1) + card(55, 28, 18, '8', 'c', 1),
+      // count a hand: four cards and the starter
+      back(33, 14, 0, .8) + card(33, 12, 0, '5', 'd', .8) + card(8.5, 35, -5, '4', 's', .74) + card(24.8, 36, -2, '5', 'h', .74) + card(41.2, 36, 2, '6', 'c', .74) + card(57.5, 35, 5, 'J', 'd', .74),
+      // throwing to the crib
+      back(24, 16, -16, .92) + back(43, 13, 14, .92) + box(9, 27, 48, 30, 2, 'ink') + box(10.3, 28.3, 45.4, 30, 1, 'gold') + box(10.3, 28.3, 45.4, 5, 1, 'sun') + sparks(33, 40, 34, [-46, 46], 'paper'),
+      // playing to 31: each card climbs
+      `<g stroke-dasharray="3 4">${line('M-2 6H40', 'sun', 2.2)}</g>` + card(9, 45, 0, '9', 'c', .8) + card(23, 38, 0, '10', 'h', .8) + card(37, 31, 0, '4', 's', .8) + card(54, 21, 0, '8', 'd', .95) + write(14, 21, 14, '31'),
+      // your first game
+      climb(card(16, 38, -12, 'J', 'h', .5) + card(28, 40, 10, '5', 's', .5)),
+    ],
+
+    hanafuda: () => [
+      // flowers and months
+      flower(12.5, 26, -8, 'cherry', .95) + flower(53.5, 26, 8, 'maple', .95) + flower(33, 24, 0, 'iris', 1.12),
+      // taking cards: one month matches
+      flower(21, 27, -6, 'plum', 1.05) + flower(40, 25, 10, 'plum', 1.05) + sparks(39, 25, 17, [58, 82, 106], 'paper'),
+      // four kinds of card
+      ['moon', 'bird', 'ribbon', 'pine'].map((k, i) => flower(9 + i * 16, i % 2 ? 29 : 19, 0, k, .76)).join(''),
+      // making a set
+      flower(19, 25, -7, 'moon', 1.22) + flower(47, 25, 7, 'cup', 1.22),
+      // koi-koi: the carp jumps
+      dot(52, 12, 7, 'gold') + p('M13 36Q10 12 33 7Q45 5 51 14Q43 14 38 20Q30 28 25 36Z', 'ink') + p('M14.5 35Q12 14 33 8.7Q43 7 48.5 13Q41 14 36.5 19Q29 27 24 35Z', 'paper') + p('M19 17Q25 11 32 9L34 15Q27 20 24 25ZM15 28L23 29L22 35H14.8Z', 'sun') + p('M28 9Q26 1 36 2Q38 5 38 8Z', 'sun') + p('M32 23Q40 24 41 31Q33 31 28 28Z', 'sun') + dot(43, 11.5, 1.3, 'ink') + dot(8, 28, 1.8, 'paper') + dot(4, 21, 1.3, 'paper') + dot(33, 33, 1.5, 'paper') + p('M-1 36Q8 31 17 35T35 36T53 36T71 36V49H-1Z', 'mid') + line('M4 43Q11 39 18 43M40 43Q47 39 54 43', 'light', 1.6),
+      // your first game
+      climb(flower(16, 37, -12, 'moon', .5) + flower(28, 39, 10, 'cherry', .5)),
+    ],
+
+    durak: () => [
+      // cards and trumps: the card turned up under the deck
+      card(44, 25, 90, 'K', 'h', 1.1) + back(20, 26, 0, 1.2) + back(18, 24, 0, 1.2),
+      // beating a card
+      card(26, 27, -8, '8', 'c', 1.15) + card(42, 23, 14, 'Q', 'c', 1.15),
+      // attacking
+      line('M3 14H17M0 24H13M4 34H15', 'paper', 2.4) + card(33, 25, 12, '6', 's', 1.15) + card(53, 26, 18, '6', 'd', 1.0),
+      // taking the cards
+      card(13, 18, -16, '8', 's', .85) + card(32, 14, 4, '10', 's', .85) + card(50, 18, 15, '10', 'h', .85) + sweep('M58 30Q52 43 33 43', 33, 43, 180, 'sun', 3) + sweep('M8 30Q12 38 20 41', 20, 41, 25, 'sun', 3),
+      // drawing
+      back(17, 25, 0, 1.12) + back(15, 23, 0, 1.12) + sweep('M30 9Q43 3 50 12', 50, 12, 55, 'paper') + card(48, 32, 10, '9', 'd', 1),
+      // the end: somebody is the fool
+      p('M17 38Q17 24 6 23Q2 24 3 30Q-1 14 13 12Q24 12 28 22Q28 8 36 4Q40 2 44 7Q36 10 39 22Q44 12 54 13Q66 16 62 31Q62 24 58 24Q49 25 49 38Z', 'ink') + p('M18.5 36Q18 23 7 21.5Q9 14 14 13.5Q23 14 27 25L28 36Z', 'sun') + p('M28.8 36L29 24Q29 10 36 5.5Q39 4 41.5 6.8Q35 11 38 24L38 36Z', 'gold') + p('M38.8 36L39.5 25Q44 14 53 14.5Q60 15.5 61 23Q48 22 47.5 36Z', 'sun') + box(15, 34, 36, 7, 2, 'ink') + box(16.3, 35.3, 33.4, 4.4, 1, 'paper') + [[4, 31], [44, 9], [62, 32]].map(([x, y]) => dot(x, y, 3.6, 'ink') + dot(x, y, 2.5, 'gold')).join(''),
+      // passing it back
+      card(22, 25, -5, '7', 'h', .95) + card(44, 25, 5, '7', 'c', .95) + sweep('M12 7Q33-4 53 6', 53, 6, 25) + sweep('M54 42Q33 53 13 43', 13, 43, 207),
+      // what to save
+      card(25, 24, -8, 'A', 'h', 1.25) + line('M42 27V21A7 7 0 0 1 56 21V27', 'ink', 5) + line('M42 27V21A7 7 0 0 1 56 21V27', 'paper', 2.4) + box(37, 25, 24, 19, 3, 'ink') + box(38.3, 26.3, 21.4, 16.4, 2, 'gold') + dot(49, 32.5, 2.5, 'ink') + line('M49 33V38', 'ink', 2.2),
+      // your first game
+      climb(card(16, 38, -12, '6', 'd', .5) + card(28, 40, 10, 'A', 's', .5)),
+      // more than two players
+      `<ellipse cx="33" cy="24" rx="21" ry="15" style="fill:var(--l-ink)"/><ellipse cx="33" cy="24" rx="19.7" ry="13.7" style="fill:var(--l-green)"/>` + [[33, 43, 0], [8, 22, 90], [33, 4, 0], [58, 22, 90]].map(([x, y, a]) => turned(x, y, a, back(-6, 0, -14, .5) + back(6, 0, 14, .5) + back(0, -1, 0, .5))).join('') + card(33, 24, 6, '9', 'h', .62),
+      // the six of trumps
+      card(46, 25, -90, 'A', 'd', .95) + back(58, 25, 0, .95) + card(16, 25, -6, '6', 'd', 1.1) + sweep('M27 9Q34 3 42 9', 42, 9, 45) + sweep('M42 40Q35 47 28 41', 28, 41, 215),
+      // two against two
+      person(9, 14, 'ink') + person(20, 27, 'ink') + person(57, 14, 'sun') + person(46, 27, 'sun') + card(33, 14, 0, '7', 's', .7),
+    ],
+  };
+  const made = {}; // each game's pictures are made once, when its list is first shown
+  const all = game => made[game] || (made[game] = ALL[game] ? ALL[game]() : []);
+  const picture = (game, i) => all(game)[i] ? `<svg viewBox="0 0 66 48" aria-hidden="true"><rect width="66" height="48" style="fill:var(--l-back)"/>${all(game)[i]}</svg>` : '';
+  return { draw: picture, count: game => all(game).length };
+})();
+if (typeof module !== 'undefined') module.exports = lessonArt;

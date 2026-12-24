@@ -63,8 +63,20 @@ const learn = {
           <button type="button" class="lk-btn ${waiting() ? '' : 'primary'}" data-go="next">${waiting() ? 'Skip' : last ? (at === total - 1 || at === basics - 1 ? 'Finish' : 'Next lesson') : 'Next'}</button></div>`;
     }
 
+    // The number of a lesson, or a tick, and its picture where it has one (js/lesson-art.js)
+    const drawing = i => typeof lessonArt === 'undefined' ? '' : lessonArt.draw(game.key.replace('ts-learn-', ''), i);
+    const number = i => {
+      const n = `<span class="n">${done.has(i) ? '✓' : i + 1}</span>`, art = drawing(i);
+      return art ? `${n}<span class="ln-pic${done.has(i) && i !== fresh ? ' done' : ''}">${art}</span>` : n;
+    };
+    let fresh = null; // the lesson just finished: its picture fills with colour while you look
+
     function list() {
-      $('lessons').innerHTML = game.lessons.map((l, i) => `${i === basics ? '<li class="ln-later">When you have played a few games</li>' : ''}<li><button type="button" data-lesson="${i}" ${i === at && !rest ? 'aria-current="step"' : ''}><span class="n">${done.has(i) ? '✓' : i + 1}</span>${l.title}</button></li>`).join('');
+      $('lessons').innerHTML = game.lessons.map((l, i) => `${i === basics ? '<li class="ln-later">When you have played a few games</li>' : ''}<li><button type="button" data-lesson="${i}" ${i === at && !rest ? 'aria-current="step"' : ''}>${number(i)}<span>${l.title}</span></button></li>`).join('');
+      if (fresh === null) return;
+      const pic = $('lessons').querySelector(`[data-lesson="${fresh}"] .ln-pic`);
+      fresh = null;
+      if (pic) { pic.getBoundingClientRect(); pic.classList.add('done'); }
     }
 
     const go = {
@@ -73,7 +85,7 @@ const learn = {
         const last = step === game.lessons[at].steps.length - 1;
         if (typeof counting !== 'undefined') counting.lesson(at + 1, game.lessons[at].title, last);
         if (!last) step++;
-        else { done.add(at); at++; step = 0; rest = at === basics && at < total; }
+        else { if (!done.has(at)) fresh = at; done.add(at); at++; step = 0; rest = at === basics && at < total; }
         show();
       },
       on() { rest = false; show(); },
