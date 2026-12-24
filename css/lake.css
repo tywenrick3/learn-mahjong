@@ -143,15 +143,16 @@ option { color: #22304a; background: #f5eedf; } /* where the browser draws the l
   .lk-tabs a, .lk-tabs button { padding: 6px 14px; }
   .lk-light { order: 2; }
 }
-/* on a phone, either way up, the light picker is a small half-lit sun */
-@media (max-width: 600px), (max-height: 480px) {
+/* on a phone, either way up, or a tablet held upright, the light picker is a small half-lit sun */
+@media (max-width: 980px), (max-height: 480px) {
   .lk-light { position: relative; }
   .lk-light label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .lk-light select { overflow: hidden; width: 44px; min-width: 0; min-height: 36px; padding: 0; border: 0; background: none; color: transparent; cursor: pointer; } /* hidden: in Safari the unseen words would make the page wider than the phone */
   .lk-light::after { content: ''; position: absolute; box-sizing: border-box; left: 8px; top: calc(50% - 14px); width: 28px; height: 28px; border: 2px solid var(--text); border-radius: 50%; background: linear-gradient(90deg, var(--text) 50%, transparent 50%); pointer-events: none; }
 }
 @media (max-width: 380px) { .lk-brand { font-size: 1.3rem; } }
-@media (max-width: 600px), (max-height: 480px) {
+@media (min-width: 601px) and (max-width: 760px) and (min-height: 481px) { .lk-bar { column-gap: 14px; } .lk-tabs a, .lk-tabs button { padding: 6px 13px; } }
+@media (max-width: 760px), (max-height: 480px) {
   .lk-you { order: 2; min-height: 36px; margin-left: -10px; }
   .lk-you .pic { box-sizing: border-box; width: 28px; height: 28px; } /* the same size as the light beside it */
   .lk-you.waiting::after { right: 4px; }

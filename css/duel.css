@@ -28,8 +28,6 @@ button.card { cursor: pointer; touch-action: manipulation; }
 #coach .dl-buttons { margin-top: 14px; }
 #coach .verdict { display: inline-block; min-width: 1.6em; margin-right: 8px; padding: 0 6px; text-align: center; font: 700 1rem/1.6 var(--body); color: var(--paper); background: #22304a; border-radius: var(--round); }
 #coach p + p { margin-top: 8px; }
-.dl-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: start; }
-.dl-settings label { max-width: 100%; display: flex; align-items: center; gap: 10px; min-height: 32px; }
 body:not(.with-friend) .friends, .inviting :is(.friends, [data-do="giveUp"]), .with-friend .solo { display: none; } /* nothing to leave or give up before a friend has sat down */
 
 #over:empty, #invite:empty { display: none; }

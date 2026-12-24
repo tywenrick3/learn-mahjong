@@ -79,10 +79,8 @@
     key: 'ts-learn-chess', lessons: LESSONS,
     draw(step, say) {
       const s = step || LESSONS[0].steps[0], p = new board.Position(s.fen);
-      // on a small screen the answer may be below the fold: bring it up, and keep the board in sight
-      const tell = kind => text => { say[kind](text); const b = document.querySelector('.ln-buttons'); if (b.getBoundingClientRect().bottom > innerHeight) b.scrollIntoView({ block: 'end', behavior: calm ? 'auto' : 'smooth' }); };
       const first = p.squares().findIndex(n => n > 0);
-      now = { step: step || { fen: s.fen }, p, on: new Map(draw.plain(p.squares())), found: [], held: null, last: [], done: false, say: { right: tell('right'), wrong: tell('wrong'), hint: tell('hint') }, spot: first < 0 ? 35 : first };
+      now = { step: step || { fen: s.fen }, p, on: new Map(draw.plain(p.squares())), found: [], held: null, last: [], done: false, say, spot: first < 0 ? 35 : first };
       show(false);
     },
     ready: { title: 'You are ready to play', text: 'Play the computer with the coach beside you. You will lose some pieces, and you can take any move back.', links: [['Play a game', './']] },

@@ -35,7 +35,7 @@ const review = {
     lake.picker($('light'));
     const saved = store.get('ts-chess-finished');
     this.games = (Array.isArray(saved) ? saved : []).filter(s => analysis.replay(s)).reverse();
-    $('games').innerHTML = this.games.map((s, i) => `<option value="${i}">${day(s.when)}, ${s.result.winner === null ? 'drew with' : s.result.winner === s.me ? 'beat' : 'lost to'} ${safe(s.friend || 'the computer')}</option>`).join('');
+    $('games').innerHTML = card.games(this.games, s => s.result.winner === null ? 'drew' : s.result.winner === s.me ? 'won' : 'lost');
     $('games').addEventListener('change', () => { this.queue = null; this.wants = false; this.open(this.games[$('games').value]); });
     document.addEventListener('click', e => {
       const b = e.target.closest('[data-do], [data-tap]');
@@ -56,7 +56,7 @@ const review = {
     else {
       this.wants = asked.has('practice') && this.games.length > 0; // start practising once a game has been read
       this.open(this.games.find(s => s.when === wanted) || this.games[0]);
-      if (this.wants && this.turns.length) { this.wants = false; $('panel').insertAdjacentHTML('afterbegin', '<p>There are no mistakes left to practise just now. New ones come from the games you review here.</p>'); }
+      if (this.wants && this.turns.length) { this.wants = false; $('panel').insertAdjacentHTML('afterbegin', '<p>There are no mistakes left to practice just now. New ones come from the games you review here.</p>'); }
     }
   },
 
@@ -213,7 +213,8 @@ const review = {
     $('status').textContent = a ? (a.m ? this.verdict(a) : `${this.number(at)}: ${shown === 'best' ? `the better move was ${this.san(at, t.best)}` : `you played ${this.san(at)}`}.${this.seen.has(at) || shown ? '' : ' Can you find a better move?'}`)
       : at === null ? (winner === null ? `A draw after ${turns}.` : `${won ? 'You' : this.them(true)} won ${why === 'resign' ? `after ${turns}, when ${won ? this.them() : 'you'} gave up` : `by checkmate in ${turns}`}.`)
       : `${this.number(at)}: ${this.mine(at) ? 'you' : this.them()} played ${this.san(at)}.`;
-    $('actions').innerHTML = this.queue ? btn('stop', 'Stop practising') : at === null ? btn('next', 'Step through every move') : btn('back', 'Previous move', false, !at) + btn('next', 'Next move', false, at === total - 1) + btn('overview', 'Summary');
+    $('actions').innerHTML = this.queue ? btn('stop', 'Stop practicing') : card.steps(at, 'move', at, at !== total - 1);
+    if (this.queue) document.body.classList.add('rv-moving');
   },
   // Said beside the board too: on a phone the panel is out of sight below it
   verdict(a) { return a.failed ? '' : a.busy ? 'Checking your move…' : a.grade === 'best' ? 'You found it.' : !analysis.bad(a) ? 'That works too.' : a.m === this.turns[this.at].m ? 'That is the move you played.' : a.cost < this.turns[this.at].cost * .6 ? 'Better, but not there yet.' : 'Not that one.'; },

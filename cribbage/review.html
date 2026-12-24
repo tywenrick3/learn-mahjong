@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="../css/lake.css">
   <link rel="stylesheet" href="../css/duel.css">
   <link rel="stylesheet" href="css/cribbage.css">
+  <link rel="stylesheet" href="../css/controls.css">
   <link rel="stylesheet" href="../css/review.css">
   <script src="../js/lake.js"></script>
   <script src="../js/pictures.js"></script>
@@ -23,7 +24,7 @@
     <a class="lk-brand" href="../">Table Sense</a>
     <span class="lk-game">Cribbage</span>
     <nav class="lk-tabs" aria-label="Cribbage"><a href="learn.html">Learn</a><a href="./">Play</a><a href="history.html">History</a></nav>
-    <a class="lk-btn rv-done" href="./">Done</a>
+    <a class="lk-btn rv-done" href="./">Play</a>
     <div class="lk-light" id="light"></div>
   </header>
   <main class="dl-main rv-cards rv-crib">
@@ -33,10 +34,12 @@
       <div class="dl-foot"><p id="status" role="status"></p><div class="dl-buttons" id="actions"></div></div>
     </section>
     <aside class="dl-side">
+      <label class="ctl-row" id="pick">Past games <select id="games"></select></label>
       <section class="lk-paper" id="panel" aria-live="polite"></section>
-      <div class="dl-settings">
-        <label id="pick">Game <select id="games"></select></label>
-        <a class="lk-btn rv-back" href="./">Back to playing</a>
+      <div class="ctl rv-ctl">
+        <div class="ctl-list">
+          <a class="ctl-line" href="./">Back to playing</a>
+        </div>
       </div>
     </aside>
   </main>

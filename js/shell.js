@@ -371,7 +371,10 @@ const shell = {
         ${(closed || (duel.net && mine)) && !r.more && !add ? '' : `<div class="dl-buttons">${closed || (duel.net && mine) ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>'}${add}${r.more || ''}</div>`}</div>`;
       this.sing(v);
     }
-    if ($('over').innerHTML !== html && this.overHtml !== html) $('over').innerHTML = html;
+    if ($('over').innerHTML !== html && this.overHtml !== html) {
+      $('over').innerHTML = html;
+      if (html && this.overHtml !== undefined) $('over').scrollIntoView({ block: 'nearest', behavior: lake.calm.matches ? 'auto' : 'smooth' }); // a small screen may end above its buttons
+    }
     this.overHtml = html;
   },
   // The last moment of a game. The table stays as it is until it is over.

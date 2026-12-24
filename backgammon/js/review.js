@@ -51,10 +51,7 @@ const review = {
     lake.picker($('light'));
     const saved = store.get('ts-bg-finished');
     this.games = (Array.isArray(saved) ? saved : []).filter(s => s && s.game).reverse();
-    $('games').innerHTML = this.games.map((s, i) => {
-      const r = s.game.result, won = r && r.winner === (s.me || 0);
-      return `<option value="${i}">${new Date(s.when).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${won ? 'beat' : 'lost to'} ${safe(s.friend || 'the computer')}</option>`;
-    }).join('');
+    $('games').innerHTML = card.games(this.games, s => s.game.result && s.game.result.winner === (s.me || 0) ? 'won' : 'lost');
     $('games').addEventListener('change', () => this.open(this.games[$('games').value]));
     document.addEventListener('click', e => {
       const b = e.target.closest('[data-do]');
@@ -92,7 +89,7 @@ const review = {
     $('pick').hidden = !this.games.length;
     if (!game) {
       $('board').innerHTML = board.draw({ position: START_POSITION, off: [0, 0], sources: [], targets: [] });
-      if (item) $('panel').innerHTML = '<h2>This game cannot be opened</h2><p>Its saved copy is damaged. Pick another game below.</p>';
+      if (item) $('panel').innerHTML = '<h2>This game cannot be opened</h2><p>Its saved copy is damaged. Pick another under Past games.</p>';
       $('status').textContent = $('actions').innerHTML = '';
       this.drawGraph();
       return;
@@ -320,7 +317,7 @@ const review = {
   },
 
   drawFoot() {
-    const steps = () => btn('back', this.stop(this.at) && !this.cubing ? 'Back to the double' : 'Previous turn', false, !this.before()) + btn('next', this.after() && this.after()[1] ? 'Next: a double' : 'Next turn', false, !this.after()) + btn('overview', 'Summary');
+    const steps = () => card.steps(this.at, 'turn', this.before() && (this.stop(this.at) && !this.cubing ? 'Back to the double' : true), this.after() && (this.after()[1] ? 'Next: a double' : true));
     if (this.cubing) { $('status').textContent = this.doubleLine(); $('actions').innerHTML = steps(); return; }
     const { record, result } = this.game, { at, attempt: a, shown } = this, t = record[at], won = result.winner === this.me;
     const who = at === null ? '' : this.mine(at) ? 'You' : this.them(true), rolled = at === null ? '' : `${who} rolled ${t.dice.join('-')}`;
@@ -328,7 +325,7 @@ const review = {
       : a && a.done ? this.verdict(a)
       : shown === 'best' ? `${rolled}. The better move was ${move(this.best(at), t.before)}.`
       : `${rolled} and ${t.steps.length ? `played ${move(this.steps(t), this.view(t, 'before'))}` : 'could not move'}.${a && !shown && !this.seen.has(at) ? ' Can you find a better move?' : ''}`;
-    $('actions').innerHTML = at === null ? btn('next', 'Step through every turn') : steps();
+    $('actions').innerHTML = steps();
   },
   // Said beside the board too: on a phone the panel is out of sight below it
   verdict(a) { const t = this.turns[this.at]; return a.failed ? '' : a.busy ? 'Checking your move…' : a.grade === 'best' ? 'You found it.' : !analysis.bad(a) ? 'That works too.' : same(a.game.position, this.game.record[this.at].after) ? 'That is the move you played.' : a.cost < t.cost * .6 ? 'Better, but not there yet.' : 'Not that one.'; },

@@ -25,11 +25,11 @@
 
 .rv-path { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 12px 0 0; padding-top: 10px; border-top: 2px solid var(--line); }
 .rv-path dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-#pick[hidden] { display: none; }
+#pick { white-space: nowrap; font-weight: 700; border: 0; min-height: 44px; margin-bottom: -8px; } #pick select { flex: 0 1 215px; } .rv-ctl [hidden], #pick[hidden], .rv-short { display: none; }
 
 /* no games yet */
 .rv-empty #graph { cursor: default; pointer-events: none; }
-.rv-empty .dl-settings { display: none; }
+.rv-empty .rv-ctl { display: none; }
 .rv-empty #panel .dl-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 @media (max-width: 980px) and (min-height: 481px) { .rv-empty .dl-side { order: -1; } .rv-empty .dl-main { padding-top: 14px; } }
 
@@ -54,29 +54,39 @@ a.rv-done { display: none; }
 /* one column: the board, then the card, both on the screen at once. The rest comes below */
 @media (max-width: 980px) and (min-height: 481px), (max-height: 480px) and (min-width: 561px) {
   .rv-cards .dl-table, .rv-cards .dl-side { display: contents; }
-  .rv-cards .dl-foot { order: 1; color: var(--text); min-height: 0; } .rv-cards .dl-settings { order: 2; }
+  .rv-cards .dl-foot { order: 1; color: var(--text); min-height: 0; } .rv-cards .rv-ctl { order: 2; } .rv-cards #pick { order: -1; margin: 0; }
+  .rv-long { display: none; } .rv-short { display: inline; }
+  /* the buttons that step through the game stay at the edge of the screen */
+  .rv-cards #actions { position: fixed; z-index: 6; right: 0; bottom: 0; left: 0; flex-wrap: nowrap; justify-content: center; padding: 8px 14px; background: var(--page); border-top: 1.5px solid var(--line); }
+  .rv-cards #actions:empty { display: none; }
+  .rv-cards #actions .lk-btn { flex: 1 1 auto; max-width: 260px; padding: 8px 6px; white-space: nowrap; }
 }
 @media (max-height: 480px) and (min-width: 561px) {
-  .rv-cards.dl-main { grid-template-rows: auto auto auto 1fr; }
-  .rv-cards #table { grid-area: 1 / 1 / 5; }
-  .rv-cards :is(#graph, #panel, .dl-foot, .dl-settings) { grid-column: 2; }
+  .rv-cards.dl-main { --col: clamp(232px, 38vw, 320px); grid-template-columns: minmax(0, 1fr) var(--col); grid-template-rows: auto auto auto auto 1fr; padding-bottom: 76px; }
+  .rv-moving #pick { display: none; }
+  .rv-cards #table { grid-area: 1 / 1 / 6; }
+  .rv-cards :is(#pick, #graph, #panel, .dl-foot, .rv-ctl) { grid-column: 2; }
+  .rv-cards #actions { left: auto; right: 14px; width: var(--col); padding: 6px 0; gap: 6px; } .rv-cards #actions .lk-btn { font-size: .92rem; }
+  .rv-cards :is(.ch-room, .go-room) { display: block; } .rv-cards :is(.ch-who, .go-who) { display: none; }
+  .rv-cards :is(.ch-board, .go-board) { width: min(100%, 100svh - 58px); margin: 0 auto; }
   .rv-cards #graph { height: 48px; } .rv-cards #panel { padding: 8px 12px; line-height: 1.35; } .rv-cards #panel h2 { font-size: 1.05rem; }
   .rv-cards .rv-top, .rv-cards .rv-two { margin-bottom: 6px; } .rv-cards .rv-two { gap: 6px; } .rv-two em { display: none; } /* the colours and the words below say which is which */
   .rv-cards .rv-step { width: 36px; } .rv-cards .rv-top { gap: 5px; } .rv-cards .rv-two button { min-height: 0; padding: 4px 8px; font-size: .92rem; }
   .rv-cards .dl-foot { padding-top: 12px; }
 }
 @media (max-width: 980px) and (min-height: 481px) {
-  .rv-cards.dl-main { gap: 0; }
+  .rv-cards.dl-main { gap: 0; padding-bottom: 84px; }
   .rv-cards #graph { height: clamp(60px, 9svh, 110px); }
   .rv-cards #table { background: var(--water); color: var(--on-water); padding: 10px 14px 4px; }
   .rv-cards :is(.ch-room, .go-room) { display: block; }
   .rv-cards :is(.ch-who, .go-who) { display: none; }
   .rv-cards :is(.ch-board, .go-board) { width: min(100%, max(250px, 100svh - var(--under))); min-width: 0; margin-inline: auto; }
-  .rv-chess { --under: calc(312px + clamp(60px, 9svh, 110px)); } .rv-go { --under: calc(286px + clamp(60px, 9svh, 110px)); }
+  .rv-chess, .rv-go { --under: calc(460px + clamp(60px, 9svh, 110px)); }
   .rv-cards #panel { border-radius: 0; }
-  .rv-cards .dl-foot { padding: 14px 20px; } .rv-cards .dl-settings { padding: 6px 20px 20px; }
+  .rv-cards .dl-foot { padding: 14px 20px; } .rv-cards .rv-ctl { padding: 0 20px; } .rv-cards #pick { padding: 0 20px 10px; justify-content: start; }
 }
-@media (min-width: 601px) and (max-width: 980px) and (min-height: 481px) { .rv-chess { --under: calc(344px + clamp(60px, 9svh, 110px)); } .rv-go { --under: calc(334px + clamp(60px, 9svh, 110px)); } }
+@media (min-width: 981px) and (max-width: 1100px) and (min-height: 481px) and (max-height: 840px) { .rv-chess .ch-room, .rv-go .go-room { --rest: 376px; } } /* a tablet on its side: the buttons stay on the screen */
+@media (max-width: 600px) and (min-height: 481px) and (max-height: 599px) { .rv-moving .rv-cards #graph { height: 0; overflow: hidden; } } /* the smallest iPhone, with Safari's bars showing */
 @media (max-height: 330px) and (min-width: 561px) { .rv-cards #graph { display: none; } } /* Safari with its bars showing: the words matter more */
 @media (max-width: 600px) and (min-height: 481px) {
   body:not(.rv-empty) :is(.lk-tabs, .rv-back) { display: none; }
@@ -84,9 +94,10 @@ a.rv-done { display: none; }
   body:not(.rv-empty) .rv-done + .lk-light { margin-left: 0; }
   body:not(.rv-empty) .lk-bar { flex-wrap: nowrap; gap: 8px; }
   .rv-cards #panel { padding: 10px 14px 12px; line-height: 1.4; }
-  .rv-chess #table { padding-bottom: 9px; } .rv-chess { --under: calc(317px + clamp(60px, 9svh, 110px)); }
+  .rv-chess #table { padding-bottom: 9px; } .rv-chess { --under: calc(353px + clamp(60px, 9svh, 110px)); } .rv-go { --under: calc(322px + clamp(60px, 9svh, 110px)); }
+  .rv-cards #actions { padding: 6px 14px; } .rv-cards #actions .lk-btn { min-height: 42px; }
   .rv-top { margin-bottom: 8px; } .rv-two { margin-bottom: 8px; } .rv-two button { min-height: 76px; padding: 4px 10px; line-height: 1.25; }
-  .rv-cards .dl-foot { padding: 14px; } .rv-cards .dl-settings { padding: 0 14px 14px; }
+  .rv-cards .dl-foot { padding: 14px; } .rv-cards .rv-ctl { padding: 0 14px; } .rv-cards #pick { padding: 0 14px 8px; justify-content: space-between; } .rv-moving #pick { display: none; }
 }
 
 /* backgammon: the board is wide, so the width follows the height that is left */
@@ -94,7 +105,7 @@ a.rv-done { display: none; }
 .rv-bg #carry { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .rv-bg .rv-two b { align-items: flex-start; font-size: 1.05rem; line-height: 1.25; } .rv-bg .rv-two b svg { margin-top: 6px; }
 .rv-bg #panel :is(i, u) { font-style: normal; text-decoration: none; } .rv-bg #panel u, .rv-bg .rv-worst .cost { white-space: nowrap; }
-.rv-sum { display: grid; } .rv-bg .rv-sum p { margin: 0; } .rv-bg .rv-sum .rv-note { margin-top: 12px; }
+.rv-sum, .rv-worst { grid-template-columns: minmax(0, 1fr); } .rv-sum { display: grid; } .rv-bg .rv-sum p { margin: 0; } .rv-bg .rv-sum .rv-note { margin-top: 12px; }
 .rv-note { font-size: .95rem; color: var(--muted); margin-top: 12px; }
 @media (min-width: 981px) and (min-height: 481px) { .rv-bg.dl-main { grid-template-columns: minmax(0, max(560px, calc((100svh - 245px) * 1.21))) 320px; justify-content: center; } }
 @media (max-width: 980px) and (min-height: 481px) {
@@ -103,9 +114,11 @@ a.rv-done { display: none; }
   .rv-bg { --under: calc(330px + clamp(60px, 9svh, 110px)); }
 }
 @media (max-height: 480px) and (min-width: 561px) {
-  .rv-bg.dl-main { grid-template-columns: min((100svh - 42px) * 1.5, 66vw) minmax(0, 1fr); }
+  .rv-bg.dl-main { --col: max(232px, 100vw - 28px - min((100svh - 42px) * 1.5, 58vw)); }
+  .rv-bg .rv-worst .cost { white-space: normal; }
   .rv-bg #table { overflow: hidden; } .rv-bg .rv-two b { font-size: .92rem; } .rv-bg .rv-two b svg { margin-top: 4px; }
 }
+@media (max-height: 480px) and (min-width: 561px) { .rv-crib .cb-them { display: none; } } /* their cards say nothing, and cover their name */
 @media (max-width: 600px), (max-height: 480px) { .rv-sum :is(.rv-bars, .rv-note) { order: 1; } } /* on a phone the way in comes first */
 @media (max-width: 380px) { body:not(.rv-empty):has(.rv-cards) .lk-brand { font-size: 1.2rem; } }
 @media (max-width: 340px) { body:not(.rv-empty):has(.rv-cards) .lk-game { display: none; } }

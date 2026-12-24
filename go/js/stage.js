@@ -68,9 +68,7 @@
     key: 'ts-learn-go', lessons: LESSONS,
     draw(step, say) {
       const s = step || LESSONS[LESSONS.length - 1].steps.slice(-1)[0], rows = s.board.split(' '), size = rows.length;
-      // on a small screen the answer may be below the fold: bring it up, and keep the board in sight
-      const tell = kind => text => { say[kind](text); const b = document.querySelector('.ln-buttons'); if (b.getBoundingClientRect().bottom > innerHeight) b.scrollIntoView({ block: 'end', behavior: calm ? 'auto' : 'smooth' }); };
-      now = { step: step || { board: s.board }, size, board: rows.join('').split('').map(c => '.XO'.indexOf(c)), found: [], done: false, moved: false, say: { right: tell('right'), wrong: tell('wrong'), hint: tell('hint') }, spot: Math.floor(size * size / 2) };
+      now = { step: step || { board: s.board }, size, board: rows.join('').split('').map(c => '.XO'.indexOf(c)), found: [], done: false, moved: false, say, spot: Math.floor(size * size / 2) };
       show();
     },
     ready: { title: 'You are ready to play', text: 'Your first game is on the 9x9 board against the computer, with the coach beside you. You will lose some stones, and you can take any move back.', links: [['Play a game', './']] },

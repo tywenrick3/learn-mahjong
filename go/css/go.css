@@ -79,7 +79,7 @@
 .gl-stage #table { padding: 14px 22px 24px; }
 .gl-stage .go-board { width: min(100%, clamp(280px, calc(100svh - 230px), 620px)); margin: 0 auto; }
 @media (max-width: 980px) { .gl-stage .go-board { width: min(100%, clamp(250px, 52svh, 520px)); min-width: 0; } }
-@media (max-width: 600px) { .gl-stage .dl-scene { height: 40px; } .gl-stage #table { padding: 4px 14px 6px; } .gl-stage .go-board { width: min(100%, clamp(250px, 44svh, 420px)); } .ln-buttons { scroll-margin-bottom: 16px; } }
+@media (max-width: 600px) { .gl-stage .dl-scene { height: 24px; } .gl-stage #table { padding: 2px 14px 4px; } .gl-stage .go-board { width: min(100%, clamp(236px, 37svh, 420px)); } }
 @media (max-height: 480px) and (min-width: 561px) {
   .gl-stage #table { height: auto; position: static; }
   .gl-stage .go-board { width: min(100%, calc(100svh - 62px)); }

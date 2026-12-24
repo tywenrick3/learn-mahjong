@@ -34,7 +34,7 @@ const review = {
     lake.picker($('light'));
     const saved = store.get('ts-go-finished');
     this.games = (Array.isArray(saved) ? saved : []).filter(s => s && s.result && analysis.replay(s)).reverse();
-    $('games').innerHTML = this.games.map((s, i) => `<option value="${i}">${new Date(s.when).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${s.result.winner === s.me ? 'beat' : 'lost to'} ${safe(s.friend || 'the computer')}</option>`).join('');
+    $('games').innerHTML = card.games(this.games, s => s.result.winner === s.me ? 'won' : 'lost');
     $('games').addEventListener('change', () => this.open(this.games[$('games').value]));
     $('land').addEventListener('change', () => this.render());
     document.addEventListener('click', e => {
@@ -202,7 +202,7 @@ const review = {
     $('status').textContent = a ? (a.p !== null ? this.verdict(a) : this.prompt(a) || `Move ${at + 1}: ${shown === 'best' ? (t.best < 0 ? 'the better choice was to pass' : `the better move was ${go.name(t.best, size)}`) : `you ${p < 0 ? 'passed' : `played ${go.name(p, size)}`}`}.${this.seen.has(at) || shown ? '' : ' Can you find a better one?'}`)
       : at === null ? `${won ? 'You' : this.them(true)} won ${r.why === 'resign' ? `after ${count(total, 'move')}, when ${won ? this.them() : 'you'} gave up` : `by ${half(r.by)} points, in ${count(total, 'move')}`}.`
       : `Move ${at + 1}: ${this.mine(at) ? 'you' : this.them()} ${p < 0 ? 'passed' : `played ${go.name(p, size)}`}.`;
-    $('actions').innerHTML = at === null ? btn('next', 'Step through every move') : btn('back', 'Previous move', false, !at) + btn('next', 'Next move', false, at === total - 1) + btn('overview', 'Summary');
+    $('actions').innerHTML = card.steps(at, 'move', at, at !== total - 1);
   },
   prompt(a) { return a.note || (a.held !== null ? `Tap ${go.name(a.held, this.item.size)} again to place your stone.` : ''); },
 

@@ -79,7 +79,7 @@
 .cl-stage #table { padding: 18px 22px 24px; }
 .cl-stage .ch-board { width: min(100%, clamp(280px, calc(100svh - 230px), 620px)); min-width: 0; margin: 0 auto; }
 @media (max-width: 980px) { .cl-stage .ch-board { width: min(100%, clamp(250px, 52svh, 520px)); } }
-@media (max-width: 600px) { .cl-stage .dl-scene { height: 40px; } .cl-stage #table { padding: 8px 14px; } .cl-stage .ch-board { width: min(100%, clamp(250px, 44svh, 420px)); margin-bottom: 10px; } .ln-buttons { scroll-margin-bottom: 16px; } }
+@media (max-width: 600px) { .cl-stage .dl-scene { height: 24px; } .cl-stage #table { padding: 6px 14px 4px; } .cl-stage .ch-board { width: min(100%, clamp(236px, 37svh, 420px)); margin-bottom: 10px; } }
 @media (max-height: 480px) and (min-width: 561px) {
   .cl-stage #table { height: auto; position: static; }
   .cl-stage .ch-board { width: min(100%, calc(100svh - 62px)); }

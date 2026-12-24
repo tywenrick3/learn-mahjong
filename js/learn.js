@@ -29,11 +29,17 @@ const learn = {
     function show() {
       state = {};
       const turn = state;
-      const say = kind => text => { if (turn !== state) return; Object.assign(state, { right: kind === 'right' || state.right, text, kind }); panel(); };
+      const say = kind => text => { if (turn !== state) return; Object.assign(state, { right: kind === 'right' || state.right, text, kind }); panel(); answer(); };
       game.draw(now() || null, { right: say('right'), wrong: say('wrong'), hint: say('hint') });
       panel();
       list();
       save();
+    }
+
+    // What is said about your answer may be below the edge of a small screen, or behind the buttons there
+    function answer() {
+      const p = $('panel');
+      if (state.text && p.getBoundingClientRect().bottom > innerHeight) p.scrollIntoView({ block: 'end', behavior: lake.calm.matches ? 'auto' : 'smooth' });
     }
 
     function panel() {
@@ -91,6 +97,7 @@ const learn = {
         state.pick = Number(b.dataset.pick);
         Object.assign(state, { right: true, kind: state.pick === s.answer ? 'right' : 'wrong', text: s.why || '' });
         panel();
+        answer();
         $('panel').querySelector('[data-go="next"]').focus({ preventScroll: true });
       }
     });

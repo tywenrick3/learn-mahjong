@@ -31,7 +31,7 @@ const review = {
     lake.picker($('light'));
     const saved = store.get('ts-cribbage-finished');
     this.games = (Array.isArray(saved) ? saved : []).filter(g => g && analysis.replay(g)).reverse();
-    $('games').innerHTML = this.games.map((g, i) => `<option value="${i}">${day(g.when)}, ${g.winner === g.me ? 'beat' : 'lost to'} ${safe(g.friend || 'the computer')}</option>`).join('');
+    $('games').innerHTML = card.games(this.games, g => g.winner === g.me ? 'won' : 'lost');
     $('games').addEventListener('change', () => this.open(this.games[$('games').value]));
     document.addEventListener('click', e => {
       const b = e.target.closest('[data-do], [data-tap]');
@@ -149,7 +149,7 @@ const review = {
     const { item } = this, won = item.winner === item.me, n = item.scores;
     $('status').textContent = a ? (a.t ? this.verdict(a.t) : `${this.place(at)}: ${this.told(at)}${this.seen.has(at) || shown ? '' : s.kind === 'throw' ? ' Tap two other cards to throw.' : ' Tap a better card.'}`)
       : at === null ? `${won ? 'You' : this.them(true)} won ${n[item.winner]} to ${n[1 - item.winner]}, in ${count(item.log.length, 'deal')}.` : `${this.place(at)}: ${this.told(at)}`;
-    $('actions').innerHTML = at === null ? btn('next', 'Step through every card') : btn('back', 'Previous card', false, !at) + btn('next', 'Next card', false, at === steps.length - 1) + btn('overview', 'Summary');
+    $('actions').innerHTML = card.steps(at, 'card', at, at !== steps.length - 1);
   },
   place(i) { return `Deal ${this.steps[i].deal}`; },
   // What happened at a step, in words
