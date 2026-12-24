@@ -12,6 +12,9 @@
 .hs-story p + p { margin-top: 10px; }
 .hs-story figure { margin: 18px 0 0; padding: 18px 20px; background: var(--water); color: var(--on-water); }
 .hs-story figcaption { margin-top: 12px; font-size: .97rem; line-height: 1.45; text-wrap: pretty; }
+/* a drawn scene fills its paper to the edges; game pieces may follow below */
+.hs-pic { aspect-ratio: 8 / 5; margin: -18px -20px 0; overflow: hidden; }
+.hs-pic + .row { margin-top: 16px; }
 .hs-story .row { --card: 72px; --gap: 8px; --tw: 48px; flex-wrap: wrap; align-items: center; }
 .hs-story .row .tile { --tw: 48px; }
 .hs-story .row svg { display: block; }
@@ -33,6 +36,7 @@
   .hs-story { grid-template-columns: minmax(0, 1fr); padding: 28px 16px 0; }
   .hs-when { font-size: 1.05rem; color: var(--muted); }
   .hs-story figure { margin-inline: -16px; padding: 16px; }
+  .hs-pic { margin: -16px -16px 0; }
   .hs-story .row { --card: 54px; }
   .hs-story .row .tile { --tw: 40px; }
   .hs-end { padding: 32px 16px 0; }

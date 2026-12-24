@@ -93,6 +93,6 @@
 .lk-show:has(.cb-beam) { mix-blend-mode: overlay; } /* lights the water, and leaves the ink dark */
 .cb-beam { position: absolute; transform-origin: 0 50%; background: var(--sun); clip-path: polygon(0 48.5%, 100% 0, 100% 100%, 0 51.5%); }
 /* history: five cards in one line, the turned-up one apart, and one end of the board */
-.hs-story .row.hand { --card: 54px; --gap: 6px; flex-wrap: nowrap; } .hs-story .row.hand .card:last-child { margin-left: 8px; }
+.hs-story .row.hand { --card: min(54px, calc((100vw - 64px) / 5)); --gap: 6px; flex-wrap: nowrap; } .hs-story .row.hand .card:last-child { margin-left: 8px; }
 @media (min-width: 1040px) { .hs-story .row.hand { --card: 47px; } }
 .hs-story .cb-board { width: min(100%, 360px); margin: 0; } .hs-story .cb-board .hole { r: 4px; } .hs-story .cb-board .peg { r: 9.5px; stroke-width: 3; } .hs-story .cb-board .front { r: 11.5px; stroke-width: 4; }
