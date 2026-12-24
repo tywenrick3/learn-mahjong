@@ -1,4 +1,5 @@
-// seasons.js — what the time of year does to the scenery: snow, blossom, high summer, turning leaves.
+// seasons.js — the scenery: the strip above each table, and what the time of year does to it and to
+// the start screen: snow, blossom, high summer, turning leaves.
 // Pieces for a drawing, as SVG text. The season comes from lake.season(). Load after lake.js.
 
 const seasons = (() => {
@@ -13,7 +14,7 @@ const seasons = (() => {
 
   // Land far away takes a little of the season's colour
   const TINT = { winter: ['snow', .66], spring: ['fresh', .3], autumn: ['gold', .28] };
-  const far = d => p(d, 'far') + (TINT[now] ? p(d, TINT[now][0], ` opacity="${TINT[now][1]}"`) : '');
+  const far = d => p(d, 'far') + (TINT[now] ? p(d, TINT[now][0], ` fill-opacity="${TINT[now][1]}"`) : '');
 
   const PINE = 'M0-100L15-66H9L22-34H13L28 0H-28L-13-34H-22L-9-66H-15Z';
   const pine = (x, y, h, c = 'near') => at(x, y, h / 100, p(PINE, c) + (lake.snowy ? p('M0-102L12-74Q6-78 3-70Q-2-78-6-71Q-9-76-12-74ZM-7-62Q2-54 10-62L19-41Q13-44 9-37Q3-45-2-38Q-8-45-18-41ZM-11-30Q0-20 13-30L25-6Q17-10 11-3Q4-12-3-4Q-10-12-24-6Z', 'snow') : ''));
@@ -62,6 +63,97 @@ const seasons = (() => {
     autumn: () => strewn(n, (x, y, i) => drifting(x, y, i, ['gold', 'rust', 'pale'][i % 3])),
   }) || (() => ''))();
 
-  return { now, by, far, pine, tree, grown, cloud, gulls, geese, flower, maple, dots, air, water, p, line, at };
+  const fir = (x, y, h) => pine(x, y, h * 1.12, by({ spring: 'lush', summer: 'lush', autumn: 'gold' }) || 'near');
+  // the ground close by, and dip, where it falls away from the light
+  const [GROUND, DIP] = by({ winter: ['snow', 'shade'], spring: ['fresh', 'near'], summer: ['fresh', 'near'], autumn: ['straw', 'near'] });
+  const ground = (d, dip = '') => p(d, GROUND) + p(dip, DIP);
+
+  // ---- the strip of scenery above a table: lake.scene(place), an SVG that fills its box, cropped from the bottom up ----
+  // Low boxes show only y 100 and down, so that is where the season is. Calmer than the start screen: nothing falls
+  const lean = (x, y, drawn, i) => `<g transform="translate(${x} ${y})"><g class="lk-lean" style="animation-delay:${i % 3 * .12}s"><g transform="translate(${-x} ${-y})">${drawn}</g></g></g>`; // bends from (x, y)
+  const sun = (x, r, y) => `<circle class="lk-sun" cx="${x}" r="${r}" style="fill:var(--sun);cy:${y}"/>`;
+  const low = y => `calc(var(--sun-y) * .35 + ${y}px)`;
+  const flat = p('M0 146H1020V170H0Z', 'water');
+  // what floats on the water of a strip; each place says where
+  const strewnAt = l => l.map(([x, y, k = 1], i) => by({ winter: floe(x, y, k * .62), spring: drifting(x, y, i, i % 2 ? 'petal' : 'bloom'), summer: at(x, y, 1, line('M-17 0H11M-5 5H19', 'p2', 1.6)), autumn: drifting(x, y, i, ['gold', 'rust', 'pale'][i % 3]) })).join('');
+  const woods = l => l.map(([x, y, h, i = 0], n) => lean(x, y, i === 'fir' ? fir(x, y, h) : grown(x, y, h, i), n)).join('');
+  // in winter a steep round peak is white at the top, as far down as deep
+  const capped = (base, x, w, h) => {
+    if (!lake.snowy) return '';
+    const id = `lk-cap-${++lake.drawn}`, top = base - h, low = top + h * .42, k = w / 5;
+    return `<clipPath id="${id}">${lake.river.peak(base, x, w, h, 'near')}</clipPath><g clip-path="url(#${id})">${p(`M${x - w} ${top - 2}H${x + w}V${low}Q${x + 3 * k} ${low + h * .16} ${x + 2 * k} ${low - h * .04}T${x + k * .6} ${low}T${x - k * .8} ${low - h * .02}T${x - 2.2 * k} ${low + h * .02}T${x - w} ${low}Z`, 'snow')}${p(`M${x + w * .04} ${top}Q${x + w * .16} ${top + h * .3} ${x + w * .12} ${low + h * .1}L${x + w} ${low}V${top}Z`, 'shade')}</g>`;
+  };
+
+  const PLACES = {
+    // backgammon: the peak
+    lake: () => {
+      const CAP = by({ winter: 'M74 96L110 110L99 111L88 123L76 110L62 121L50 112ZM278 14L378 92L420 78L476 117L462 114L448 130L432 106L416 128L400 104L384 132L364 100L346 124L326 96L306 138L290 100L268 134L250 96L230 122L214 92L196 112L184 88L176 90Z', spring: 'M278 14L352 72L338 70L326 96L306 72L288 112L270 72L250 98L238 70L206 68Z' }) || 'M278 14L342 64L323 62L304 82L280 58L255 78L240 62L217 60Z';
+      const SIDE = by({ winter: 'M278 14L378 92L420 78L476 117L462 114L448 130L432 106L416 128L400 104L384 132L364 100L346 124L326 96L311 128L298 92L306 66L288 44Z', spring: 'M278 14L352 72L338 70L326 96L306 72L296 93L283 58L292 40Z' }) || 'M278 14L342 64L323 62L304 82L284 62L292 42Z';
+      return `${sun(744, 34, 'var(--sun-y)')}${by({ summer: cloud(520, 46, .9) + cloud(938, 62, .8, .5), autumn: geese(560, 48, .8) })}
+        ${far('M0 132L96 104L180 126L318 84L446 128L574 100L690 134L840 96L935 122L1020 104V170H0Z')}
+        ${p('M-40 170L74 96L136 120L278 14L378 92L420 78L552 170Z', 'near')}${p(CAP, 'snow')}${p(SIDE, 'shade')}
+        ${p('M-10 170V160Q90 146 230 158T470 157L580 170Z', GROUND)}${woods([[26, 163, 34, 'fir'], [48, 162, 25, 'fir'], [92, 161, 28], [182, 163, 24, 1], [306, 166, 26], [330, 166, 19, 1], [424, 164, 30, 'fir'], [446, 164, 22, 'fir'], [486, 165, 22]])}
+        ${ground('M640 170Q800 128 1020 142V170Z', 'M752 170Q880 148 1020 160V170Z')}${woods([[790, 151, 24], [862, 145, 30, 'fir'], [884, 144, 42, 'fir'], [908, 144, 34, 'fir'], [936, 144, 48, 'fir'], [962, 145, 36, 'fir'], [1000, 146, 27, 1]])}${lake.birds(600, 92)}`;
+    },
+    // mahjong: junks in a wide bay
+    harbour: () => `${sun(254, 26, low(72))}${by({ summer: cloud(440, 62, .9) + cloud(930, 54, .8, .5), autumn: geese(420, 58, .8), spring: gulls([[620, 74, .8], [642, 62, .6]]) })}
+        ${far('M0 128Q130 88 280 116T560 98T800 118T1020 92V150H0Z')}${p('M0 140H1020V170H0Z', 'water')}${lake.glint(254, 147)}${strewnAt([[330, 160], [462, 152, .8], [644, 162], [980, 158]])}
+        <g class="lk-tall">${lake.sail(742, 150, .8)}</g>${lake.sail(876, 144, .5)}${lake.sail(560, 142, .36)}
+        ${woods([[26, 122, 36], [58, 122, 25, 1], [84, 126, 30, 'fir']])}${ground('M0 170V126Q60 112 118 134T230 170Z', 'M0 170V150Q58 136 108 150T178 170Z')}${woods([[132, 143, 24]])}`,
+    // cribbage: a lighthouse on its headland
+    pier: id => `${sun(640, 22, low(94))}${by({ summer: cloud(520, 58, .8) + cloud(900, 48, .9, .5) + gulls([[352, 112, .55], [368, 105, .45]]), autumn: geese(480, 102, .55), spring: gulls([[346, 110, .6], [364, 103, .5], [330, 102, .45]]) })}
+        ${far('M0 122Q160 140 330 126T700 132T1020 112V150H0Z')}${flat}${lake.glint(640, 153)}${strewnAt([[52, 160], [548, 158, .8], [752, 162], [968, 157]])}
+        ${ground('M110 170Q190 134 290 134T470 170Z', 'M164 170Q226 150 300 150T432 170Z')}${lake.snowy ? p('M96 170Q118 160 140 164T190 162T250 165Q310 158 360 163Q420 162 486 170Z', 'near') + p('M264 135H292V140H264Z', 'near') : ''}${woods([[176, 153, 24], [198, 147, 18, 1], [392, 153, 22]])}
+        ${dots(by({ spring: [[222, 143], [236, 146, 1.7], [320, 142], [338, 146, 1.7], [354, 147]], summer: [[222, 143, 1.8], [238, 146, 1.5], [322, 142, 1.8], [344, 147, 1.5]] }) || [], ...(by({ spring: ['bloom', 'petal'], summer: ['snow', 'pale'] }) || ['snow']))}
+        <linearGradient id="${id}-beam" gradientUnits="userSpaceOnUse" x1="40" x2="516"><stop stop-opacity="0" style="stop-color:var(--lamp)"/><stop offset=".5" style="stop-color:var(--lamp)"/><stop offset="1" stop-opacity="0" style="stop-color:var(--lamp)"/></linearGradient><path class="lk-beam" d="M278 100L40 76V124ZM278 100L516 76V124Z" fill="url(#${id}-beam)"/><g transform="translate(278 138) scale(.46) translate(-278 -116)">${p('M258 116L265 48H291L298 116Z', 'snow')}${p('M281 48H291L298 116H284Z', 'shade')}${p('M262 78H294L296 98H260Z', 'near')}${p('M260 48V40H296V48ZM267 40V24H289V40ZM263 24L278 11L293 24Z', 'near')}${lake.snow('M278 9L291 21Q284 26 278 21Q272 27 264 22ZM257 41Q260 35 268 37T288 36T299 41Z')}
+        <rect class="lk-lamp" x="271" y="27" width="14" height="12" style="fill:var(--lamp)"/></g>${lake.sail(860, 150, .5)}`,
+    // hanafuda: the hill, with the tree of the season at its edge as on the cards
+    hill: () => {
+      const twig = line('M1030 92Q972 98 926 122', 'near', 7) + line('M984 100Q956 94 934 98', 'near', 4), falls = by({ winter: 'bloom', spring: 'petal', summer: 'iris', autumn: 'gold' });
+      const hang = (x, y, n) => Array.from({ length: n }, (_, k) => Array.from({ length: k < n / 3 ? 3 : k < n * .7 ? 2 : 1 }, (_, i) => `<circle cx="${x + (i - (k < n / 3 ? 1 : k < n * .7 ? .5 : 0)) * 5 + (k % 2 ? 1 : -1)}" cy="${y + k * 5}" r="3.4" style="fill:var(--iris)"${(k + i) % 3 ? '' : ' opacity=".6"'}/>`).join('')).join('');
+      const branch = by({
+        winter: twig + line('M1026 88Q980 93 950 106', 'snow', 3) + [[926, 122, .85], [950, 109, .75], [934, 97, .8], [978, 98, .85], [1004, 95, .75]].map(f => flower(...f, 'bloom')).join(''),
+        spring: twig + [[926, 122, .95, 'bloom'], [948, 110, .85, 'petal'], [934, 96, .9, 'bloom'], [966, 98, .95, 'petal'], [986, 104, .95, 'bloom'], [1006, 94, .95, 'petal'], [912, 108, .7, 'petal'], [966, 116, .7, 'bloom']].map(f => flower(...f)).join(''),
+        summer: line('M1030 90Q980 92 920 98', 'near', 6) + hang(934, 104, 7) + hang(960, 102, 9) + hang(988, 100, 8) + hang(1010, 99, 6) + [[922, 96, -70], [946, 93, 60], [974, 91, -62], [998, 89, 64]].map(([x, y, t]) => at(x, y, .8, p('M0-13Q8 0 0 13Q-8 0 0-13Z', 'fresh'), t)).join(''),
+        autumn: twig + [[926, 122, .85, 10, 'rust'], [950, 110, .75, -30, 'gold'], [932, 97, .85, -14, 'gold'], [964, 97, .7, 24, 'rust'], [986, 102, .9, 8, 'rust'], [1008, 94, .8, -20, 'gold']].map(l => maple(...l)).join('') });
+      const grass = [[96, 60, -14], [116, 76, 4], [138, 62, 16], [806, 44, -10], [824, 56, 6]].map(([x, h, l], i) => lean(x, 170, line(`M${x} 170Q${x + l * .2} ${170 - h * .6} ${x + l} ${170 - h}`, lake.snowy ? 'near' : 'snow', lake.snowy ? 2 : 2.5) + line(`M${x + l} ${170 - h}q${l > 0 ? 8 : -8} 3 ${l > 0 ? 12 : -12} 13`, lake.snowy ? 'near' : 'snow', lake.snowy ? 3 : 4.5), i)).join('');
+      return `${sun(510, 24, low(90))}${by({ summer: cloud(300, 64, .8) + cloud(690, 54, .9, .5), autumn: geese(650, 98, .55) })}${far('M0 128Q180 96 380 118T760 104T1020 120V170H0Z')}
+        ${now === 'autumn' ? p('M-20 170Q200 84 420 122T820 118T1040 170Z', 'near') : ground('M-20 170Q200 84 420 122T820 118T1040 170Z', 'M40 170Q220 116 420 142T800 142Q930 128 1040 152V170Z')}${lake.snowy || now === 'autumn' ? grass : woods([[176, 124, 32], [206, 119, 24, 1], [330, 116, 28], [716, 132, 26, 1], [752, 128, 34]])}
+        ${dots(by({ spring: [[262, 124], [282, 121, 1.8], [560, 138], [584, 140, 1.8], [610, 139]], summer: [[262, 124], [284, 121, 1.8], [404, 128, 1.8], [560, 138], [588, 140, 1.8], [622, 139]] }) || [], 'snow', 'pale')}<g>${branch}</g>
+        ${[[330, 84], [390, 98], [585, 82]].map(([x, y], i) => `<g transform="translate(${x} ${y})"><ellipse class="lk-petal" rx="4" ry="6" style="fill:var(--${falls});animation-delay:${i * .3}s"/></g>`).join('')}`;
+    },
+    // go: steep round peaks, and an island to play on
+    isles: () => `${sun(548, 22, low(88))}${by({ autumn: geese(640, 104, .55), summer: cloud(400, 66, .7, .5) })}
+        ${[[60, 74, 42], [196, 60, 58], [452, 84, 30], [676, 62, 46], [892, 84, 62], [1000, 70, 42]].map(([x, w, h]) => far(`M${x - w} 150C${x - w * .56} ${150 - h * .12} ${x - w * .66} ${150 - h} ${x - w * .06} ${150 - h}S${x + w * .5} ${150 - h * .16} ${x + w} 150Z`)).join('')}${flat}${lake.glint(548, 153)}
+        ${[[56, 50, 32], [116, 40, 52], [764, 46, 40], [824, 52, 60], [886, 38, 30]].map(a => lake.river.peak(150, ...a, 'near') + capped(150, ...a)).join('')}
+        ${lake.snowy ? '' : cloud(92, 140, .62, 1, 'shade') + cloud(846, 138, .7, 1, 'shade')}${strewnAt([[190, 162, .8], [492, 160], [640, 158, .8], [960, 162]])}
+        ${ground('M212 152Q240 136 300 136H372Q424 138 446 152Z', 'M250 152Q290 144 344 146T424 152Z')}${woods([[250, 145, 28], [410, 145, 24, 1]])}${lake.river.pavilion(310, 137, .86)}${lake.river.pine(368, 139, .74)}${lake.birds(600, 90)}`,
+    // durak: birches, and a wooden house
+    birch: () => {
+      const leaf = by({ spring: 'fresh', autumn: ['gold', 'pale', 'gold', 'rust'] }) || 'near';
+      const stalks = [[238, 153, 17], [250, 154, 13], [334, 157, 17], [348, 158, 13]].map(([x, y, h]) => line(`M${x} ${y}V${y - h}`, 'lush', 1.6) + `<circle cx="${x}" cy="${y - h}" r="4.2" style="fill:var(--gold)"/><circle cx="${x}" cy="${y - h}" r="1.8" style="fill:var(--near)"/>`).join('');
+      return `${sun(604, 24, low(84))}${by({ summer: cloud(470, 60, .8, .6), autumn: geese(480, 100, .55), spring: gulls([[410, 104, .55], [426, 97, .45]]) })}${far('M0 124Q140 100 300 118T620 112T860 122T1020 104V150H0Z')}${flat}${lake.glint(604, 153)}${strewnAt([[452, 160], [540, 164, .8], [668, 158]])}
+        ${ground('M-20 170V150Q90 136 220 142Q330 146 372 162L384 170Z', 'M-20 170V164Q100 152 210 158T350 170Z')}${ground('M690 170Q770 144 880 142T1040 134V170Z', 'M768 170Q850 156 930 157T1040 152V170Z')}
+        ${[0, 1, 2].map(i => `<g transform="translate(308 86)"><circle class="lk-smoke" r="5" style="fill:var(--snow);animation-delay:${i * .45}s"/></g>`).join('')}${lake.grove.house(292, 148, .74)}${by({ winter: p('M256 155Q262 147 274 149T296 149T316 150T330 157Z', 'snow'), summer: stalks, spring: dots([[186, 150], [204, 153, 1.7], [236, 154], [342, 160], [770, 158], [800, 152, 1.7]], 'petal', 'snow'), autumn: dots([[176, 150, 2.4], [198, 154, 2], [226, 151, 2.4], [240, 157, 2], [344, 160, 2.2], [784, 156, 2.4], [812, 151, 2]], 'gold', 'pale') })}
+        ${woods([[196, 144, 24], [768, 151, 26], [792, 148, 19, 1]])}
+        ${[[52, 164, 176, 12, 12], [92, 162, 168, -8, 9], [142, 160, 170, 16, 11], [842, 158, 170, -14, 10], [900, 162, 178, 10, 13], [948, 158, 166, -6, 9]].map(a => lake.grove.birch(...a)).join('')}
+        ${[[64, 6, 58, 40, 9, 11], [150, 2, 62, 46, 9, 11], [82, 14, -56, 34, 8, 10], [836, 2, -66, 46, 9, 11], [904, 8, -50, 40, 8, 10], [944, 4, 60, 40, 9, 11]].map((a, i) => lean(a[0], a[1], lake.grove.leaves(...a, leaf), i)).join('')}${lake.birds(430, 108)}`;
+    },
+    // chess: the castle on its rock
+    keep: () => `${sun(560, 22, low(88))}${by({ summer: cloud(230, 70, .8) + cloud(690, 56, .9, .5), autumn: geese(460, 108, .55), spring: gulls([[256, 118, .55], [272, 111, .45]]) })}
+        ${far('M0 126L110 104L200 128L300 112L400 136L520 128L640 138L760 104L860 126L950 100L1020 116V150H0Z')}${flat}${lake.glint(560, 153)}${strewnAt([[198, 162, .8], [486, 162], [634, 160, .8]])}
+        ${ground('M0 158V136L62 126L128 146L166 158Z', 'M0 158V148L60 140L106 152L120 158Z')}${woods([[14, 137, 24, 'fir'], [40, 133, 28], [84, 136, 24, 1], [112, 145, 20, 'fir']])}
+        ${ground('M700 158L764 142L830 137L904 120L1020 108V158Z', 'M776 158L840 149L910 138L1020 128V158Z')}${lake.castle(330, 145, .31)}${p('M236 158L262 148L288 145L306 140L328 143L350 139L366 144L398 147L432 158Z', 'near')}
+        ${lake.snow('M236 158L262 148L288 145L303 141L298 147L286 149L278 154L264 153L254 158ZM350 139L366 144L398 147L432 158H412L396 153L382 154L370 148L356 146Z')}${woods([[250, 158, 18], [272, 158, 14, 1], [392, 158, 15, 'fir'], [412, 158, 19]])}${lake.birds(372, 92)}
+        ${woods([[776, 143, 26], [800, 141, 20, 1], [846, 137, 24, 'fir'], [864, 133, 34, 'fir'], [882, 129, 27, 'fir'], [930, 121, 30], [962, 118, 24, 1]])}`,
+  };
+  lake.scene = place => {
+    const id = `lk-sky-${++lake.drawn}`; // each drawing needs its own sky
+    return `<svg class="lk-scene" viewBox="0 0 1020 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="170"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>
+      <rect width="1020" height="150" fill="url(#${id})"/>${lake.stars(64, 1020, 4, 126)}${PLACES[place](id)}</svg>`;
+  };
+
+  return { now, by, far, fir, ground, GROUND, places: Object.keys(PLACES), pine, tree, grown, cloud, gulls, geese, flower, maple, dots, air, water, p, line, at };
 })();
 if (typeof module !== 'undefined') module.exports = seasons;

@@ -221,7 +221,9 @@ const scenes = (() => {
         ${[[136, -14], [143, -2], [150, 10]].map(([x, r]) => `<rect x="${x - 5}" y="134" width="10" height="15" rx="1" stroke-width="1" transform="rotate(${r} ${x} 150)" style="fill:var(--p2);stroke:var(--near)"/>`).join('')}${l('M172 152H182M174 154.500H185M190 151.500H199', 'near', 1.8)}`;
     },
   };
-  return { draw: name => `<svg class="lk-scene" viewBox="0 0 320 200" aria-hidden="true">${ALL[name]()}</svg>`, names: Object.keys(ALL) };
+  // each is of one place at one time, whatever the season is now
+  const draw = name => { const { snowy, sides } = lake; Object.assign(lake, { snowy: false, sides: false }); try { return `<svg class="lk-scene" viewBox="0 0 320 200" aria-hidden="true">${ALL[name]()}</svg>`; } finally { Object.assign(lake, { snowy, sides }); } };
+  return { draw, names: Object.keys(ALL) };
 })();
 
 if (typeof module !== 'undefined') module.exports = scenes;

@@ -74,19 +74,29 @@ lake.snowy = false;
 assert(shared() === plain && !lake.snow('M0 0'), 'and gone again');
 
 // the start screen, drawn whole in every season
-const drawn = {};
+const drawn = {}, strip = {};
 for (const season of lake.SEASONS) {
   kept['ts-season'] = season;
   const parts = {}, el = id => parts[id] = parts[id] || { innerHTML: '', classList: { add() {}, remove() {}, toggle() {} } };
   const page = { ...box, setTimeout() {}, clearTimeout() {}, IntersectionObserver: class { observe() {} }, document: { documentElement: root, getElementById: el, querySelectorAll: () => [] } };
-  vm.runInNewContext(`${['lake', 'seasons'].map(f => fs.readFileSync(`js/${f}.js`, 'utf8')).join(';')}; lake.picker = () => {}; ${fs.readFileSync('js/home.js', 'utf8')}`, page);
+  vm.createContext(page); vm.runInContext(`${["lake", "seasons"].map(f => fs.readFileSync(`js/${f}.js`, 'utf8')).join(';')}; lake.picker = () => {}; ${fs.readFileSync('js/home.js', 'utf8')}`, page);
   const html = drawn[season] = parts.games.innerHTML;
   assert((html.match(/<article/g) || []).length === 7 && !/NaN|undefined|\[object/.test(html), `${season}: seven whole panels`);
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
   assert(new Set(ids).size === ids.length, `${season}: no name used twice`);
-  for (const [, c] of html.matchAll(/var\(--(\w+)\)/g)) assert(lake.LIGHTS.every(l => known[l]['--' + c] || css.includes(`--${c}:`)), `${season}: ${c} is a colour in every light`);
+  // the strips above the tables
+  const strips = vm.runInContext('seasons.places.map(x => lake.scene(x))', page).join('');
+  assert((strips.match(/<svg class="lk-scene"/g) || []).length === 7 && !/NaN|undefined|\[object/.test(strips), `${season}: seven whole strips`);
+  assert(['lake', 'harbour', 'pier', 'hill', 'isles', 'birch', 'keep'].every(x => vm.runInContext(`!!seasons.places.includes('${x}')`, page)), `${season}: one for every game`);
+  assert(['lk-lamp', 'lk-smoke', 'lk-petal', 'lk-beam', 'lk-tall', 'lk-birds'].every(c => strips.includes(c)), `${season}: what stirs and what lights up is still there`);
+  const names = [...strips.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
+  assert(new Set(names).size === names.length && [...strips.matchAll(/url\(#([^)]+)\)/g)].every(m => names.includes(m[1])), `${season}: every strip has its own sky`);
+  strip[season] = strips;
+  for (const [, c] of (html + strips).matchAll(/var\(--(\w+)\)/g)) assert(lake.LIGHTS.every(l => known[l]['--' + c] || css.includes(`--${c}:`)), `${season}: ${c} is a colour in every light`);
 }
-assert(new Set(Object.values(drawn)).size === 4, 'four different seasons');
+assert(new Set(Object.values(drawn)).size === 4 && new Set(Object.values(strip)).size === 4, 'four different seasons');
+// the scenery comes with seasons.js, so every page with lake.js has both, in that order
+for (const f of fs.readdirSync('.', { recursive: true }).filter(f => f.endsWith('.html') && !/node_modules|^\./.test(f))) { const t = fs.readFileSync(f, 'utf8'); if (/js\/lake\.js"/.test(t)) assert(/js\/lake\.js"><\/script>\s*<script src="[^"]*js\/seasons\.js"/.test(t), `${f}: seasons after lake`); }
 for (const c of ['shade', 'bloom', 'petal', 'fresh', 'lush', 'gold', 'pale', 'rust', 'straw', 'iris']) assert(lake.LIGHTS.every(l => /^#[0-9a-f]{6}$/.test(known[l]['--' + c])), `${c} in every light`);
 delete kept['ts-season'];
 

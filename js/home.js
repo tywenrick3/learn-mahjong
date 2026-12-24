@@ -14,11 +14,7 @@
   const moves = (name, inner) => `<g class="${name}">${inner}</g>`;
 
   // What changes with the year (js/seasons.js): by picks from { winter, spring, summer, autumn }
-  const { by, far, grown, cloud, gulls, geese, dots, at: put } = seasons, winter = seasons.now === 'winter', autumn = seasons.now === 'autumn';
-  const fir = (x, y, h) => seasons.pine(x, y, h * 1.12, by({ spring: 'lush', summer: 'lush', autumn: 'gold' }) || 'near');
-  // the ground close by, and dip, where it falls away from the light
-  const [GROUND, DIP] = by({ winter: ['snow', 'shade'], spring: ['fresh', 'near'], summer: ['fresh', 'near'], autumn: ['straw', 'near'] });
-  const ground = (d, dip = '') => p(d, GROUND) + p(dip, DIP);
+  const { by, far, fir, ground, GROUND, grown, cloud, gulls, geese, dots, at: put } = seasons, winter = seasons.now === 'winter', autumn = seasons.now === 'autumn';
 
   // Each scene is 320 by 620 with the waterline at 380. AIR marks where petals and leaves fall
   const AIR = '<!--air-->';

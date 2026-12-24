@@ -6,6 +6,11 @@ const scenes = require('../js/scenes.js');
 let failed = 0;
 const ok = (yes, what) => { console.log(yes ? 'ok' : 'FAIL', what); if (!yes) failed++; };
 
+// whatever the season outside, a scene stays as it was
+const plain = scenes.names.map(n => scenes.draw(n).replace(/hs-sky-\d+/g, ''));
+Object.assign(lake, { snowy: true, sides: true });
+ok(scenes.names.every((n, i) => scenes.draw(n).replace(/hs-sky-\d+/g, '') === plain[i]) && lake.snowy && lake.sides, 'the season outside does not reach the scenes');
+
 const used = [];
 for (const game of ['mahjong', 'backgammon', 'cribbage', 'hanafuda', 'go', 'chess', 'durak']) {
   const page = fs.readFileSync(path.join(__dirname, '..', game, 'history.html'), 'utf8');

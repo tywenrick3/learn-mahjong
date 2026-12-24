@@ -30,7 +30,8 @@ const lake = {
 
   // ---- the light moves on as a game does ----
   NEXT: { morning: 'noon', noon: 'dusk', dusk: 'night', night: 'morning' },
-  SHADES: ['--sky1', '--sky2', '--far', '--near', '--snow', '--sun', '--sun-y', '--water', '--p1', '--p2'],
+  SHADES: ['--sky1', '--sky2', '--far', '--near', '--snow', '--sun', '--sun-y', '--water', '--p1', '--p2',
+    '--shade', '--bloom', '--petal', '--fresh', '--lush', '--gold', '--pale', '--rust', '--straw', '--iris'],
   REACH: .55,   // how far towards the next light a whole game goes
   part: null,   // how much of the game is behind us, 0 to 1. null: no game here
   began: null,  // the light when it started
@@ -167,8 +168,8 @@ const lake = {
   },
 
   // ---- the season, by the calendar where you are. 'ts-season' in this browser's storage shows another ----
-  // js/seasons.js draws them, so far only for the start screen. It sets snowy in winter: the tables and
-  // the History scenes share the buildings and the birches, and stay as they are
+  // js/seasons.js draws them, on the start screen and above every table. It sets snowy in winter, and
+  // the History scenes, which are of one place at one time, put it out again
   snowy: false,
   sides: false, // and it asks for buildings with a side in the shade
   side(d) { return this.sides ? `<path d="${d}" style="fill:var(--shade)"/>` : ''; },
@@ -184,7 +185,7 @@ const lake = {
 
   // A junk under sail. Its waterline is a little above y
   sail: (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><g class="lk-boat"><path d="M0-112Q48-82 42-22L0-16ZM-6-96Q-40-66-36-20L-6-16Z" style="fill:var(--snow)"/><path d="M-46-8H52L38 14H-32Z" style="fill:var(--near)"/>
-      <path d="M0-90L43-58M0-52L46-36M-6-74L-32-54M-6-42L-37-34" style="stroke:var(--near)" stroke-width="2.5"/>${lake.lantern(45, -15)}</g></g>`,
+      <path d="M0-90L43-58M0-52L46-36M-6-74L-32-54M-6-42L-37-34" style="stroke:var(--near)" stroke-width="2.5"/>${lake.snow('M-45-8Q-40-13-30-11T-10-12T14-11T36-12T51-8Z')}${lake.lantern(45, -15)}</g></g>`,
   // Only at night: a lantern, a sky of stars, and the moon's light on the water below it
   lantern: (x, y) => `<circle class="lk-night" cx="${x}" cy="${y}" r="4.5" style="fill:var(--lamp)"/>`,
   // n stars, scattered but the same each time, over a sky w wide from y down to y + h
@@ -234,56 +235,6 @@ const lake = {
 
   // Only seen when the scenery stirs: three birds that start from (x, y)
   birds: (x, y) => `<g transform="translate(${x} ${y})"><path class="lk-birds" d="M-9-3Q-4-6 0 0Q4-6 9-3M13 5Q17 2 20 7Q23 2 27 5M-26 8Q-22 5-19 10Q-16 5-12 8" fill="none" style="stroke:var(--near)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`,
-
-  // Scenery as an SVG that fills its box, cropped from the bottom up.
-  // place: 'lake' (backgammon), 'harbour' (mahjong), 'pier' (cribbage), 'hill' (hanafuda), 'isles' (go), 'keep' (chess) or 'birch' (durak)
-  scene(place) {
-    const p = (d, c) => `<path d="${d}" style="fill:var(--${c})"/>`;
-    const id = `lk-sky-${++this.drawn}`; // each drawing needs its own sky
-    const pine = (x, y, h) => p(`M${x} ${y - h}L${x + h * .24} ${y}H${x - h * .24}Z`, 'near');
-    const { sail } = this;
-    const { river, grove } = this;
-    const lean = (x, y, drawn, i) => `<g transform="translate(${x} ${y})"><g class="lk-lean" style="animation-delay:${i % 3 * .12}s"><g transform="translate(${-x} ${-y})">${drawn}</g></g></g>`; // bends from (x, y)
-    const views = {
-      lake: `<circle class="lk-sun" cx="744" r="34" style="fill:var(--sun);cy:var(--sun-y)"/>
-        ${p('M0 132L96 104L180 126L318 84L446 128L574 100L690 134L840 96L935 122L1020 104V170H0Z', 'far')}
-        ${p('M-40 170L74 96L136 120L278 14L378 92L420 78L552 170Z', 'near')}
-        ${p('M278 14L342 64L323 62L304 82L280 58L255 78L240 62L217 60Z', 'snow')}
-        ${p('M640 170Q800 128 1020 142V170Z', 'near')}
-        ${[[862, 142, 30], [884, 141, 42], [908, 141, 34], [936, 141, 48], [962, 142, 36]].map((a, i) => lean(a[0], a[1], pine(...a), i)).join('')}${this.birds(600, 92)}`,
-      harbour: `<circle class="lk-sun" cx="254" r="26" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 72px)"/>
-        ${p('M0 128Q130 88 280 116T560 98T800 118T1020 92V150H0Z', 'far')}
-        ${p('M0 140H1020V170H0Z', 'water')}${this.glint(254, 147)}
-        <g class="lk-tall">${sail(742, 150, .8)}</g>${sail(876, 144, .5)}${sail(560, 142, .36)}
-        ${p('M0 170V126Q60 112 118 134T230 170Z', 'near')}`,
-      pier: `<circle class="lk-sun" cx="640" r="22" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 94px)"/>
-        ${p('M0 122Q160 140 330 126T700 132T1020 112V150H0Z', 'far')}${p('M0 146H1020V170H0Z', 'water')}${this.glint(640, 153)}
-        ${p('M110 170Q190 134 290 134T470 170Z', 'near')}<linearGradient id="${id}-beam" gradientUnits="userSpaceOnUse" x1="40" x2="516"><stop stop-opacity="0" style="stop-color:var(--lamp)"/><stop offset=".5" style="stop-color:var(--lamp)"/><stop offset="1" stop-opacity="0" style="stop-color:var(--lamp)"/></linearGradient><path class="lk-beam" d="M278 100L40 76V124ZM278 100L516 76V124Z" fill="url(#${id}-beam)"/><g transform="translate(278 138) scale(.46) translate(-278 -116)">${p('M258 116L265 48H291L298 116Z', 'snow')}${p('M262 78H294L296 98H260Z', 'near')}${p('M260 48V40H296V48ZM267 40V24H289V40ZM263 24L278 11L293 24Z', 'near')}
-        <rect class="lk-lamp" x="271" y="27" width="14" height="12" style="fill:var(--lamp)"/></g>${sail(860, 150, .5)}`,
-      hill: `<circle class="lk-sun" cx="510" r="24" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 90px)"/>
-        ${p('M0 128Q180 96 380 118T760 104T1020 120V170H0Z', 'far')}${p('M-20 170Q200 84 420 122T820 118T1040 170Z', 'near')}
-        ${[[96, 60, -14], [116, 76, 4], [138, 62, 16], [852, 58, -12], [874, 74, 6], [896, 60, 16]].map(([x, h, l], i) => lean(x, 170, `<path d="M${x} 170Q${x + l * .2} ${170 - h * .6} ${x + l} ${170 - h}" fill="none" style="stroke:var(--snow)" stroke-width="2.5"/><path d="M${x + l} ${170 - h}q${l > 0 ? 8 : -8} 3 ${l > 0 ? 12 : -12} 14" fill="none" style="stroke:var(--snow)" stroke-width="5" stroke-linecap="round"/>`, i)).join('')}
-        ${[[330, 84], [390, 98], [585, 82]].map(([x, y], i) => `<g transform="translate(${x} ${y})"><ellipse class="lk-petal" rx="4" ry="6" style="fill:var(--snow);animation-delay:${i * .3}s"/></g>`).join('')}`,
-      isles: `<circle class="lk-sun" cx="548" r="22" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 88px)"/>
-        ${[[60, 74, 42], [196, 60, 58], [452, 84, 30], [676, 62, 46], [892, 84, 62], [1000, 70, 42]].map(a => river.peak(150, ...a, 'far')).join('')}${p('M0 146H1020V170H0Z', 'water')}${this.glint(548, 153)}
-        ${[[56, 50, 32], [116, 40, 52], [764, 46, 40], [824, 52, 60], [886, 38, 30]].map(a => river.peak(150, ...a, 'near')).join('')}
-        ${p('M212 152Q240 136 300 136H372Q424 138 446 152Z', 'near')}${river.pavilion(310, 137, .86)}${river.pine(368, 139, .74)}${this.birds(600, 90)}`,
-      birch: `<circle class="lk-sun" cx="604" r="24" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 84px)"/>
-        ${p('M0 124Q140 100 300 118T620 112T860 122T1020 104V150H0Z', 'far')}${p('M0 146H1020V170H0Z', 'water')}${this.glint(604, 153)}
-        ${p('M-20 170V150Q90 136 220 142Q330 146 372 162L384 170Z', 'near')}${p('M690 170Q770 144 880 142T1040 134V170Z', 'near')}
-        ${[0, 1, 2].map(i => `<g transform="translate(308 86)"><circle class="lk-smoke" r="5" style="fill:var(--snow);animation-delay:${i * .45}s"/></g>`).join('')}${grove.house(292, 148, .74)}
-        ${[[52, 164, 176, 12, 12], [92, 162, 168, -8, 9], [142, 160, 170, 16, 11], [842, 158, 170, -14, 10], [900, 162, 178, 10, 13], [948, 158, 166, -6, 9]].map(a => grove.birch(...a)).join('')}
-        ${[[64, 6, 58, 40, 9, 11], [150, 2, 62, 46, 9, 11], [82, 14, -56, 34, 8, 10], [836, 2, -66, 46, 9, 11], [904, 8, -50, 40, 8, 10], [944, 4, 60, 40, 9, 11]].map((a, i) => lean(a[0], a[1], grove.leaves(...a), i)).join('')}${this.birds(430, 108)}`,
-      keep: `<circle class="lk-sun" cx="560" r="22" style="fill:var(--sun);cy:calc(var(--sun-y) * .35 + 88px)"/>
-        ${p('M0 126L110 104L200 128L300 112L400 136L520 128L640 138L760 104L860 126L950 100L1020 116V150H0Z', 'far')}${p('M0 146H1020V170H0Z', 'water')}${this.glint(560, 153)}
-        ${p('M0 158V136L62 126L128 146L166 158Z', 'near')}${p('M700 158L764 142L830 137L904 120L1020 108V158Z', 'near')}
-        ${this.castle(330, 145, .31)}${p('M236 158L262 148L288 145L306 140L328 143L350 139L366 144L398 147L432 158Z', 'near')}${this.birds(372, 92)}
-        ${[[846, 135, 22], [864, 131, 32], [882, 127, 25]].map(a => pine(...a)).join('')}`,
-    };
-    return `<svg class="lk-scene" viewBox="0 0 1020 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="170"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>
-      <rect width="1020" height="150" fill="url(#${id})"/>${this.stars(64, 1020, 4, 126)}${views[place]}</svg>`;
-  },
 };
 
 lake.apply();
