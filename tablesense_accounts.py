@@ -784,13 +784,13 @@ class Accounts:
                 raise Refused('claimed', 409)
 
     def find(self, text):
-        """Accounts whose username begins like this, or the newest."""
+        """Accounts whose username begins like this, or all of them. The newest come first."""
         text = text.strip().lstrip('@').lower() if isinstance(text, str) else ''
         if text and not re.fullmatch(r'[a-z0-9]{1,20}', text):
             return []
         with self.lock:
             rows = self.db.execute('''SELECT p.username, p.name, p.picture, p.since, MAX(s.seen), COUNT(s.token), p.id IN (SELECT person FROM owner) FROM people p LEFT JOIN sessions s ON s.person = p.id
-                                      WHERE p.handle GLOB ? GROUP BY p.id ORDER BY p.id DESC LIMIT 20''', (text + '*',)).fetchall()
+                                      WHERE p.handle GLOB ? GROUP BY p.id ORDER BY p.id DESC''', (text + '*',)).fetchall()
         return [{'username': u, 'name': n, 'picture': pic, 'since': since, 'seen': seen and time.strftime('%Y-%m-%d', time.localtime(seen)), 'devices': d, **({'owner': True} if o else {})} for u, n, pic, since, seen, d, o in rows]
 
     def someone(self, username):

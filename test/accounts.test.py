@@ -77,6 +77,11 @@ with tempfile.TemporaryDirectory() as d:
     now[0] += 700; ok([why(a.sync, bo, 0, []) for _ in range(301)][-2:] == [None, 'slow'], 'not without end'); now[0] += 700
     u = a.data(me); ok('id' not in u['profile'] and len(u['games, lessons and settings']['go-finished']) > 5 and u['games, lessons and settings']['learn-go']['done'] == [0, 1, 3], 'the download has it all')
 
+    # the owner's list
+    with a.db: a.db.executemany("INSERT INTO people (mail, username, handle, name, picture, since) VALUES (?, ?, ?, 'L', 'boat', '2026-12')", [(f'l{i}', f'list{i}', f'list{i}') for i in range(30)])
+    ok(len(a.find('')) == a.count() > 30 and a.find('')[0]['username'] == 'list29' and len(a.find('LIST')) == 30 and not any('mail' in p for p in a.find('')), 'every account, the newest first, and no address')
+    with a.db: a.db.execute("DELETE FROM people WHERE handle GLOB 'list*'")
+
     # friends
     def make(n):
         now[0] += 400; k = ask(f'{n}@friends.example'); a.enter(k, sent[-1][1]); return a.who(a.create(k, P(username=n, name=n.title())))[0]

@@ -76,7 +76,7 @@
         ${sheet('Do they come back?', back, weeks.length ? 'Within seven days of their first visit.' : 'The first answer comes about a week after counting starts.')}
         ${!a ? '' : `${sheet('Accounts', numbers([['in all', a.all], ['here in the last 7 days', a.week], ['made in the last 30 days', a.steps.made], ['deleted in the last 30 days', a.steps.left]]) + chart('made', a.days, 'made', made) + '<p class="st-told"></p>')}
         ${sheet('Making an account', facts([step('Asked for a code', a.steps.asked), step('Typed the right one', a.steps.new + a.steps.back, a.steps.asked), ['Of those, people with an account already', a.steps.back.toLocaleString()], ['And new people', a.steps.new.toLocaleString()], ['New people who finished their account', a.steps.made.toLocaleString(), a.steps.new ? `${percent(Math.min(1, a.steps.made / a.steps.new))} of them` : '']]), 'The last 30 days.')}
-        ${!s.owner ? sheet('Look after accounts', '', 'Only your own account can do this. Open this page from it.') : sheet('Look after accounts', `<form class="st-find" data-find><label for="find">Username</label><div><input id="find" maxlength="21" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="${plain(page.find)}"><button class="lk-btn primary">Find</button></div></form><div id="found" aria-live="polite">${found()}</div>`, 'Type the beginning of a username, or leave it empty for the newest accounts.')}`}`;
+        ${!s.owner ? sheet('All accounts', '', 'Only your own account can see these. Open this page from it.') : sheet('All accounts', `${a.all > 20 ? `<form class="st-find" data-find><label for="find">Username</label><div><input id="find" maxlength="21" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" value="${plain(page.find)}"><button class="lk-btn primary">Find</button></div></form>` : ''}<div id="found" tabindex="-1" aria-live="polite">${found()}</div>`, 'Everyone with an account, the newest first.')}`}`;
     },
     games(s) {
       const rows = Object.entries(s.games).map(([g, n]) => ({ g, solo: n.solo || 0, friend: n.friend || 0, end: n.end || 0, learn: n.learn || 0 })).map(r => ({ ...r, all: r.solo + r.friend })).sort((a, b) => b.all - a.all);
@@ -118,23 +118,25 @@
     if (document.getElementById('people')) pointing('people', s.days, visitors);
     if (document.getElementById('games')) pointing('games', s.days, games);
     if (document.getElementById('made')) pointing('made', s.accounts.days, made);
+    if (page.tab === 'people' && s.owner) find(false, true);
     if (focus === 'me' && document.getElementById('me')) document.getElementById('me').focus({ preventScroll: true });
   }
 
-  async function manage(what, body) {
+  async function manage(what, body, quiet) {
     const r = await fetch(`/api/owner/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify(body) }).catch(() => null);
     if (r && r.ok) return r.json();
+    if (quiet) return null;
     const why = r ? (await r.json().catch(() => ({}))).error : '';
     await lake.tell(why === 'out' ? 'Sign in first, then open this page with the private link again.' : why === 'claimed' ? 'Another account opens this page already.' : why === 'nobody' ? 'That account is not there any more.' : 'That did not work. Try again in a moment.');
     return null;
   }
-  async function find(focus) {
-    const r = await manage('find', { text: page.find });
+  async function find(focus, quiet) {
+    const was = found(), r = await manage('find', { text: page.find }, quiet);
     if (!r) return;
     page.found = r.people;
     const el = document.getElementById('found');
-    if (el) el.innerHTML = found();
-    if (focus && document.getElementById('find')) document.getElementById('find').focus();
+    if (el && found() !== was) el.innerHTML = found();
+    if (focus && el) (document.getElementById('find') || el).focus();
   }
   const DO = {
     async claim() { if (await manage('claim', {})) { look(); await lake.tell('Done. Your page now has a button that opens this one.'); } },
