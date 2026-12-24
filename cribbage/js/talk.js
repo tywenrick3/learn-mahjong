@@ -18,7 +18,7 @@ const talk = {
     const playable = c => v.phase === 'play' && v.turn === me && crib.sum(v.pile.map(p => crib.value(p.card))) + crib.value(c) <= 31;
     const theirs = `<div class="row mid cb-them" data-place="them">${v.hands[them].map(() => draw.card(null)).join('')}</div>`;
     const cribAt = `<div class="cb-spot"><div class="cb-stack" data-place="crib">${v.crib.map(() => draw.card(null)).join('')}</div>${v.dealer === me ? 'Your crib' : 'Their crib'}</div>`;
-    const starter = `<div class="cb-spot"><div class="cb-stack" data-place="deck">${v.starter === null ? draw.card(null) : draw.card(v.starter)}</div>${v.starter === null ? 'Deck' : 'Starter'}</div>`;
+    const starter = `<div class="cb-spot"><div class="cb-stack deep" data-place="deck">${v.starter === null ? draw.card(null) : draw.card(v.starter)}</div>${v.starter === null ? 'Deck' : 'Starter'}</div>`;
     const n = crib.sum(v.pile.map(p => crib.value(p.card)));
     const pile = `<div><div class="cb-pile">${v.pile.map(p => draw.card(p.card, { more: p.seat === me ? 'p0' : 'p1' })).join('')}</div><p class="cb-count">${v.pile.length ? `<b>${n}</b> of 31` : ''}</p></div>`;
     const hand = `<div class="row mid cb-hand" data-place="me">${v.hands[me].map(c => draw.card(c, { tap: !ui.still, off: v.phase === 'play' && ui.ready() && !playable(c),

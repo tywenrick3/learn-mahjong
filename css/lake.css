@@ -1,13 +1,15 @@
 /* lake.css — Table Sense's shared look, "Still Lake".
-   Flat colour like a landscape print: scenery sits around the play area, never
-   behind the pieces. The same drawings are recoloured for four times of day,
+   Flat colour like a landscape print: scenery sits around the play area, and only
+   the quiet bands of the water lie behind the pieces. The same drawings are recoloured for four times of day,
    chosen by data-light on <html> (see js/lake.js).
 
    Rules for every game:
    - pieces are paper and ink, each with a rim of the other colour
    - --coach (seal red) means "the coach is pointing here" and nothing else
    - the last line of each light is for the seasons (js/seasons.js) and only colours scenery
-   - no gradients except the sky, no shadows, no textures behind pieces */
+   - boards are wood, and cards and tiles lie on the water
+   - no gradients except the sky, no textures behind pieces. Shade is a flat shape with a hard
+     edge: the front of a board, the side of a stone. Nothing is blurred */
 
 :root {
   --ink: #22304a;
@@ -18,6 +20,12 @@
   --head: 'Zen Old Mincho', 'Iowan Old Style', Palatino, Georgia, serif;
   --body: 'Zen Kaku Gothic New', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
   --round: 3px;
+  /* the water deepens toward the page, so words on it are never harder to read than on --water */
+  --deep1: color-mix(in srgb, var(--water), var(--page) 13%); --deep2: color-mix(in srgb, var(--water), var(--page) 26%); --deep3: color-mix(in srgb, var(--water), var(--page) 40%);
+  --bands: linear-gradient(var(--water) 28%, var(--deep1) 28% 56%, var(--deep2) 56% 84%, var(--deep3) 84%); /* where the drawn water has no room, see lake.water */
+  --wood: color-mix(in srgb, var(--paper), var(--pale) 52%); --wood-far: color-mix(in srgb, var(--wood), var(--rust) 9%); --wood-dark: color-mix(in srgb, var(--wood), var(--rust) 42%);
+  --edge: color-mix(in srgb, var(--rust), #22304a 22%); --below: color-mix(in srgb, var(--water), var(--ink) 26%);
+  --paper-shade: color-mix(in srgb, var(--paper), var(--near) 24%); --ink-light: color-mix(in srgb, var(--ink), var(--p2) 34%);
 }
 :root, [data-light=morning] {
   color-scheme: light;
@@ -61,6 +69,15 @@ svg .lk-night { opacity: 0; transition: opacity .6s; }
 [data-light=night] .lk-lamp { fill: var(--lamp) !important; }
 [data-light=night] .lk-scene .lk-sun { r: 14px; }
 [data-light=night] .lk-low .lk-sun { r: 5.5px; }
+
+/* the water under a table, drawn by lake.water */
+.lk-deep { position: relative; isolation: isolate; }
+.lk-water { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lk-water path { transition: fill .6s, stroke .6s; }
+.lk-water .light { fill: none; stroke: var(--p2); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.stage .lk-water .light { display: none; } /* names stand there */
+@media (max-width: 760px) { .lk-water .light { display: none; } } /* no room beside the table */
+@media (max-height: 480px) and (min-width: 561px) { .lk-water { display: none; } }
 
 /* now and then, as the turn passes on, the scenery stirs (lk-stir, set by lake.stir) */
 .lk-birds, .lk-beam, .lk-smoke, .lk-petal { opacity: 0; }

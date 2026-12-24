@@ -18,7 +18,7 @@ const draw = (() => {
   // The deck, with the trump card showing from under it
   function deck(left, trump, holding = true) {
     const word = left > 1 ? `${left} left` : left ? 'Last card' : 'Trumps';
-    return `<div class="dk-spot"><div class="dk-deck" data-place="deck">${left > 1 ? back() : ''}${left ? `<div class="dk-under">${card(trump)}</div>` : pip(suit(trump))}</div><p>${word}</p></div>`;
+    return `<div class="dk-spot"><div class="dk-deck ${left > 8 ? 'deep' : ''}" data-place="deck">${left > 1 ? back() : ''}${left ? `<div class="dk-under">${card(trump)}</div>` : pip(suit(trump))}</div><p>${word}</p></div>`;
   }
   // The attack: each card, and the one that beat it laid over it
   const attack = (table, more = () => '') => `<div class="dk-attack" data-place="attack">${table.map(p => `<div class="dk-pair ${p.by === null ? 'open' : ''}">${card(p.card, { more: more(p.card) })}${p.by === null ? '' : card(p.by)}</div>`).join('')}</div>`;

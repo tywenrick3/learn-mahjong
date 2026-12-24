@@ -114,7 +114,7 @@
   <script src="../js/history.js"></script>
   <script>
     // the first fifteen holes of each plank, with both sides a few points in
-    const board = draw.board([12, 9], [7, 4], ['', '']).replace('0 0 1020 210', '0 0 390 210').replace(/aria-label="[^"]*"/, 'aria-label="One end of a cribbage board, with two pegs for each player"');
+    const board = draw.board([12, 9], [7, 4], ['', '']).replace('0 0 1020 225', '0 0 390 225').replace(/aria-label="[^"]*"/, 'aria-label="One end of a cribbage board, with two pegs for each player"');
     story('pier', c => c === 'board' ? board : draw.card(Number(c)));
   </script>
 </body>

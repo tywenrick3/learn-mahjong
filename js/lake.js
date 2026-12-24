@@ -237,6 +237,15 @@ const lake = {
   birds: (x, y) => `<g transform="translate(${x} ${y})"><path class="lk-birds" d="M-9-3Q-4-6 0 0Q4-6 9-3M13 5Q17 2 20 7Q23 2 27 5M-26 8Q-22 5-19 10Q-16 5-12 8" fill="none" style="stroke:var(--near)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`,
 };
 
+// The water under a table: flat bands that deepen away from the shore, and a few strokes of light
+lake.water = host => {
+  const wave = (y, a, n) => `M0 ${y}${Array.from({ length: n }, (_, i) => `Q${(i + .5) * 100 / n} ${y + (i % 2 ? -a : a)} ${(i + 1) * 100 / n} ${y}`).join('')}V100H0Z`;
+  host.classList.add('lk-deep');
+  host.insertAdjacentHTML('afterbegin', `<svg class="lk-water" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${
+    [[31, 1.1, 3], [58, -1.4, 2], [85, 1.1, 3]].map(([y, a, n], i) => `<path d="${wave(y, a, n)}" style="fill:var(--deep${i + 1})"/>`).join('')}<path class="light" d="M3 61H9M5.5 63H8.5M92 41H98M94 43H97"/></svg>`);
+};
+if (document.addEventListener) document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.dl-table, .bg-water, .stage, .ln-stage:not(.bg-table)').forEach(lake.water));
+
 lake.apply();
 setInterval(() => lake.apply(), 60000);
 

@@ -52,7 +52,7 @@ const hanafuda = {
     const side = (seat, name) => `<div class="hf-side"><div class="hf-who">${name}<b>${v.scores[seat]}</b>${v.koi[seat] ? '<small>said koi-koi</small>' : v.best[seat] ? `<small>${points(v.best[seat])} so far</small>` : seat === v.dealer ? '<small>went first</small>' : '<small>&nbsp;</small>'}${seat === them ? `<div class="hf-back" data-place="them">${v.hands[them].map(() => draw.card(null)).join('')}</div>` : ''}</div><div class="hf-taken" data-place="taken${seat}">${taken(seat)}</div></div>`;
     const canPlay = v.phase === 'play' && mine;
     return `${side(them, ui.label())}
-      <div class="hf-mid"><div class="hf-deck" data-place="deck">${v.left ? draw.card(null) : ''}<div>${v.left} left</div></div>
+      <div class="hf-mid"><div class="hf-deck ${v.left > 8 ? 'deep' : ''}" data-place="deck">${v.left ? draw.card(null) : ''}<div>${v.left} left</div></div>
         <div class="hf-field">${v.field.map(c => draw.card(c, { tap: fits.includes(c), more: `${fits.includes(c) ? 'match' : ''} ${ui.told.includes(c) ? 'told' : ''}` })).join('')}</div></div>
       ${side(me, 'You')}
       <div class="row mid hf-hand" data-place="me">${v.hands[me].map(c => draw.card(c, { tap: true, off: mine && !canPlay, more: `${this.held === c ? 'up' : ''} ${ui.told.includes(c) ? 'told' : ''}` })).join('')}</div>`;

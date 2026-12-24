@@ -52,6 +52,7 @@ button { font: inherit; color: inherit; }
   background: var(--paper);
   vertical-align: top;
   user-select: none;
+  box-shadow: 0 calc(var(--tw) * var(--thick, .1)) 0 -.5px var(--wood-dark), 0 calc(var(--tw) * var(--thick, .1) + 1.5px) 0 -.5px var(--ink); /* the bamboo it is backed with */
 }
 .tile svg { display: block; width: 100%; height: 100%; }
 /* the back is ink, with a junk and its reflection in the harbour */
@@ -90,6 +91,8 @@ button.tile { cursor: pointer; }
   align-items: start;
 }
 .view { --bed: color-mix(in srgb, var(--p1) 55%, var(--water)); }
+/* in the evening the water is as dark as its shallows */
+[data-light=dusk] .view { --bed: color-mix(in srgb, var(--water), var(--ink) 34%); } [data-light=night] .view { --bed: color-mix(in srgb, var(--water), var(--ink) 42%); }
 .stage { background: var(--water); color: var(--on-water); --focus: var(--on-water); }
 .shore { aspect-ratio: 6 / 1; min-height: 88px; width: 100%; }
 
@@ -187,7 +190,7 @@ button.tile { cursor: pointer; }
   content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--p2); opacity: .22; pointer-events: none;
   -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'><path d='M-11.6 -6.8A13.4 13.4 0 0 1 11.6 -6.8M-7.3 -5.3A9 9 0 0 1 7.3 -5.3M-3.8 -2.6A4.6 4.6 0 0 1 3.8 -2.6M16.4 -6.8A13.4 13.4 0 0 1 39.6 -6.8M20.7 -5.3A9 9 0 0 1 35.3 -5.3M24.2 -2.6A4.6 4.6 0 0 1 31.8 -2.6M2.4 0.2A13.4 13.4 0 0 1 25.6 0.2M6.7 1.7A9 9 0 0 1 21.3 1.7M10.2 4.4A4.6 4.6 0 0 1 17.8 4.4M-11.6 7.2A13.4 13.4 0 0 1 11.6 7.2M-7.3 8.7A9 9 0 0 1 7.3 8.7M-3.8 11.4A4.6 4.6 0 0 1 3.8 11.4M16.4 7.2A13.4 13.4 0 0 1 39.6 7.2M20.7 8.7A9 9 0 0 1 35.3 8.7M24.2 11.4A4.6 4.6 0 0 1 31.8 11.4M2.4 14.2A13.4 13.4 0 0 1 25.6 14.2M6.7 15.7A9 9 0 0 1 21.3 15.7M10.2 18.4A4.6 4.6 0 0 1 17.8 18.4M-11.6 21.2A13.4 13.4 0 0 1 11.6 21.2M-7.3 22.7A9 9 0 0 1 7.3 22.7M-3.8 25.4A4.6 4.6 0 0 1 3.8 25.4M16.4 21.2A13.4 13.4 0 0 1 39.6 21.2M20.7 22.7A9 9 0 0 1 35.3 22.7M24.2 25.4A4.6 4.6 0 0 1 31.8 25.4' fill='none' stroke='%23000' stroke-width='1.1'/></svg>"); mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'><path d='M-11.6 -6.8A13.4 13.4 0 0 1 11.6 -6.8M-7.3 -5.3A9 9 0 0 1 7.3 -5.3M-3.8 -2.6A4.6 4.6 0 0 1 3.8 -2.6M16.4 -6.8A13.4 13.4 0 0 1 39.6 -6.8M20.7 -5.3A9 9 0 0 1 35.3 -5.3M24.2 -2.6A4.6 4.6 0 0 1 31.8 -2.6M2.4 0.2A13.4 13.4 0 0 1 25.6 0.2M6.7 1.7A9 9 0 0 1 21.3 1.7M10.2 4.4A4.6 4.6 0 0 1 17.8 4.4M-11.6 7.2A13.4 13.4 0 0 1 11.6 7.2M-7.3 8.7A9 9 0 0 1 7.3 8.7M-3.8 11.4A4.6 4.6 0 0 1 3.8 11.4M16.4 7.2A13.4 13.4 0 0 1 39.6 7.2M20.7 8.7A9 9 0 0 1 35.3 8.7M24.2 11.4A4.6 4.6 0 0 1 31.8 11.4M2.4 14.2A13.4 13.4 0 0 1 25.6 14.2M6.7 15.7A9 9 0 0 1 21.3 15.7M10.2 18.4A4.6 4.6 0 0 1 17.8 18.4M-11.6 21.2A13.4 13.4 0 0 1 11.6 21.2M-7.3 22.7A9 9 0 0 1 7.3 22.7M-3.8 25.4A4.6 4.6 0 0 1 3.8 25.4M16.4 21.2A13.4 13.4 0 0 1 39.6 21.2M20.7 22.7A9 9 0 0 1 35.3 22.7M24.2 25.4A4.6 4.6 0 0 1 31.8 25.4' fill='none' stroke='%23000' stroke-width='1.1'/></svg>");
 }
-.pond .tile { --tw: var(--pt); }
+.pond .tile { --tw: var(--pt); --thick: .07; }
 .pond .tile .idx { display: none; }
 .pond .tile .art { transform: translate(3px, 4px) scale(.9); } /* no number in the corner, so the picture has the whole face */
 .pond-top { grid-area: ptop; }
@@ -361,8 +364,9 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: "note note" "shore shore" "top top" "left right" "center center" "you you" "coach coach" "tools tools" "log log";
     gap: 12px 8px;
-    background: var(--water); color: var(--on-water); --focus: var(--on-water);
+    background: var(--bands); color: var(--on-water); --focus: var(--on-water);
   }
+  #game-view:not(.in-lobby) .lk-water { display: none; }
   #game-view:not(.in-lobby) :is(.stage, #board, .table, .side) { display: contents; }
   .net-note { grid-area: note; }
   #game-view .shore { grid-area: shore; }
@@ -456,7 +460,7 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
   /* a question goes under your hand, so that the hand does not move */
   .you:has(.prompt .lk-btn) .you-top { display: contents; }
   .you:has(.prompt .lk-btn) .plate { min-height: 52px; align-self: flex-start; }
-  .you:has(.prompt .lk-btn) .prompt { order: 1; position: sticky; bottom: 0; z-index: 2; gap: 6px 4px; padding-bottom: 6px; background: var(--water); }
+  .you:has(.prompt .lk-btn) .prompt { order: 1; position: sticky; bottom: 0; z-index: 2; gap: 6px 4px; padding-bottom: 6px; background: var(--deep3); }
 }
 @media (min-height: 701px) and (min-width: 561px) and (max-width: 600px) {
   .you .prompt .prompt-text { flex-basis: 100%; }
@@ -476,7 +480,7 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
 @media (max-height: 480px) and (min-width: 561px) {
   .view { padding: 0 0 20px; }
   #game-view:not(.in-lobby) {
-    display: grid; background: var(--water); color: var(--on-water); --focus: var(--on-water);
+    display: grid; background: var(--bands); color: var(--on-water); --focus: var(--on-water);
     grid-template-columns: 84px minmax(0, 1fr) 84px clamp(160px, 26vw, 250px);
     grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     grid-template-areas: "note note note note" "left center right coach" "you you you you" "tools tools tools tools" "log log log log";

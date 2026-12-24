@@ -1,5 +1,5 @@
-// draw.js — the pieces and the board. The squares are two shades of the water;
-// the pieces are cut from ink with a paper rim, or paper with an ink rim.
+// draw.js — the pieces and the board. The squares are two shades of wood; the pieces
+// are cut from ink with a paper rim, or paper with an ink rim, with one side in shade.
 
 const draw = (() => {
   // Each piece in a box of 100: its outline, then the lines cut into it
@@ -14,9 +14,10 @@ const draw = (() => {
     6: ['M46.5 6.5H53.5V12.5H59.5V19.5H53.5V24.5Q61 26 62.5 32Q75.5 29 75.5 38.5Q74 48 65 56H67Q70.5 56 70.5 59.5T67 63H63.5Q64.5 71 71 78H29Q35.5 71 36.5 63H33Q29.5 63 29.5 59.5T33 56H35Q26 48 24.5 38.5Q24.5 29 37.5 32Q39 26 46.5 24.5V19.5H40.5V12.5H46.5Z', 'M32.5 50Q50 45 67.5 50'],
   };
   const EYE = 'M39.5 29.5A2.7 2.7 0 1 1 39.5 34.9A2.7 2.7 0 1 1 39.5 29.5Z';
+  let cuts = 0; // each shaded side is cut to its piece, by a name of its own
   const piece = n => {
-    const [body, cut] = SHAPE[Math.abs(n)], [fill, rim] = n < 0 ? ['ink', 'paper'] : ['paper', 'ink'];
-    return `<svg viewBox="0 0 100 100" aria-hidden="true"><g style="fill:var(--${fill});stroke:var(--${rim})" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="${foot(FOOT[Math.abs(n)])}"/><path d="${body}"/>${cut ? `<path d="${cut}" fill="none"/>` : ''}</g>${Math.abs(n) === 2 ? `<path d="${EYE}" style="fill:var(--${rim})"/>` : ''}</svg>`;
+    const [body, cut] = SHAPE[Math.abs(n)], [fill, rim] = n < 0 ? ['ink', 'paper'] : ['paper', 'ink'], base = foot(FOOT[Math.abs(n)]), id = `ch-cut-${++cuts}`;
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><g style="fill:var(--${fill});stroke:var(--${rim})" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="${base}"/><path d="${body}"/><clipPath id="${id}"><path d="${base}${body}"/></clipPath><path clip-path="url(#${id})" stroke="none" d="${n < 0 ? 'M0 0H42Q33 40 38 60L27 92H0Z' : 'M57 0H100V100H64Q57 60 57 0Z'}" style="fill:var(--${n < 0 ? 'ink-light' : 'paper-shade'})"/><path d="${base}" fill="none"/><path d="${body}" fill="none"/>${cut ? `<path d="${cut}" fill="none"/>` : ''}</g>${Math.abs(n) === 2 ? `<path d="${EYE}" style="fill:var(--${rim})"/>` : ''}</svg>`;
   };
 
   const place = (s, flip) => flip ? [7 - s % 8, 7 - (s >> 3)] : [s % 8, s >> 3];

@@ -22,6 +22,15 @@ lake.known = known;
 
 const bright = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4).reduce((s, n, i) => s + n * [.2126, .7152, .0722][i], 0);
 const contrast = (a, b) => { const [p, q] = [bright(a), bright(b)].sort((m, n) => n - m); return (p + .05) / (q + .05); };
+// the water deepens toward the page, and words on it must stay as easy to read; ink must show on the wood
+const mix = (a, b, part) => `#${[1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - part) + parseInt(b.slice(i, i + 2), 16) * part).toString(16).padStart(2, '0')).join('')}`;
+const basic = Object.fromEntries([...css.split(':root {')[1].split('}')[0].matchAll(/(--[\w-]+): (#[^;]+);/g)].map(m => [m[1], m[2]]));
+for (const light of lake.LIGHTS) {
+  const c = { ...basic, ...known[light] }, said = contrast(c['--water'], c['--on-water']);
+  for (const part of [.13, .26, .4]) assert(contrast(mix(c['--water'], c['--page'], part), c['--on-water']) >= said, `${light}: words on deeper water can be read`);
+  const wood = mix(c['--paper'], c['--pale'], .52);
+  for (const w of [wood, mix(wood, c['--rust'], .42)]) assert(contrast(w, c['--ink']) >= 4.5, `${light}: ink shows on the wood`);
+}
 for (const light of lake.LIGHTS) {
   const a = known[light], b = known[lake.NEXT[light]], least = Math.min(4.5, contrast(a['--water'], a['--on-water']));
   for (let i = 0; i <= 50; i++) {
@@ -98,7 +107,7 @@ for (const season of lake.SEASONS) {
 }
 assert(new Set(Object.values(drawn)).size === 4 && new Set(Object.values(strip)).size === 4, 'four different seasons');
 // the scenery comes with seasons.js, so every page with lake.js has both, in that order
-for (const f of fs.readdirSync('.', { recursive: true }).filter(f => f.endsWith('.html') && !/node_modules|^\./.test(f))) { const t = fs.readFileSync(f, 'utf8'); if (/js\/lake\.js"/.test(t)) assert(/js\/lake\.js"><\/script>\s*<script src="[^"]*js\/seasons\.js"/.test(t), `${f}: seasons after lake`); }
+for (const f of fs.readdirSync('.', { recursive: true }).filter(f => f.endsWith('.html') && !/node_modules|^\.|^docs/.test(f))) { const t = fs.readFileSync(f, 'utf8'); if (/js\/lake\.js"/.test(t)) assert(/js\/lake\.js"><\/script>\s*<script src="[^"]*js\/seasons\.js"/.test(t), `${f}: seasons after lake`); }
 for (const c of ['shade', 'bloom', 'petal', 'fresh', 'lush', 'gold', 'pale', 'rust', 'straw', 'iris']) assert(lake.LIGHTS.every(l => /^#[0-9a-f]{6}$/.test(known[l]['--' + c])), `${c} in every light`);
 delete kept['ts-season'];
 

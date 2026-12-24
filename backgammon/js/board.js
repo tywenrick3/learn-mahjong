@@ -22,7 +22,7 @@ const board = (() => {
   const placeOf = i => (i === 25 ? 'bar0' : i === 0 ? 'bar1' : i);
 
   function checker(mine, extra = '') {
-    return `<circle r="${R - 1.5}" style="fill:var(--${mine ? 'ink' : 'paper'});stroke:var(--${mine ? 'paper' : 'ink'})" stroke-width="3"/>${extra}`;
+    return `<circle r="${R - 1.5}" style="fill:var(--${mine ? 'ink' : 'paper'});stroke:var(--${mine ? 'paper' : 'ink'})" stroke-width="3"/><path d="${mine ? 'M-20 5A20.6 20.6 0 0 1 5 -20A27 27 0 0 0 -20 5Z' : 'M17 -17A24 24 0 0 1 -17 17A31.5 31.5 0 0 0 17 -17Z'}" style="fill:var(--${mine ? 'ink-light' : 'paper-shade'})"/>${extra}`;
   }
   const at = ({ x, y }, inner, attrs = '') => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" ${attrs}>${inner}</g>`;
 
@@ -61,7 +61,7 @@ const board = (() => {
   // Marks for where the chosen checker can go
   function marks(pos, targets, clear = 40) {
     return targets.map(to => {
-      if (to === 0) return `<rect x="${TRAY + 14}" y="${H / 2 + clear}" width="${W - TRAY - 20}" height="${H / 2 - TOP - clear}" rx="4" fill="none" style="stroke:var(--on-water)" stroke-width="4" stroke-dasharray="8 7"/>`;
+      if (to === 0) return `<rect x="${TRAY + 17}" y="${H / 2 + clear}" width="${W - TRAY - 30}" height="${H / 2 - TOP - clear}" rx="4" fill="none" style="stroke:var(--on-water)" stroke-width="4" stroke-dasharray="8 7"/>`;
       const n = pos[to] > 0 ? pos[to] : 0;
       return at(spot(to, n, n + 1), pos[to] < 0
         ? `<circle r="${R + 3}" fill="none" style="stroke:var(--on-water)" stroke-width="5"/>`
@@ -109,16 +109,16 @@ const board = (() => {
   //   played: [{ from, to }], a move to show in ink beside the hint,
   //   cube: { stake, side: 1 | 0 | -1 (mine, middle, theirs), offered, ask } }
   function draw(t) {
-    const pos = t.position;
-    let s = '';
+    const pos = t.position, hole = `M18 24H${barX - BARW / 2 - 2}V656H18ZM${barX + BARW / 2 + 2} 24H954V656H${barX + BARW / 2 + 2}ZM962 24H1010V656H962Z`;
+    // a wooden frame around the water, with its front edge just below the picture's own box
+    let s = `<rect x="4" y="10" width="1012" height="684" rx="8" style="fill:var(--edge)"/><path d="M10 0H1010Q1016 0 1016 6V674Q1016 680 1010 680H10Q4 680 4 674V6Q4 0 10 0Z" style="fill:var(--wood)"/><path d="${hole}" style="fill:var(--deep1)"/><path d="${hole.replaceAll('656', '30')}" style="fill:var(--below)"/>`;
     for (let p = 1; p <= 24; p++) {
       const up = p > 12, x = pointX(p);
       s += `<path d="M7 0H${PW - 7}L${PW / 2} ${PH}Z" transform="translate(${x} ${up ? TOP : H - TOP})${up ? '' : ' scale(1 -1)'}" style="fill:var(--p${p % 2 + 1})"/>
         <text class="num" x="${x + PW / 2}" y="${up ? 18 : H - 8}">${p}</text>`;
     }
-    s += `<path d="M${barX} ${TOP}V${H - TOP}M${TRAY + 8} ${TOP}V${H - TOP}" style="stroke:var(--p1)" stroke-width="3"/>`;
-
-    s += '<g class="rings"></g>'; // ripples, on the water and under the checkers
+    // ripples, on the water and under the checkers
+    s += `<clipPath id="bg-hole"><path d="${hole}"/></clipPath><g class="rings" clip-path="url(#bg-hole)"></g>`;
 
     // checkers already borne off, as a stack of edges
     t.off.forEach((n, who) => {

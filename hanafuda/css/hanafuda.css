@@ -15,7 +15,8 @@
 .hf-back { --card: 22px; display: flex; gap: 3px; margin-top: 4px; }
 .hf-back .card { border-width: 1px; border-radius: 2px; outline: 0; background-size: 74% auto; } .hf-back .card + .card { margin-left: calc(var(--card) * -.36); } /* eight must fit beside what is taken */
 .hf-mid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: center; margin: 8px 0 4px; padding: 10px 0; border-block: 2px solid color-mix(in srgb, currentColor 30%, transparent); }
-.hf-deck { text-align: center; font-size: .92rem; }
+.dl-table .lk-water .light { display: none; } /* scores stand there */
+.hf-deck { text-align: center; font-size: .92rem; } .hf-deck > div { margin-top: 9px; }
 .hf-field { display: grid; grid-template-columns: repeat(auto-fill, var(--card)); gap: 10px; min-height: calc(var(--card) * 3.2 + 10px); align-content: center; --card: 68px; }
 .hf-field .card.match { outline: 3px solid var(--on-water); outline-offset: 2px; }
 .hf-hand { padding-top: 18px; min-height: calc(var(--card) * 1.6 + 18px); }
@@ -38,7 +39,7 @@
   .hf-taken { --card: 27px; gap: 6px; min-height: 45px; }
   .hf-back { --card: 9px; gap: 2px; }
   .hf-mid { grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 8px 0 2px; padding: 10px 0; }
-  .hf-deck { display: flex; align-items: center; gap: 8px; } .hf-deck .card { --card: 20px; }
+  .hf-deck { display: flex; align-items: center; gap: 8px; } .hf-deck .card { --card: 20px; box-shadow: none !important; } .hf-deck > div { margin: 0; }
   .hf-field { --card: calc((100vw - 28px - 5 * 8px) / 6); gap: 8px; }
   .hf-end { min-height: 400px; } .hf-end h2 { font-size: 1.6rem; } .hf-end ul { gap: 8px; } .hf-end li { gap: 2px 12px; } .hf-end .row { --card: 32px; }
 }

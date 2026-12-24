@@ -2,14 +2,18 @@
 .cb-board { margin-bottom: 14px; }
 .cb-board svg { display: block; width: 100%; height: auto; }
 .cb-board .plank { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
+.cb-board .plank.side { fill: var(--edge); } .cb-board .middle { fill: color-mix(in srgb, var(--paper), var(--pale) 30%); }
+.cb-board .below { stroke: var(--below); stroke-width: 3; stroke-linecap: round; }
 .cb-board .seam { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; } /* open at the end where the pegs turn back */
 .cb-board .across { stroke: var(--ink); stroke-width: 1.5; opacity: .3; }
 .cb-board .post { fill: var(--ink); }
 .cb-board .hole { r: 4px; fill: var(--ink); }
-.cb-board .peg { r: 9.5px; stroke-width: 3; transition: transform .5s ease-out; }
+.cb-board .pin { r: 9.5px; } .cb-board .peg path { stroke: none; transform: scale(.82); }
+.cb-board .peg { stroke-width: 3; transition: transform .5s ease-out; }
 .cb-board .p0 { fill: var(--ink); stroke: var(--paper); }
 .cb-board .p1 { fill: var(--paper); stroke: var(--ink); }
-.cb-board .front { r: 11.5px; stroke-width: 4; }
+.cb-board .p0 path { fill: var(--ink-light); } .cb-board .p1 path { fill: var(--paper-shade); }
+.cb-board .front { stroke-width: 4; } .cb-board .front .pin { r: 11.5px; } .cb-board .front path { transform: none; }
 .cb-who { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 10px; font-weight: 700; }
 .cb-who b { font: 700 1.5rem/1 var(--head); margin-left: 8px; font-variant-numeric: tabular-nums; }
 .cb-who small { font-size: .9rem; font-weight: 400; }
@@ -46,7 +50,7 @@
 .cb-guess .lk-btn { min-width: 48px; }
 @media (max-width: 600px) {
   .cb-board { margin: 0 -8px 8px; }
-  .cb-board .hole { r: 5px; } .cb-board .peg { r: 12px; } .cb-board .front { r: 14px; stroke-width: 5; }
+  .cb-board .hole { r: 5px; } .cb-board .pin { r: 12px; } .cb-board .peg path { transform: scale(1.04); } .cb-board .front { stroke-width: 5; } .cb-board .front .pin { r: 14px; } .cb-board .front path { transform: scale(1.2); }
   .cb-them { --card: 34px; margin-bottom: 8px; min-height: 50px; }
   .cb-mid { gap: 10px; min-height: 136px; }
   .cb-spot { font-size: .82rem; } .cb-spot .cb-stack { --card: 50px; --step: 3px; }
@@ -65,7 +69,7 @@
   .cb-show { min-height: calc(27svh + min(92px, 10.8svh) * 1.4 + 34px); gap: 6px 30px; } .cb-show .row { --card: min(88px, 10.5svh); }
 }
 @media (max-height: 620px) and (max-width: 600px) {
-  .cb-board { margin-bottom: 4px; } .cb-who { margin-bottom: 4px; } .cb-who b { font-size: 1.3rem; }
+  .cb-board { margin-bottom: -2px; } .cb-who { margin-bottom: 4px; } .cb-who b { font-size: 1.3rem; }
   .cb-them { --card: 24px; min-height: 36px; margin-bottom: 2px; }
   .cb-mid { min-height: 108px; }
   .cb-spot .cb-stack, .cb-pile { --card: 42px; } .cb-pile { min-height: 78px; }
@@ -95,4 +99,4 @@
 /* history: five cards in one line, the turned-up one apart, and one end of the board */
 .hs-story .row.hand { --card: min(54px, calc((100vw - 64px) / 5)); --gap: 6px; flex-wrap: nowrap; } .hs-story .row.hand .card:last-child { margin-left: 8px; }
 @media (min-width: 1040px) { .hs-story .row.hand { --card: 47px; } }
-.hs-story .cb-board { width: min(100%, 360px); margin: 0; } .hs-story .cb-board .hole { r: 4px; } .hs-story .cb-board .peg { r: 9.5px; stroke-width: 3; } .hs-story .cb-board .front { r: 11.5px; stroke-width: 4; }
+.hs-story .cb-board { width: min(100%, 360px); margin: 0; } .hs-story .cb-board .hole { r: 4px; } .hs-story .cb-board .pin { r: 9.5px; } .hs-story .cb-board .peg { stroke-width: 3; } .hs-story .cb-board .peg path { transform: scale(.82); } .hs-story .cb-board .front { stroke-width: 4; } .hs-story .cb-board .front .pin { r: 11.5px; } .hs-story .cb-board .front path { transform: none; }
