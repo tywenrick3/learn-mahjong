@@ -23,10 +23,11 @@ const lessonArt = (() => {
 
   // chess: the pieces of the board itself (chess/js/draw.js), in these colours
   const man = (n, x, y, s, a = 0) => turned(x, y, a, draw.piece(n).replace('<svg ', `<svg x="${-s / 2}" y="${-s / 2}" width="${s}" height="${s}" `));
-  const squares = (s, x0 = 0, y0 = 0) => { let d = ''; for (let j = 0; y0 + j * s < 48; j++) for (let i = 0; x0 + i * s < 66; i++) if ((i + j) % 2 === 0) d += `M${x0 + i * s} ${y0 + j * s}h${s}v${s}h${-s}Z`; return p(d, 'light'); };
+  const squares = (s, x0 = 0, y0 = 0) => { let d = ''; for (let j = 0; y0 + j * s < 48; j++) for (let i = 0; x0 + i * s < 66; i++) if ((i + j) % 2 === 0) d += `M${x0 + i * s} ${y0 + j * s}h${s}v${s}h${-s}Z`; return box(0, y0, 66, 50 - y0, 0, 'wood') + p(d, 'dark'); };
 
   // Go
-  const net = (s, x0, y0, edge = {}) => { let d = ''; for (let x = x0; x < 66; x += s) d += `M${x} ${edge.top ?? 0}V${edge.bottom ?? 48}`; for (let y = y0; y < 48; y += s) d += `M${edge.left ?? 0} ${y}H66`; return line(d, 'mid', 1.1); };
+  const plank = box(0, 0, 66, 48, 0, 'wood') + p('M44 0H67V48H28Z', 'grain');
+  const net = (s, x0, y0, edge = {}) => { let d = ''; for (let x = x0; x < 66; x += s) d += `M${x} ${edge.top ?? 0}V${edge.bottom ?? 48}`; for (let y = y0; y < 48; y += s) d += `M${edge.left ?? 0} ${y}H66`; return line(d, 'edge', 1); };
   const stones = (r, black, white = []) => black.map(([x, y]) => checker(x, y, r)).join('') + white.map(([x, y]) => checker(x, y, r, 0)).join('');
 
   // playing cards
@@ -62,18 +63,20 @@ const lessonArt = (() => {
   const hidden = (x, y, a, k = 1) => turned(x, y, a, `<g transform="scale(${k})">${box(-9.6, -12.6, 19.2, 27.6, 3, 'ink') + box(-8.5, -8, 17, 21.9, 2, 'paper') + box(-8.5, -11.5, 17, 22.8, 2, 'green')}</g>`);
   const person = (x, y, c) => p(`M${x - 8} ${y + 16}Q${x - 8} ${y + 5} ${x} ${y + 5}T${x + 8} ${y + 16}Z`, c) + dot(x, y, 4.6, c);
 
+  const framed = (field, k = .9) => `<g transform="translate(${33 - 33 * k} ${24 - 24 * k}) scale(${k})">${field}</g>` + `<path d="M-1-1H67V49H-1ZM3 2.8V45.2H63V2.8Z" fill-rule="evenodd" style="fill:var(--l-wood)"/>`;
+  const floored = field => `<g transform="translate(0 -4)">${field}</g>` + box(-1, 44, 68, 5, 0, 'wood') + box(-1, 47, 68, 2, 0, 'edge');
   const ALL = {
     backgammon: () => [
       // the board
-      [0, 1, 2, 3, 4, 5].map(i => spike(3 + i * 10 + (i > 2 ? 1 : 0), 9, 21, -1, i % 2 ? 'mid' : 'light') + spike(3 + i * 10 + (i > 2 ? 1 : 0), 9, 27, 49, i % 2 ? 'light' : 'mid')).join('') + line('M33.5 0V48', 'mid', 1.4) + [[7.5, 5], [7.5, 13], [48.5, 5, 0], [48.5, 13, 0]].map(([x, y, d]) => checker(x, y, 4.6, d)).join('') + [[7.5, 43, 0], [7.5, 35, 0], [7.5, 27, 0], [58.5, 43], [58.5, 35]].map(([x, y, d]) => checker(x, y, 4.6, d)).join(''),
+      framed([0, 1, 2, 3, 4, 5].map(i => spike(3 + i * 10 + (i > 2 ? 1 : 0), 9, 21, -1, i % 2 ? 'mid' : 'light') + spike(3 + i * 10 + (i > 2 ? 1 : 0), 9, 27, 49, i % 2 ? 'light' : 'mid')).join('') + box(31.8, -2, 3.6, 52, 0, 'wood') + [[7.5, 5], [7.5, 13], [48.5, 5, 0], [48.5, 13, 0]].map(([x, y, d]) => checker(x, y, 4.6, d)).join('') + [[7.5, 43, 0], [7.5, 35, 0], [7.5, 27, 0], [58.5, 43], [58.5, 35]].map(([x, y, d]) => checker(x, y, 4.6, d)).join('')),
       // moving
-      [0, 1, 2, 3].map(i => spike(1 + i * 16, 16, 21, 49, i % 2 ? 'mid' : 'light')).join('') + `<g stroke-dasharray="1 5">${line('M12 33Q30-6 52 26', 'paper', 2.6)}</g>` + checker(9, 40, 7) + checker(57, 40, 7) + die(33, 32, -12, 8, THREE),
+      floored([0, 1, 2, 3].map(i => spike(1 + i * 16, 16, 21, 49, i % 2 ? 'mid' : 'light')).join('') + `<g stroke-dasharray="1 5">${line('M12 33Q30-6 52 26', 'paper', 2.6)}</g>` + checker(9, 40, 7) + checker(57, 40, 7) + die(33, 32, -12, 8, THREE)),
       // hitting and safety
-      [0, 1, 2].map(i => spike(-2 + i * 23, 23, 12, 49, i % 2 ? 'light' : 'mid')).join('') + line('M36 8L38 13M46 6V12M56 9L53 14M31 17L36 19', 'sun', 2.6) + checker(33, 38, 8.5, 0) + checker(45, 26, 9.5) + checker(10, 41, 6.5) + checker(10, 30, 6.5),
+      floored([0, 1, 2].map(i => spike(-2 + i * 23, 23, 12, 49, i % 2 ? 'light' : 'mid')).join('') + line('M36 8L38 13M46 6V12M56 9L53 14M31 17L36 19', 'sun', 2.6) + checker(33, 38, 8.5, 0) + checker(45, 26, 9.5) + checker(10, 41, 6.5) + checker(10, 30, 6.5)),
       // taking them off
-      [0, 1, 2].map(i => spike(i * 14, 14, 18, 49, i % 2 ? 'light' : 'mid')).join('') + box(47, -2, 14, 52, 0, 'mid') + box(49.5, 30, 9, 3.4, 1, 'ink') + box(49.5, 35, 9, 3.4, 1, 'ink') + box(49.5, 40, 9, 3.4, 1, 'ink') + line('M21 31Q26 8 42 11', 'paper', 2.2) + checker(7, 41, 6) + checker(21, 41, 6) + checker(21, 30, 6) + checker(44, 13, 7.5),
+      floored([0, 1, 2].map(i => spike(i * 14, 14, 18, 49, i % 2 ? 'light' : 'mid')).join('') + box(44, -2, 3.4, 54, 0, 'wood') + box(60.6, -2, 6, 54, 0, 'wood') + box(47.4, -2, 13.2, 54, 0, 'mid') + box(49.5, 30, 9, 3.4, 1, 'ink') + box(49.5, 35, 9, 3.4, 1, 'ink') + box(49.5, 40, 9, 3.4, 1, 'ink') + line('M21 31Q26 8 42 11', 'paper', 2.2) + checker(7, 41, 6) + checker(21, 41, 6) + checker(21, 30, 6) + checker(44, 13, 7.5)),
       // playing well: a wall they cannot pass
-      [0, 1, 2, 3, 4].map(i => spike(17 + i * 9.8, 9.8, 14, 49, i % 2 ? 'light' : 'mid') + checker(22 + i * 9.8, 43, 4.8) + checker(22 + i * 9.8, 34, 4.8)).join('') + checker(9, 39, 6.5, 0) + line('M6 26Q14 14 22 21M17.5 22L22 21L21 16.5', 'sun', 2.2),
+      floored([0, 1, 2, 3, 4].map(i => spike(17 + i * 9.8, 9.8, 14, 49, i % 2 ? 'light' : 'mid') + checker(22 + i * 9.8, 43, 4.8) + checker(22 + i * 9.8, 34, 4.8)).join('') + checker(9, 39, 6.5, 0) + line('M6 26Q14 14 22 21M17.5 22L22 21L21 16.5', 'sun', 2.2)),
       // your first game: up the mountain
       climb(die(17, 38, -10, 5, FOUR) + die(29, 41, 14, 5, FIVE, 1)),
       // doubling: the lantern
@@ -94,32 +97,32 @@ const lessonArt = (() => {
       // check and checkmate: the king falls
       squares(16.5, 0, -1.5) + man(-5, 15, 21, 38) + man(6, 46, 32, 36, 78),
       // special moves: castling
-      squares(16.5, 0, 31.5) + man(6, 18, 30, 32) + man(4, 49, 32, 27) + sweep('M50 16Q43 4 28 8', 28, 8, 165) ,
+      squares(16.5, 0, 31.5) + man(6, 18, 30, 32) + man(4, 49, 32, 27) + sweep('M50 16Q43 4 28 8', 28, 8, 165),
       // two things at once
       squares(16.5, 0, -1.5) + sweep('M27 26L19 18', 19, 18, 225) + sweep('M39 26L47 18', 47, 18, -45) + man(-4, 10, 11, 21) + man(-5, 56, 11, 21) + man(2, 33, 32, 31),
       // starting a game
-      dot(33, 28, 19, 'gold') + sparks(33, 28, 21, [-60, -30, 0, 30, 60], 'paper') + p('M-1 37H67V49H-1Z', 'light') + [7, 20, 46, 59].map(x => man(1, x, 36, 20)).join('') + man(1, 33, 25, 26),
+      dot(33, 28, 19, 'gold') + sparks(33, 28, 21, [-60, -30, 0, 30, 60], 'paper') + p('M-1 37H67V49H-1Z', 'wood') + [7, 20, 46, 59].map(x => man(1, x, 36, 20)).join('') + man(1, 33, 25, 26),
       // finishing: nowhere left to go
       squares(16.5, 0, -1.5) + line('M12 7H44M12 23.5H66', 'sun', 2.4) + man(4, 8.5, 7, 17) + man(4, 8.5, 24, 17) + man(-6, 55, 8, 18) + man(6, 41.5, 40, 17),
     ],
 
     go: () => [
       // the board and the stones
-      net(12, 9, 0) + [[21, 12], [45, 12], [21, 36], [45, 36]].map(([x, y]) => dot(x, y, 1.5, 'mid')).join('') + stones(6, [[21, 24], [33, 12], [45, 36]], [[33, 24], [45, 24], [21, 36]]),
+      plank + net(12, 9, 0) + [[21, 12], [45, 12], [21, 36], [45, 36]].map(([x, y]) => dot(x, y, 1.5, 'edge')).join('') + stones(6, [[21, 24], [33, 12], [45, 36]], [[33, 24], [45, 24], [21, 36]]),
       // free sides
-      net(16, 1, 8) + checker(33, 24, 9) + [[33, 8], [33, 40], [17, 24], [49, 24]].map(([x, y]) => dot(x, y, 4.5, 'back') + dot(x, y, 3.4, 'sun')).join(''),
+      plank + net(16, 1, 8) + checker(33, 24, 9) + [[33, 8], [33, 40], [17, 24], [49, 24]].map(([x, y]) => dot(x, y, 4.5, 'wood') + dot(x, y, 3.4, 'sun')).join(''),
       // capturing: the stone in the middle is lifted off
-      net(14, 12, 12) + stones(7, [[26, 12], [12, 26], [40, 26], [26, 40]]) + dot(26, 26, 2, 'mid') + `<g stroke-dasharray="1 4.5">${line('M28 24Q36 10 47 10', 'paper', 2.4)}</g>` + checker(55, 11, 7.5, 0),
+      plank + net(14, 12, 12) + stones(7, [[26, 12], [12, 26], [40, 26], [26, 40]]) + dot(26, 26, 1.8, 'edge') + `<g stroke-dasharray="1 4.5">${line('M28 24Q36 10 47 10', 'sun', 2.4)}</g>` + checker(55, 11, 7.5, 0),
       // where you cannot play
-      net(14, 5, 10) + stones(7, [], [[33, 10], [19, 24], [47, 24], [33, 38]]) + line('M29 20L37 28M37 20L29 28', 'sun', 3),
+      plank + net(14, 5, 10) + stones(7, [], [[33, 10], [19, 24], [47, 24], [33, 38]]) + line('M29 20L37 28M37 20L29 28', 'sun', 3),
       // staying alive: two eyes
-      net(11, 0, 2) + stones(5.7, [0, 1, 2, 3, 4].flatMap(i => [0, 1, 2].map(j => [11 + i * 11, 13 + j * 11])).filter(([x, y]) => y !== 24 || (x !== 22 && x !== 44))) + dot(22, 24, 3, 'sun') + dot(44, 24, 3, 'sun'),
+      plank + net(11, 0, 2) + stones(5.7, [0, 1, 2, 3, 4].flatMap(i => [0, 1, 2].map(j => [11 + i * 11, 13 + j * 11])).filter(([x, y]) => y !== 24 || (x !== 22 && x !== 44))) + dot(22, 24, 3, 'sun') + dot(44, 24, 3, 'sun'),
       // joining and cutting
-      net(12, 9, 0) + stones(6, [[9, 24], [21, 24], [45, 24], [57, 24]], [[33, 12], [33, 36]]) + dot(33, 24, 5.2, 'back') + line('M28.8 24A4.2 4.2 0 1 0 37.2 24A4.2 4.2 0 1 0 28.8 24Z', 'sun', 2.2),
+      plank + net(12, 9, 0) + stones(6, [[9, 24], [21, 24], [45, 24], [57, 24]], [[33, 12], [33, 36]]) + dot(33, 24, 5.2, 'wood') + line('M28.8 24A4.2 4.2 0 1 0 37.2 24A4.2 4.2 0 1 0 28.8 24Z', 'sun', 2.2),
       // taking space: a corner
-      p('M8 9H44V42H8Z', 'gold') + net(11, 8, 9, { left: 8, bottom: 42 }) + line('M8 0V42H66', 'ink', 2) + stones(5.7, [[8, 9], [19, 9], [30, 9], [41, 20], [41, 31], [41, 42], [41, 9]]),
+      plank + p('M8 9H41V42H8Z', 'back') + net(11, 8, 9, { left: 8, bottom: 42 }) + line('M8 0V42H66', 'ink', 2) + stones(5.7, [[8, 9], [19, 9], [30, 9], [41, 20], [41, 31], [41, 42], [41, 9]]),
       // the end of the game: whose is whose
-      box(0, 0, 28, 48, 0, 'mid') + box(38, 0, 28, 48, 0, 'light') + line('M5 4V48M16 4V48M50 4V48M61 4V48M0 4H66M0 14H66M0 24H66M0 34H66M0 44H66', 'back', 1.1) + stones(5.2, [4, 14, 24, 34, 44].map(y => [27.5, y]), [4, 14, 24, 34, 44].map(y => [38.5, y])) + [14, 24, 34].map(y => box(8, y - 2.5, 5, 5, .5, 'ink') + box(53, y - 2.5, 5, 5, .5, 'paper')).join(''),
+      box(0, 0, 33, 48, 0, 'dark') + box(33, 0, 33, 48, 0, 'wood') + line('M5 4V48M16 4V48M50 4V48M61 4V48M0 4H66M0 14H66M0 24H66M0 34H66M0 44H66', 'edge', 1) + stones(5.2, [4, 14, 24, 34, 44].map(y => [27.5, y]), [4, 14, 24, 34, 44].map(y => [38.5, y])) + [14, 24, 34].map(y => box(8, y - 2.5, 5, 5, .5, 'ink') + box(52, y - 3.5, 7, 7, 1, 'ink') + box(53, y - 2.5, 5, 5, .5, 'paper')).join(''),
     ],
 
     mahjong: () => [

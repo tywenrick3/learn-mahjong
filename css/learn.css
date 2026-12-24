@@ -22,13 +22,13 @@
 .ln-list [aria-current] .n { background: var(--text); color: var(--page); border-color: var(--text); }
 /* a picture for each lesson, pale until it is done */
 .ln-pic { position: relative; flex: none; display: block; width: 66px; height: 48px;
-  --l-back: #8fbfc2; --l-mid: #5e9aa1; --l-light: #c4e0dc; --l-ink: #22304a; --l-paper: #fbf5e6; --l-shade: #d5dfe3; --l-sun: #e0693f; --l-gold: #f3c26b; --l-green: #6fa384; --l-pink: #eba08f; --l-plum: #75639f; --ink: var(--l-ink); --paper: var(--l-paper); }
+  --l-back: #8fbfc2; --l-mid: #5e9aa1; --l-light: #c4e0dc; --l-ink: #22304a; --l-paper: #fbf5e6; --l-shade: #d5dfe3; --l-sun: #e0693f; --l-gold: #f3c26b; --l-green: #6fa384; --l-wood: #f1d8a4; --l-grain: #ebcd9b; --l-dark: #d3a67c; --l-edge: #a5744d; --l-pink: #eba08f; --l-plum: #75639f; --ink: var(--l-ink); --paper: var(--l-paper); }
 .ln-pic > svg { display: block; width: 100%; height: 100%; border-radius: var(--round); }
 .ln-pic svg * { transition: fill 1s, stroke 1s; }
 .ln-list button:has(.ln-pic) { padding: 2px 0; }
 @supports (color: color-mix(in srgb, red, blue)) {
   .ln-pic:not(.done) { --l-back: color-mix(in srgb, var(--text) 9%, var(--page)); --l-mid: color-mix(in srgb, var(--text) 20%, var(--page)); --l-light: color-mix(in srgb, var(--text) 3%, var(--page)); --l-ink: color-mix(in srgb, var(--text) 46%, var(--page)); --l-paper: var(--page);
-    --l-shade: color-mix(in srgb, var(--text) 9%, var(--page)); --l-sun: color-mix(in srgb, var(--text) 34%, var(--page)); --l-gold: color-mix(in srgb, var(--text) 13%, var(--page)); --l-green: color-mix(in srgb, var(--text) 16%, var(--page)); --l-pink: color-mix(in srgb, var(--text) 20%, var(--page)); --l-plum: color-mix(in srgb, var(--text) 32%, var(--page)); }
+    --l-shade: color-mix(in srgb, var(--text) 9%, var(--page)); --l-sun: color-mix(in srgb, var(--text) 34%, var(--page)); --l-gold: color-mix(in srgb, var(--text) 13%, var(--page)); --l-green: color-mix(in srgb, var(--text) 16%, var(--page)); --l-wood: color-mix(in srgb, var(--text) 8%, var(--page)); --l-grain: color-mix(in srgb, var(--text) 11%, var(--page)); --l-dark: color-mix(in srgb, var(--text) 17%, var(--page)); --l-edge: color-mix(in srgb, var(--text) 26%, var(--page)); --l-pink: color-mix(in srgb, var(--text) 20%, var(--page)); --l-plum: color-mix(in srgb, var(--text) 32%, var(--page)); }
 }
 .ln-list [aria-current] .ln-pic > svg { outline: 2px solid var(--text); }
 @media (prefers-reduced-motion: reduce) { .ln-pic svg * { transition: none; } }
