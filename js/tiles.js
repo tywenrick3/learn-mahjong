@@ -176,6 +176,7 @@ function tileSVG(id) {
 
 // HTML for one tile. opts: { tag, cls, attrs }
 function tileHTML(id, opts = {}) {
+  if (!isTileId(id)) return ''; // the id is written into the page, and may have come from another browser
   const tag = opts.tag || 'span';
   const cls = ['tile'].concat(opts.cls || []).join(' ');
   const label = tag === 'button' ? `aria-label="${tileName(id)}"` : `role="img" aria-label="${tileName(id)}"`;

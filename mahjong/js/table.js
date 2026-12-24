@@ -6,7 +6,7 @@ const table = {
   on: v => v.rules === 'riichi',
   aiming: false, // you pressed Declare riichi and are choosing the discard
 
-  round: v => `${WINDS[v.wind].name} ${v.dealer + 1}`,
+  round: v => `${WINDS[v.wind].name} ${Number(v.dealer) + 1}`,
   // How far into the game, for the light on the lake
   along: v => (v.wind * 4 + v.dealer + 1 - (v.roundOver ? 0 : v.wallLeft / 70)) / v.rounds,
   dora: (v, t) => t && v.dora.includes(plain(t)) ? ['dora'] : [],
@@ -97,7 +97,7 @@ const table = {
   coming(v) {
     if (v.gameOver || !v.next) return '';
     const [dealer, wind, repeats] = v.next, who = dealer === ui.seat ? 'you are' : `${v.players[dealer].name} is`;
-    return `<p>Next is ${WINDS[wind].name} ${dealer + 1}${repeats ? `, repeat ${Number(repeats)}` : ''}, and ${who} ${dealer === v.dealer ? 'still ' : ''}the dealer.${repeats ? ` A repeat makes the next win worth ${(300 * repeats).toLocaleString('en')} more.` : ''}</p>`;
+    return `<p>Next is ${WINDS[wind].name} ${Number(dealer) + 1}${repeats ? `, repeat ${Number(repeats)}` : ''}, and ${who} ${dealer === v.dealer ? 'still ' : ''}the dealer.${repeats ? ` A repeat makes the next win worth ${(300 * repeats).toLocaleString('en')} more.` : ''}</p>`;
   },
   result(v) {
     if (v.winners.length) return v.winners.map(w => this.win(v, w)).join('<hr>') + this.paid(v) + this.coming(v);

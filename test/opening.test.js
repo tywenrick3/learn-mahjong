@@ -25,5 +25,14 @@ ui.on = 'off';
 assert(!ui.greet(at(1, [])) && !kept['ts-mahjong-met'], 'not with the coach off');
 ui.on = 'comments';
 assert(!ui.greet(at(1, ['m1'])) && !ui.greet(at(1, [])), 'and never again after the first discard');
+
+// What a friend's browser sends is written into the page, so a table that is not checked is refused
+const full = new Function('net', 'esc', `${['js/tiles.js', 'js/hand.js', 'js/game.js', 'js/lobby.js'].map(read).join('\n')}; return { mp, MahjongEngine, tileHTML };`)(net, x => x);
+const sent = () => JSON.parse(JSON.stringify(new full.MahjongEngine({ seats: [0, 1, 2, 3].map(i => ({ name: `P${i}`, human: true })) }).view(0)));
+const bad = '"><img src=x onerror=alert(1)>';
+assert(full.mp.validView(sent()), 'a real shared table is shown');
+assert(!full.mp.validView({ ...sent(), rules: 'riichi', dora: [bad], dealer: bad }), 'one that claims to be full riichi is not');
+{ const v = sent(); v.players[1].discards = [bad]; assert(!full.mp.validView(v), 'nor one with a tile that does not exist'); }
+assert(full.tileHTML(bad) === '' && /data-tile="m1"/.test(full.tileHTML('m1')), 'and only real tiles are ever drawn');
 console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

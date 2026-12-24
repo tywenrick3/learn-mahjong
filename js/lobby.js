@@ -373,7 +373,8 @@ const mp = {
       const tiles = arr => Array.isArray(arr) && arr.every(isTileId);
       const hidden = arr => Array.isArray(arr) && arr.every(t => t === null || isTileId(t)); // other hands arrive blanked
       const tileOrNull = t => t === null || t === undefined || isTileId(t);
-      return v && Array.isArray(v.players) && v.players.length === 4 &&
+      // Shared tables play the simple game. What full riichi adds is not checked here, so such a table is refused
+      return v && v.rules === undefined && Array.isArray(v.players) && v.players.length === 4 &&
         v.players.every(p => hidden(p.hand) && tiles(p.discards) && 'ESWN'.includes(p.seatWind) && p.seatWind.length === 1 &&
           Array.isArray(p.melds) && p.melds.every(m => tiles(m.tiles))) &&
         Array.isArray(v.scores) && v.scores.length === 4 &&
