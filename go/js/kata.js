@@ -1,7 +1,7 @@
 // kata.js — asks KataGo about a position and remembers the answer, so the coach
 // and the computer never pay twice for the same board.
 //
-// look(moves, size) promises { lead, own, best }: how far ahead black is in points,
+// look(moves, size) promises { lead, win, own, best }: how far ahead black is in points, how likely black is to win,
 // who holds each point (1 black, -1 white), and the good moves, best first.
 // read(view) is the same for a player about to move, and checks whether passing is safe.
 
@@ -45,10 +45,10 @@ const kata = {
   plain(moves) { const l = []; for (const p of moves) if (p < 0 && l[l.length - 1] === -1) l.pop(); else l.push(p); return l; },
   have(moves, size) { return this.known.get(`${size}:${this.plain(moves)}`); },
 
-  look(moves, size) {
-    const list = this.plain(moves), key = `${size}:${list}`;
+  look(moves, size, visits = this.VISITS) {
+    const list = this.plain(moves), key = `${size}:${list}${visits === this.VISITS ? '' : ` in ${visits}`}`;
     if (this.looks.has(key)) return this.looks.get(key);
-    const answer = this.ask(list, size).then(r => { this.known.set(key, r); return r; });
+    const answer = this.ask(list, size, visits).then(r => { this.known.set(key, r); return r; });
     this.looks.set(key, answer);
     answer.catch(() => this.looks.delete(key));
     if (this.looks.size > 60) { const old = this.looks.keys().next().value; this.looks.delete(old); this.known.delete(old); }
@@ -66,7 +66,7 @@ const kata = {
     if (!best) return null;
     return Promise.all([this.look([...v.moves, best.p], v.size), this.look([...v.moves, -1], v.size)]).then(([best, pass]) => ({ best, pass }), () => null);
   },
-  async ask(list, size) {
+  async ask(list, size, visits) {
     if (this.broken) throw new Error('no engine');
     if (!this.worker && Date.now() - this.failed < 15000) throw new Error('the engine did not load');
     if (!this.worker) this.start(size);
@@ -74,8 +74,8 @@ const kata = {
     const id = String(++this.asked);
     const r = await new Promise((done, fail) => {
       this.waiting.set(id, { done, fail });
-      this.worker.postMessage(JSON.stringify({ id, moves: list.map((p, i) => ['BW'[i % 2], go.name(p, size)]), rules: 'chinese', komi: go.KOMI, boardXSize: size, boardYSize: size, maxVisits: this.VISITS, includeOwnership: true }));
+      this.worker.postMessage(JSON.stringify({ id, moves: list.map((p, i) => ['BW'[i % 2], go.name(p, size)]), rules: 'chinese', komi: go.KOMI, boardXSize: size, boardYSize: size, maxVisits: visits, includeOwnership: true }));
     });
-    return { lead: r.rootInfo.scoreLead, own: r.ownership, best: r.moveInfos.sort((a, b) => a.order - b.order).map(m => ({ p: go.point(m.move, size), lead: m.scoreLead, visits: m.visits })) };
+    return { lead: r.rootInfo.scoreLead, win: r.rootInfo.winrate, own: r.ownership, best: r.moveInfos.sort((a, b) => a.order - b.order).map(m => ({ p: go.point(m.move, size), lead: m.scoreLead, visits: m.visits })) };
   },
 };

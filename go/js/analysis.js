@@ -21,7 +21,7 @@ const analysis = (() => {
   }
 
   // Small enough to keep with the game
-  const pack = look => ({ lead: Math.round(look.lead * 10) / 10, after: look.after == null ? null : Math.round(look.after * 10) / 10, own: look.own.map(o => Math.round(o * 10) / 10), best: look.best.slice(0, 6).map(m => ({ p: m.p, lead: Math.round(m.lead * 10) / 10, visits: m.visits })) });
+  const pack = look => ({ ...(look.win != null && { win: Math.round(look.win * 100) / 100 }), ...(look.hidden && { hidden: true }), lead: Math.round(look.lead * 10) / 10, after: look.after == null ? null : Math.round(look.after * 10) / 10, own: look.own.map(o => Math.round(o * 10) / 10), best: look.best.slice(0, 6).map(m => ({ p: m.p, lead: Math.round(m.lead * 10) / 10, visits: m.visits })) });
 
   // Each move as far as the looks go without a gap. lead is black's, cost the mover's.
   // 'missed' is a move KataGo wanted too, and thought badly of only once it was played.

@@ -7,7 +7,7 @@
 //   A move with no choice, or one the coach got wrong too, has no name.
 
 const names = (() => {
-  const node = typeof module !== 'undefined', B = node ? require('./board.js') : board, C = node ? require('./coach.js') : coach;
+  const node = typeof module !== 'undefined', B = node ? require('./board.js') : board, C = node ? require('./coach.js') : coach, K = node ? require('../../js/gamecard.js') : gamecard;
   const QUICK = 1200; // positions the quick look goes through
 
   // The coach's answer about a position, small enough to keep, and whether a quick look would
@@ -64,31 +64,19 @@ const names = (() => {
     const l = turns.map((t, i) => i).filter(i => turns[i].player === who && ['brilliant', 'great', 'best'].includes(list[i]) && gap(i) >= .03);
     return l.sort((a, b) => rank(b) - rank(a))[0];
   }
-  const NOTED = ['brilliant', 'great', 'best', 'good', 'slip', 'mistake', 'blunder'];
-  // How many of each name a player has
-  const tally = (list, turns, who) => Object.fromEntries(NOTED.map(n => [n, list.filter((x, i) => x === n && turns[i].player === who).length]));
+  const tally = (list, turns, who) => K.tally(list, i => turns[i].player === who);
 
   // How close a player's moves were to the best, 0 to 100: Lichess's formula for one move, averaged.
   // Moves without a choice do not count. Null when there are too few to say.
-  const ENOUGH = 10;
   function accuracy(views, turns, who) {
     const l = turns.filter((t, i) => t.player === who && views[i].can.length > 1).map(t => Math.max(0, Math.min(100, 103.1668 * Math.exp(-4.354 * t.cost) - 3.1669)));
-    return l.length < ENOUGH ? null : Math.round(l.reduce((a, b) => a + b, 0) / l.length);
+    return l.length < K.ENOUGH ? null : Math.round(l.reduce((a, b) => a + b, 0) / l.length);
   }
 
-  // The bird this game was like: the first that fits
-  function bird(list, turns, who, result) {
-    const mine = turns.filter(t => t.player === who), n = tally(list, turns, who), won = result.winner === who;
-    if (mine.length < ENOUGH) return null;
-    return won && Math.min(...mine.map(t => t.before)) < .2 ? 'swan'
-      : n.blunder && n.brilliant + n.great ? 'kingfisher'
-      : won && mine.length <= 20 ? 'swallow'
-      : mine.length >= 70 ? 'owl'
-      : !n.blunder ? (n.mistake ? 'sandpiper' : 'crane')
-      : n.blunder < 3 ? 'cormorant' : 'goose';
-  }
+  // The bird this game was like
+  const bird = (list, turns, who, result) => K.bird(list.filter((n, i) => turns[i].player === who), { won: result.winner === who, low: Math.min(...turns.filter(t => t.player === who).map(t => t.before)), quick: 20, long: 70 });
 
-  return { look, given, special, one, all, proudest, tally, accuracy, bird, NOTED };
+  return { look, given, special, one, all, proudest, tally, accuracy, bird };
 })();
 
 if (typeof module !== 'undefined') module.exports = names;

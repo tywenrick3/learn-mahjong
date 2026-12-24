@@ -1,13 +1,13 @@
 // review.js — looks back at a finished game of Go: the ridge, each move on the
-// board, and another try at the moves that cost the most. The sums are in analysis.js.
+// board, and another try at the moves that cost the most. The sums are in analysis.js,
+// the names of the moves in names.js.
 
 const $ = id => document.getElementById(id);
 const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (err) { return null; } },
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* full or off */ } },
 };
-const SYMBOL = { best: '✓', good: '✓', mistake: '?', blunder: '??' };
-const LABEL = { best: 'The best move', good: 'A good move', fine: 'Close to the best', mistake: 'That gave something away', blunder: 'That was costly', missed: 'The coach missed this too' };
+const SYMBOL = { mistake: '?', blunder: '??' }, SHINE = { brilliant: '!!', great: '!' };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const safe = text => String(text).replace(/[<>&"]/g, '');
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -22,6 +22,7 @@ const review = {
   views: null,      // every position
   looks: [],        // KataGo's answers so far
   turns: [],        // the same as costs and grades
+  names: [],        // what each move is called, or null, see names.js
   failed: false,
   at: null,         // the move on the board, or null for the summary
   shown: null,      // which of the two moves is played out on the board: 'mine' or 'best'
@@ -58,7 +59,7 @@ const review = {
   },
 
   open(item) {
-    Object.assign(this, { item, views: item ? analysis.replay(item) : null, looks: [], turns: [], stakes: {}, failed: false, at: null, shown: null, seen: new Set(), attempt: null });
+    Object.assign(this, { item, views: item ? analysis.replay(item) : null, looks: [], turns: [], names: [], stakes: {}, failed: false, at: null, shown: null, seen: new Set(), attempt: null });
     $('pick').hidden = !item;
     if (!item) {
       $('table').innerHTML = `<div class="go-room"><span></span><div class="go-board">${draw.board(Array(81).fill(0), 9)}</div><span></span></div>`;
@@ -75,24 +76,32 @@ const review = {
   last() { return this.views[this.views.length - 1]; },
   mine(i) { return this.views[i].me === this.item.me; },
 
-  // Put every position to KataGo in turn, or take the answers kept from last time
+  count() {
+    this.turns = analysis.turns(this.views, this.looks);
+    for (let i = this.names.length; i < this.turns.length; i++) this.names.push(names.one(this.views, this.looks, this.turns, i));
+  },
+  // The answers kept from last time, if they are all there. Older ones did not check passing
+  kept(item) { const l = (store.get('ts-go-reviews') || {})[item.when]; return Array.isArray(l) && l.length === item.moves.length + 1 && l.every(x => 'after' in x) ? l : null; },
+
+  // Put every position to KataGo in turn, unless that was done before
   async study() {
     kata.failed = 0;
-    const { item, views } = this, kept = store.get('ts-go-reviews') || {}, had = kept[item.when];
+    const { item, views } = this, had = this.kept(item);
     this.failed = false;
-    if (Array.isArray(had) && had.length === views.length && had.every(l => 'after' in l)) { // older ones did not check passing
+    if (had) {
       this.looks = had;
-      this.turns = analysis.turns(views, had);
+      this.count();
       this.render();
       return;
     }
     this.renderPanel();
     try {
       for (let i = this.looks.length; i < views.length; i++) {
-        const look = analysis.pack(await (i < views.length - 1 ? kata.read(views[i]) : kata.look(views[i].moves, views[i].size)));
+        const v = views[i], look = analysis.pack(await (i < views.length - 1 ? kata.read(v) : kata.look(v.moves, v.size)));
+        if (i < views.length - 1 && await names.hides(v, look, (...x) => kata.look(...x))) look.hidden = true;
         if (this.item !== item) return;
         this.looks.push(look);
-        this.turns = analysis.turns(views, this.looks);
+        this.count();
         this.drawGraph();
         if (this.at === i - 1) this.enter(); else if (!this.attempt) this.renderPanel();
       }
@@ -120,7 +129,6 @@ const review = {
     this.render(move);
   },
   moments() { return analysis.summary(this.turns, this.item.me).worst; },
-  first() { this.open_turn(this.moments()[0]); },
   next() { if (this.views && this.at !== this.views.length - 2) this.show(this.at === null ? 0 : this.at + 1, true); },
   back() { if (this.views && this.at) this.show(this.at - 1); },
   overview() { Object.assign(this, { at: null, shown: null, attempt: null }); this.render(); },
@@ -220,7 +228,7 @@ const review = {
     const leads = this.turns.map(t => this.lead(t.lead)), most = Math.max(10, ...leads.map(Math.abs)), height = n => .5 + n / most / 2;
     const { worst } = analysis.summary(this.turns, this.item.me), bad = this.turns.map((t, i) => i).filter(i => this.mine(i) && analysis.bad(this.turns[i]));
     ridge.draw($('graph'), { heights: leads.map(height), start: this.looks[0] ? height(this.lead(this.looks[0].lead)) : .5, total: this.views.length - 1, at: this.at,
-      tags: bad.filter(i => worst.includes(i)).map(i => [i, SYMBOL[this.turns[i].grade]]), dots: bad.filter(i => !worst.includes(i)), text: i => `Move ${i + 1}, ${this.standing(this.turns[i].lead)}` });
+      tags: [...bad.filter(i => worst.includes(i)).map(i => [i, SYMBOL[this.turns[i].grade]]), ...this.names.flatMap((n, i) => SHINE[n] && this.mine(i) && (n === 'brilliant' || $('graph').clientWidth > 600) ? [[i, SHINE[n]]] : [])], dots: bad.filter(i => !worst.includes(i)), text: i => `Move ${i + 1}, ${this.standing(this.turns[i].lead)}` });
   },
 
   renderPanel() {
@@ -235,18 +243,25 @@ const review = {
   summaryText() {
     const n = this.views.length - 1;
     if (this.turns.length < n) return `<h2>Reading the game…</h2><p>${this.turns.length} of ${n} moves. The ridge above the board shows how many points you were ahead or behind, and it fills in as I go.</p>`;
-    const { mine, theirs, worst } = analysis.summary(this.turns, this.item.me), some = x => x.slips ? count(x.slips, 'mistake') : 'no real mistakes';
-    return `<h2>${analysis.headline(this.turns, this.item, this.them())}</h2>
-      <p>You made ${some(mine)}, and ${this.them()} made ${theirs.slips || 'none'}. ${worst.length > 1 ? `${mine.slips > worst.length ? `These ${worst.length} cost you the most. ` : ''}You can try each one again.` : worst.length ? 'You can try it again.' : ''}</p>
-      ${worst.length ? buttons(btn('first', worst.length > 1 ? 'Start with the first' : 'Go to it', true)) + card.list(worst.map(i => {
-        const t = this.turns[i];
-        return { turn: i, symbol: SYMBOL[t.grade], text: `Move ${i + 1}, ${t.p < 0 ? 'a pass' : go.name(t.p, this.item.size)}`, cost: `Cost ${count(Math.round(t.cost), 'point')}` };
-      })) : ''}`;
+    const { me } = this.item, { worst } = analysis.summary(this.turns, me), mark = i => gamecard.mark(this.names[i]), move = i => `Move ${i + 1}, ${this.turns[i].p < 0 ? 'a pass' : go.name(this.turns[i].p, this.item.size)}`;
+    const row = i => ({ turn: i, mark: mark(i), text: move(i), cost: `Cost ${count(Math.round(this.turns[i].cost), 'point')}` });
+    const right = names.proudest(this.names, this.views, this.looks, this.turns, me), hardest = [...worst].sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0], all = who => gamecard.tally(this.names, i => this.turns[i].player === who), none = who => this.turns.filter((t, i) => t.player === who && !this.names[i]).length;
+    return gamecard.summary({ facts: this.facts(), headline: analysis.headline(this.turns, this.item, this.them()), them: this.item.friend ? this.them() : 'Computer',
+      right: right !== undefined && { turn: right, mark: mark(right), text: move(right), cost: gamecard.NAMES[this.names[right]] },
+      hardest: hardest !== undefined && row(hardest), more: worst.filter(i => i !== hardest).map(row), mine: all(me), theirs: all(1 - me), others: [none(me), none(1 - me)] });
   },
+
+  // What the card about the whole game says
+  facts() {
+    const { me, result, when, moves } = this.item;
+    const before = this.games.filter(g => g.when < when).flatMap(g => { const looks = this.kept(g), views = looks && analysis.replay(g), a = looks && names.accuracy(views, analysis.turns(views, looks), g.me); return a ? [a] : []; }).slice(0, 10);
+    return gamecard.facts({ game: 'Go', bird: names.bird(this.names, this.views, this.looks, this.turns, me, result), list: this.names.filter((n, i) => this.mine(i)), accuracy: names.accuracy(this.views, this.turns, me), before, won: result.winner === me, moves: moves.length, them: this.them(true) });
+  },
+  share() { gamecard.picture(this.facts()).catch(() => { $('status').textContent = 'The picture could not be made on this device.'; }); },
 
   turnText() {
     const i = this.at, t = this.turns[i], a = this.attempt, v = this.views[i], list = this.moments(), { n, prev, next } = card.around(list, i), waiting = this.turns.length < this.views.length - 1;
-    const to = turn => turn === undefined ? null : { do: 'open_turn', turn }, top = title => card.top(title, `Move ${i + 1}`, to(prev), to(next));
+    const to = turn => turn === undefined ? null : { do: 'open_turn', turn }, top = title => card.top(title, `Move ${i + 1}${a && n && !waiting ? `, ${n} of ${list.length} to try` : ''}`, to(prev), to(next));
     if (!t) return `${top('Still reading')}<p>I have not reached this move yet.</p>`;
     const name = p => p < 0 ? 'Pass' : go.name(p, v.size), why = p => { const r = p < 0 ? '' : coach.reasons(v, coach.facts(v, p)); return r ? `${name(p)} ${r}.` : ''; };
 
@@ -255,10 +270,13 @@ const review = {
       const text = t.grade === 'missed' ? `It would have made the same choice, but the move lost ${about(t.cost)}.`
         : !mine ? (analysis.bad(t) ? `${this.them(true)} gave up ${about(t.cost)} here.` : t.p < 0 ? quiet : `${this.them(true)} played this well.`)
         : t.p < 0 ? quiet : why(t.p) || (t.grade === 'fine' ? `It was within ${count(Math.ceil(t.cost), 'point')} of the best move.` : 'Nothing else on the board was worth more.');
-      return `${top(LABEL[t.grade])}<p>${text}</p><dl class="rv-path"><dt>You before this move</dt><dd>${this.standing(t.before)}</dd><dt>You after it</dt><dd>${this.standing(t.lead)}</dd></dl>`;
+      const name = this.names[i], label = name ? `${gamecard.mark(name)}${gamecard.NAMES[name]}` : t.grade === 'missed' ? 'The coach missed this too' : t.p < 0 ? 'A pass' : 'Nothing left to gain';
+      const who = mine ? 'You' : this.them(true), gave = name === 'brilliant' ? names.given(v, t.p) : 0;
+      const said = name !== 'brilliant' ? `${name === 'great' ? 'This was the only good move. ' : ''}${text}` : `${gave ? `${who} let ${gave === 1 ? 'a stone' : `${coach.count(gave)}`} be taken on purpose, and it works.` : `${who} found the best move, and it was hard to see.`}${this.looks[i].hidden ? ' The coach missed it at first.' : ''} ${why(t.p)}`.trim();
+      return `${top(label)}<p>${said}</p><dl class="rv-path"><dt>You before this move</dt><dd>${this.standing(t.before)}</dd><dt>You after it</dt><dd>${this.standing(t.lead)}</dd></dl>`;
     }
 
-    const title = waiting || !n ? 'A mistake' : `Mistake ${n} of ${list.length}`;
+    const title = `${gamecard.mark(this.names[i])}${gamecard.NAMES[this.names[i]]}`;
     if (a.failed) return `${top(title)}<p>The coach has stopped. Something went wrong on this device.</p>${buttons(btn('retry', 'Try again', true))}`;
     const known = this.seen.has(i), wrong = a.p !== null && !a.busy && analysis.bad(a), key = `<i class="go-disc c${go.colourOf(v, v.me)}"></i>`;
     if (!waiting && t.best >= 0 && !(i in this.stakes)) {
@@ -277,7 +295,8 @@ const review = {
     const said = a.busy ? '' : wrong ? `${coach.trouble(v, a.p, this.looks[i], a.look)} It would cost ${about(a.cost)}.`
       : a.p !== null ? `${a.p === t.best ? better() : why(a.p)} ${a.grade === 'best' ? '' : a.cost < .8 ? 'It is as good as the best move.' : `It is within ${count(Math.ceil(a.cost), 'point')} of the best move.`}`
       : this.prompt(a) || `${wasted} ${known ? better() : 'Tap the board to try something better.'}`;
-    return `${top(title)}${two}<p>${a.p !== null ? `<strong>${this.verdict(a)}</strong> ` : ''}${said}</p>`;
+    const told = this.names[i] === 'blunder' ? gamecard.blunder(`${this.item.when}:${i}`) : '';
+    return `${top(title)}${two}${told}<p>${a.p !== null ? `<strong>${this.verdict(a)}</strong> ` : ''}${said}</p>`;
   },
 };
 

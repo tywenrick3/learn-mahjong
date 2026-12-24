@@ -32,6 +32,6 @@ for (const [want, got] of [['swan', bird(many(30), 0, .1)], ['kingfisher', bird(
   assert(G.BIRDS[want] && G.WHY[want] && /<svg/.test(G.scene(want, many(12, 'mistake', 'blunder'))), `${want} is drawn and explained`);
 }
 assert(G.longest(['good', 'mistake', 'good', 'good', 'slip', 'blunder', 'good']).join() === '2,4', 'the longest run');
-for (const n of N.NOTED) assert(G.NAMES[n] && /<svg/.test(G.mark(n)), `${n} has a mark`);
+for (const n in G.NAMES) assert(/<svg/.test(G.mark(n)), `${n} has a mark`);
 console.log(failures ? `${failures} failures` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

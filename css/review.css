@@ -151,7 +151,7 @@ a.rv-done { display: none; }
 .gc-scene { display: block; width: 100%; height: auto; }
 #panel summary { cursor: pointer; font-weight: 700; padding: 10px 0; } #panel .gc-how summary { font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
 #panel .rv-worst + p { margin-top: 12px; } .gc-more { margin-top: 6px; } .gc-more .rv-worst { margin: 0 0 8px; } .gc-count { border-top: 2px solid var(--line); margin-top: 12px; }
-.gc-count table { width: 100%; border-collapse: collapse; } .gc-count :is(td, th) { padding: 5px 0; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
-.gc-count thead :is(td, th) { border-top: 0; } .gc-count tbody th { display: flex; align-items: center; gap: 10px; text-align: left; } .gc-count :is(td, th) + :is(td, th) { padding-left: 14px; }
+.gc-count table { width: 100%; border-collapse: collapse; } .gc-count :is(td, th) { padding: 5px 0; vertical-align: baseline; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.gc-count thead :is(td, th) { border-top: 0; } .gc-count tbody th { text-align: left; } .gc-count th svg { display: inline-block; vertical-align: middle; margin-right: 10px; } .gc-count :is(td, th) + :is(td, th) { padding-left: 14px; }
 @media (max-width: 600px) and (min-height: 481px) { .gc-card { margin: -10px -14px 14px; } .gc-card figcaption { padding: 12px 14px 16px; } }
 @media (max-height: 480px) and (min-width: 561px) { .gc-card { margin: -8px -12px 12px; } .gc-card figcaption { padding: 8px 12px 12px; } }

@@ -1,6 +1,6 @@
 // gamecard.js — what a review says about a whole game: the marks beside the names of the
 // moves, how many of each there were, and the bird the game was like, over a path with one
-// stone for every move. Every game with a review can use it.
+// stone for every move. Every game with a review can use it, with js/card.js.
 
 const gamecard = (() => {
   const INK = '#22304a', PAPER = '#f5eedf', GREEN = '#2f6b57', RED = '#a8482b', AMBER = '#8a5a12';
@@ -23,6 +23,23 @@ const gamecard = (() => {
     const row = (head, a, b, m = '') => `<tr><th scope="row">${m}${head}</th><td>${a}</td><td>${b}</td></tr>`;
     return `<details class="gc-count"><summary>Count every move</summary><table><thead><tr><td></td><th scope="col">You</th><th scope="col">${them}</th></tr></thead><tbody>${
       Object.keys(NAMES).filter(n => n !== 'brilliant' || mine[n] || theirs[n]).map(n => row(NAMES[n], mine[n], theirs[n], mark(n))).join('')}${others[0] || others[1] ? row('Others', ...others) : ''}</tbody></table></details>`;
+  }
+
+  // How many of each name a player has. names is a name, or null, for each move, and whose(i) is whether it was theirs
+  const tally = (names, whose = () => true) => Object.fromEntries(Object.keys(NAMES).map(n => [n, names.filter((x, i) => x === n && whose(i)).length]));
+
+  // The bird a game was like: the first that fits. names is one player's moves; low is the worst their
+  // chances were, 0 to 1. The rest is what each game calls nearly beaten, quick, long and a lot of blunders
+  const ENOUGH = 10; // moves of your own, before a game says anything about how you played
+  function bird(names, { won, low, beaten = .2, quick, long, many = 3 }) {
+    const n = tally(names);
+    if (names.length < ENOUGH) return null;
+    return won && low < beaten ? 'swan'
+      : n.blunder && n.brilliant + n.great ? 'kingfisher'
+      : won && names.length <= quick ? 'swallow'
+      : names.length >= long ? 'owl'
+      : !n.blunder ? (n.mistake ? 'sandpiper' : 'crane')
+      : n.blunder < many ? 'cormorant' : 'goose';
   }
 
   // ---- the birds: the bird itself is in a box 120 by 90, and what is behind and before it in one 360 by 160 ----
@@ -84,9 +101,36 @@ const gamecard = (() => {
       <path d="M22 110H50M34 116H48M300 108H336M312 114H330" fill="none" stroke="${light}" stroke-width="2" stroke-linecap="round"/>${b.back}<g transform="translate(92 .5) scale(1.467)">${b.bird}</g>${b.front}${stones}</svg>`;
   }
 
-  // facts: { game, bird, list: the names of your moves, line, sent: the line for a picture, accuracy, before: [accuracy of the games before] }
+  // What the word means, beside the first blunder anyone sees. id is that move
+  function blunder(id) {
+    try {
+      if ((localStorage.getItem('ts-blunder') || id) !== id) return '';
+      localStorage.setItem('ts-blunder', id);
+    } catch (err) { /* storage is off: say it again */ }
+    return '<p>A blunder is a move that gives away a lot at once.</p>';
+  }
+
+  // Everything the card says, from: game, its name; bird; list, the names of your moves; accuracy; before,
+  // the accuracy of the games before; won, or null for a draw; moves, how many in all; them, the other player
+  function facts({ game, bird, list, accuracy, before, won, moves, them }) {
+    const all = tally(list), count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const said = ['brilliant', 'great', 'mistake', 'blunder'].filter(x => all[x]).map(x => count(all[x], x === 'mistake' || x === 'blunder' ? x : `${x} move`)), words = said.length < 2 ? said.join('') : `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}`;
+    const line = who => `${words ? `${words}. ` : ''}${won === null ? `A draw after ${count(moves, 'move')}` : `${won ? 'You' : who} won in ${count(moves, 'move')}`}.`;
+    return { game, bird, list, accuracy, before, line: line(them), sent: line('The other player') }; // a picture that is sent does not name a friend
+  }
+
+  // A whole review before any move is opened. right and hardest are rows for card.list, or nothing; more is a
+  // list of them. mine and theirs are tallies, others the moves without a name, as in table()
+  function summary({ facts, headline, right, hardest, more, mine, theirs, them, others }) {
+    return `${top(facts)}<h2>${headline}</h2>${facts.bird ? '' : '<p>This game was too short to give you an accuracy or a bird.</p>'}
+      ${right ? `<h3>A move you got right</h3>${card.list([right])}` : ''}
+      ${hardest ? `<h3>A move to try again</h3>${card.list([hardest])}<div class="dl-buttons"><button type="button" class="lk-btn primary" data-do="open_turn" data-turn="${hardest.turn}" data-key="hardest">Try it again</button></div>` : '<p>You made no mistakes in this game.</p>'}
+      ${more.length ? `<details class="gc-more"><summary>${more.length} more to try</summary>${card.list(more)}</details>` : ''}
+      ${table(mine, theirs, them, others)}`;
+  }
+
   const between = l => l.length < 3 ? '' : `Your last ${l.length === 10 ? 'ten' : l.length} reviewed games: ${Math.min(...l)} to ${Math.max(...l)}.`;
-  function card({ bird, list, line, accuracy, before }) {
+  function top({ bird, list, line, accuracy, before }) {
     if (!bird) return '';
     const [a, z] = longest(list), run = z - a + 1;
     return `<figure class="gc-card">${scene(bird, list)}<figcaption><h2>${title(bird)}</h2><p>${line}</p><p><b>Accuracy ${accuracy}.</b> ${between(before)}</p>
@@ -95,7 +139,7 @@ const gamecard = (() => {
   }
   const WHY = {
     swan: 'A swan was nearly beaten and still won.', kingfisher: 'A kingfisher plays a great or brilliant move and a blunder in the same game.', swallow: 'A swallow wins quickly.', owl: 'An owl plays a very long game.',
-    crane: 'A crane makes no mistakes and no blunders.', sandpiper: 'A sandpiper makes mistakes but no blunders.', cormorant: 'A cormorant blunders once or twice.', goose: 'A goose blunders three times or more.' };
+    crane: 'A crane makes no mistakes and no blunders.', sandpiper: 'A sandpiper makes mistakes but no blunders.', cormorant: 'A cormorant blunders, but not often.', goose: 'A goose blunders a lot.' };
 
   // The same card as a picture to send or keep. Only your own game is on it
   async function picture({ bird, list, sent, accuracy, game }) {
@@ -114,7 +158,7 @@ const gamecard = (() => {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
-  return { NAMES, BIRDS, WHY, mark, table, scene, card, picture, longest, title };
+  return { ENOUGH, NAMES, tally, bird, BIRDS, WHY, mark, table, scene, facts, summary, blunder, picture, longest, title };
 })();
 
 if (typeof module !== 'undefined') module.exports = gamecard;

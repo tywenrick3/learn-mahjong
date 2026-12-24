@@ -246,26 +246,20 @@ const review = {
   summaryText() {
     const n = this.views.length - 1;
     if (this.turns.length < n) return `<h2>Reading the game…</h2><p>${this.turns.length} of ${n} turns. The ridge above the board shows how good your chances were, and it fills in as I go.</p>${this.wants ? '<p>Practice uses the mistakes from games I have read. It starts when I have finished this one.</p>' : ''}`;
-    const { me, result } = this.item, { worst } = analysis.summary(this.turns, me), them = this.item.friend ? this.them() : 'Computer', move = i => `${this.number(i)}, ${this.san(i)}`, mark = i => gamecard.mark(this.names[i]);
+    const { me } = this.item, { worst } = analysis.summary(this.turns, me), move = i => `${this.number(i)}, ${this.san(i)}`, mark = i => gamecard.mark(this.names[i]);
     const row = i => { const t = this.turns[i], [a, z] = [t.before, t.after].map(analysis.standing); return { turn: i, mark: mark(i), text: move(i), cost: a === z ? analysis.left(t) : `${a} to ${z.toLowerCase()}` }; };
-    const right = names.proudest(this.names, this.looks, this.turns, me), hardest = [...worst].sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0], more = worst.filter(i => i !== hardest), all = who => names.tally(this.names, this.turns, who), none = who => this.turns.filter((t, i) => t.player === who && !this.names[i]).length;
-    const facts = this.facts();
-    return `${gamecard.card(facts)}<h2>${analysis.headline(this.turns, this.item, this.them())}</h2>${facts.bird ? '' : '<p>This game was too short to give you an accuracy or a bird.</p>'}
-      ${right === undefined ? '' : `<h3>A move you got right</h3>${card.list([{ turn: right, mark: mark(right), text: move(right), cost: gamecard.NAMES[this.names[right]] }])}`}
-      ${hardest === undefined ? '<p>You made no mistakes in this game.</p>' : `<h3>A move to try again</h3>${card.list([row(hardest)])}${buttons(btn('hardest', 'Try it again', true))}`}
-      ${more.length ? `<details class="gc-more"><summary>${more.length} more to try</summary>${card.list(more.map(row))}</details>` : ''}
-      ${gamecard.table(all(me), all(1 - me), them, [none(me), none(1 - me)])}`;
+    const right = names.proudest(this.names, this.looks, this.turns, me), hardest = [...worst].sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0], none = who => this.turns.filter((t, i) => t.player === who && !this.names[i]).length;
+    return gamecard.summary({ facts: this.facts(), headline: analysis.headline(this.turns, this.item, this.them()), them: this.item.friend ? this.them() : 'Computer',
+      right: right !== undefined && { turn: right, mark: mark(right), text: move(right), cost: gamecard.NAMES[this.names[right]] },
+      hardest: hardest !== undefined && row(hardest), more: worst.filter(i => i !== hardest).map(row),
+      mine: names.tally(this.names, this.turns, me), theirs: names.tally(this.names, this.turns, 1 - me), others: [none(me), none(1 - me)] });
   },
-  hardest() { const { worst } = analysis.summary(this.turns, this.item.me); this.open_turn(worst.sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0]); },
 
   // What the card about the whole game says
   facts() {
-    const { me, white, result, friend } = this.item, own = this.turns.map((t, i) => i).filter(i => this.mine(i)), all = names.tally(this.names, this.turns, me), won = result.winner === me, n = Math.ceil(this.item.moves.length / 2);
-    const said = ['brilliant', 'great', 'mistake', 'blunder'].filter(x => all[x]).map(x => x === 'mistake' || x === 'blunder' ? count(all[x], x) : `${count(all[x], `${x} move`)}`), list = said.length < 2 ? said.join('') : `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}`;
-    const line = them => `${list ? `${list[0].toUpperCase()}${list.slice(1)}. ` : ''}${result.winner === null ? `A draw after ${count(n, 'move')}` : `${won ? 'You' : them} won in ${count(n, 'move')}`}.`;
-    const older = this.games.filter(g => g.when < this.item.when).flatMap(g => { const looks = this.kept(g), views = looks && analysis.replay(g), a = looks && names.accuracy(views, analysis.turns(views, looks), g.me); return a ? [a] : []; }).slice(0, 10);
-    return { game: 'Chess', bird: names.bird(this.names, this.turns, me, result), list: own.map(i => this.names[i]), accuracy: names.accuracy(this.views, this.turns, me), before: older,
-      line: line(this.them(true)), sent: line('The other player') }; // a picture that is sent does not name a friend
+    const { me, result, when, moves } = this.item;
+    const before = this.games.filter(g => g.when < when).flatMap(g => { const looks = this.kept(g), views = looks && analysis.replay(g), a = looks && names.accuracy(views, analysis.turns(views, looks), g.me); return a ? [a] : []; }).slice(0, 10);
+    return gamecard.facts({ game: 'Chess', bird: names.bird(this.names, this.turns, me, result), list: this.names.filter((n, i) => this.mine(i)), accuracy: names.accuracy(this.views, this.turns, me), before, won: result.winner === null ? null : result.winner === me, moves: Math.ceil(moves.length / 2), them: this.them(true) });
   },
   share() { gamecard.picture(this.facts()).catch(() => { $('status').textContent = 'The picture could not be made on this device.'; }); },
 
@@ -297,10 +291,8 @@ const review = {
     const said = a.busy ? '' : wrong ? coach.trouble(v, a.m, this.looks[i], a.look)
       : a.m ? `${why(a.m)} ${a.grade === 'best' ? '' : a.cost < .04 ? 'It is as good as the best move.' : 'It is close to the best move.'}`
       : `${coach.trouble(v, t.m, this.looks[i], this.looks[i + 1])} ${known ? h.text.replace(/^It /, `${this.san(i, t.best)} `).replace(/^Your (\w+) has more to do there/, `${this.san(i, t.best)} gives your $1 more to do`) : 'Move a piece to try something better.'}`;
-    // The first blunder anyone sees here comes with what the word means
-    const id = `${this.item.when}:${i}`, first = this.names[i] === 'blunder' && (store.get('ts-chess-blunder') || id) === id;
-    if (first) store.set('ts-chess-blunder', id);
-    return `${top(title)}${two}${first ? '<p>A blunder is a move that gives away a lot at once.</p>' : ''}<p>${a.m ? `<strong>${lead}</strong> ` : ''}${said}</p>`;
+    const told = this.names[i] === 'blunder' ? gamecard.blunder(`${this.item.when}:${i}`) : '';
+    return `${top(title)}${two}${told}<p>${a.m ? `<strong>${lead}</strong> ` : ''}${said}</p>`;
   },
 };
 
