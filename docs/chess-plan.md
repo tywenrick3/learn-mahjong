@@ -7,7 +7,7 @@ The sixth game. chess.com already does strength, ratings and streaks well, so th
 - `chess/js/search.js`: our own small engine, in a worker (`brain-worker.js`, `brain.js`). 220,000 positions a question, about 0.3 s on a 10-core Mac. Nothing to download.
 - `chess/js/coach.js`: a nudge first, the move only when asked again; comments after a move; five levels. In 16-game matches each level beat the one below about 75 to 94% of the time, and "Strong" is still far above "Hard".
 - Grades go by how much a move lowers your chance of winning: 10 points is a mistake, 22 is costly.
-- Learn: 10 lessons, 38 steps. `chess/test/lessons.test.js` proves the answers with the rules.
+- Learn: 16 lessons, 62 steps. The first ten teach the rules; six more come after the first games (25 December 2026), with several-move steps (`line`). `chess/test/lessons.test.js` proves the answers with the rules.
 - History: `chess/history.html`, with its sources at the foot.
 - Review: the last 20 finished games. A 78-move game took about 10 seconds to read.
 - Practice: your costliest moves from reviewed games come back as positions to try. One you solve is not asked again (`ts-chess-solved`). Only reviewed games count.

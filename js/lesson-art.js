@@ -104,6 +104,18 @@ const lessonArt = (() => {
       dot(33, 28, 19, 'gold') + sparks(33, 28, 21, [-60, -30, 0, 30, 60], 'paper') + p('M-1 37H67V49H-1Z', 'wood') + [7, 20, 46, 59].map(x => man(1, x, 36, 20)).join('') + man(1, 33, 25, 26),
       // finishing: nowhere left to go
       squares(16.5, 0, -1.5) + line('M12 7H44M12 23.5H66', 'sun', 2.4) + man(4, 8.5, 7, 17) + man(4, 8.5, 24, 17) + man(-6, 55, 8, 18) + man(6, 41.5, 40, 17),
+      // before every move: their piece looks down the diagonal at yours
+      squares(16.5) + `<g stroke-dasharray="1 5">${line('M17 14L42 31', 'sun', 3)}</g>` + dot(48, 30, 16, 'sun') + dot(48, 30, 13.4, 'gold') + man(-3, 11, 13, 23) + man(4, 48, 30, 21),
+      // more ways to win a piece: through the king to the rook behind it
+      squares(16.5, 0, -1.5) + line('M12 24H64', 'sun', 3) + man(4, 10, 23, 26) + man(-6, 35, 22, 27) + man(-4, 57, 23, 22),
+      // checkmates to know: shut in on the back row
+      squares(16.5, 0, -1.5) + line('M12 9H42', 'sun', 3) + man(4, 9, 9, 18) + man(-6, 50, 10, 18) + [34, 49.5].map(x => man(-1, x, 28, 19)).join('') + man(-1, 62, 28, 19) + man(6, 12, 40, 18),
+      // good trades: one for one
+      squares(16.5, 0, 31.5) + man(5, 17, 27, 33) + man(-5, 49, 27, 33) + sweep('M33 4.5Q39 4.5 44 8', 44, 8, 38) + sweep('M33 4.5Q27 4.5 22 8', 22, 8, 142),
+      // making a plan: an open column
+      squares(16.5) + box(24.75, 0, 16.5, 48, 0, 'light') + sweep('M33 24V6', 33, 6, -90, 'sun', 2.6) + man(4, 33, 36, 25) + [8.5, 57.5].map(x => man(-1, x, 11, 19) + man(1, x, 39, 19)).join(''),
+      // kings and pawns: walking to the far side together
+      squares(16.5, 0, -1.5) + `<g stroke-dasharray="1 5">${line('M45 24V17', 'sun', 2.8)}</g>` + man(6, 21, 27, 32) + man(1, 45, 35, 23) + p('M36 15V4.5L40.5 9L45 2.5L49.5 9L54 4.5V15Z', 'ink') + p('M37.6 13.4V8L40.8 11.2L45 5.2L49.2 11.2L52.4 8V13.4Z', 'gold'),
     ],
 
     go: () => [

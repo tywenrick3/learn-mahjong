@@ -6,9 +6,12 @@
 //   play    the right moves, or 'any', 'mate' (any checkmate), 'safe' (no checkmate can follow)
 //           or 'unharmed' (nothing of yours can be won). reply says what Black answers to a wrong one,
 //           no what is wrong with it, and nos what is wrong with one in particular
+//   line    several moves in a row: 'd1e1>e5d5 e1e8' is Re1, Black's answer Kd5, then Rxe8.
+//           on is said in between
 //   all     tap every one of these squares
 //   tap     tap this square
-// ok and no are what is said after.
+// ok and no are what is said after. last: the squares of Black's last move.
+// later: true comes after the first games. The answers there are proved in chess/test.
 
 const LESSONS = [
   { title: 'The board', steps: [
@@ -106,6 +109,66 @@ const LESSONS = [
       fen: '7k/8/5K2/8/8/8/6Q1/8', task: true, play: 'mate', ok: 'The king protects her there, so she cannot be taken.', no: 'Put the queen right beside the black king, on a square your king protects.' },
     { title: 'Your first game', text: 'Start with the computer on “First games”. It misses things, as people do in their first games. Before each move, look at what their last move attacks. If you lose something, take the move back and try again. If you are stuck, the coach gives you a nudge first, then the move.',
       fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR' },
+  ] },
+  { title: 'Before every move', later: true, steps: [
+    { title: 'What does it attack?', text: 'Black has just moved a pawn to b5. Before you think about your own plans, ask what the last move attacks. Tap the piece that is in danger.',
+      fen: 'r1bqkbnr/2pp1ppp/p1n5/1p2p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq', last: 'b7 b5', task: true, tap: 'c4', ok: 'The pawn attacks your bishop, which is worth three times as much.', no: 'That one is not attacked. The pawn on b5 takes diagonally.' },
+    { title: 'Deal with it', text: 'Same position. Move the bishop to a square where it is safe.',
+      fen: 'r1bqkbnr/2pp1ppp/p1n5/1p2p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq', task: true, play: 'c4b3 c4d3 c4e2 c4d5 c4f1', reply: { c4b5: 'a6b5', c3b5: 'a6b5', c4f7: 'e8f7', c4e6: 'd7e6', '*': 'b5c4' }, ok: 'The bishop is safe, and Black’s pawn has moved away from the others.', no: 'You lose a piece for a pawn, or for nothing. Move the bishop out of the pawn’s reach.' },
+    { title: 'Is my move safe?', text: 'Now check your own move the same way. The marks show where your knight on f3 could go. Tap each square where Black could win it.',
+      fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/3P1N2/PPP2PPP/RNBQKB1R w KQkq', mark: 'd4 e5 g5 h4 d2 g1', task: true, all: 'd4 e5', from: 'f3', ok: 'The pawn on e5 and the knight on c6 both reach d4, and the knight on c6 protects the pawn on e5.', no: 'Look at what the black pawn on e5 and the knight on c6 can reach.' },
+    { title: 'Did they leave something?', text: 'Black has just moved the knight to h5. A move can also leave a piece without protection. What can you win?',
+      fen: 'r1bqkb1r/pppp1ppp/2n5/4p2n/2B1P3/2N5/PPPP1PPP/R1BQK1NR w KQkq', last: 'f6 h5', task: true, play: 'd1h5', ok: 'Nothing protected the knight, and your queen could reach it.', no: 'You had a free piece. Look along your queen’s diagonal.' },
+  ] },
+  { title: 'More ways to win a piece', later: true, steps: [
+    { title: 'Attack through the king', text: 'The black king and rook stand on the same column. Check the king, and when it moves, take what is behind it. Players call this a skewer.',
+      fen: '4r3/8/8/4k3/8/8/6P1/3R2K1', task: true, line: 'd1e1>e5d5 e1e8', on: 'The king had to move. Now look behind it.', ok: 'You win a whole rook.', no: 'Give check along the e column, then take the rook on e8.' },
+    { title: 'Move one, attack with another', text: 'Your knight stands between your rook and the black king. When it moves, the rook gives check. Move the knight where it attacks something too.',
+      fen: '3qk3/pp3ppp/2p5/4N3/8/8/PPP2PPP/4R1K1', task: true, line: 'e5c6>e8f8 c6d8', on: 'Black had to deal with the check.', ok: 'The queen is yours. This is called a discovered attack.', no: 'That doesn’t win the queen. Find the square from which the knight attacks her and can’t be taken.', nos: { e5f7: 'The knight attacks the queen from there, but the king takes it.', e5g6: 'That is check too, but the knight doesn’t attack the queen from there, so you win less.' } },
+    { title: 'Take away the guard', text: 'You can’t win the bishop on d5 yet, because the knight on f6 protects it. Deal with the knight first.',
+      fen: '2r3k1/pp3ppp/5n2/3b2B1/8/7P/PP3PP1/3R2K1', task: true, line: 'g5f6>g7f6 d1d5', reply: { d1d5: 'f6d5' }, on: 'Black took back. What is unprotected now?', ok: 'The bishop had lost its guard. You gave up one piece and took two.', no: 'That lets Black keep everything. Take the bishop’s guard first, then the bishop.', nos: { d1d5: 'The knight takes your rook. Take the knight first.' } },
+    { title: 'Check and attack', text: 'The black knight on e4 has no protection. Find one move that gives check and attacks it at the same time.',
+      fen: 'rnbqkb1r/pp2pppp/3p4/8/4n3/5N2/PP1PPPPP/RNBQKB1R w KQkq', task: true, line: 'd1a4>b8c6 a4e4', on: 'Black stopped the check. Now take the knight.', ok: 'A queen can attack in many directions at once, so unprotected pieces are easy for her to win.', no: 'That lets the knight get away. Look for a queen move that gives check, then take the knight.' },
+  ] },
+  { title: 'Checkmates to know', later: true, steps: [
+    { title: 'The back row', text: 'Black’s king is shut in by its own pawns, and one rook guards the back row. You have two pieces on the e column. Checkmate in two moves.',
+      fen: '3r2k1/5ppp/8/8/8/8/4QPPP/4R1K1', task: true, line: 'e2e8>d8e8 e1e8', on: 'Black had to take. You have one more piece on that column.', ok: 'You gave up the queen for a checkmate. Give your own king a way out in time by moving a pawn in front of it.', no: 'That gives Black time. Keep giving check along the back row, even if it costs your queen.' },
+    { title: 'Queen and a helper', text: 'Your queen and bishop line up on the same diagonal, toward h7. Finish the game.',
+      fen: 'r1bq1rk1/ppp2ppp/2np4/8/8/2PQ1N2/PPB2PPP/R4RK1', task: true, play: 'mate', ok: 'The bishop protects the queen, so the king can’t take her.', no: 'Look at the square beside the king that both the queen and the bishop reach.' },
+    { title: 'Shut in by friends', text: 'The black king has no square to go to, because its own pieces stand all around it. Give a check that nothing can answer.',
+      fen: '6rk/6pp/8/6N1/8/8/6PP/6K1', task: true, play: 'mate', ok: 'Nothing can take the knight, and nothing can stand in the way of a knight’s check.', no: 'Give check with the knight, from a square next to the pawns.' },
+    { title: 'One row at a time', text: 'Two rooks can finish the game without help. One holds a row, and the other checks on the next. Drive the king to the edge.',
+      fen: '8/8/4k3/R7/8/8/8/1R4K1', task: true, line: 'b1b6>e6e7 a5a7>e7e8 b6b8', on: 'The king steps back. Take the next row with your other rook.', ok: 'If the king comes close to a rook, move that rook to the far side of the same row and carry on.', no: 'There is a quicker way. Keep one rook where it is, and check with the other on the next row.' },
+  ] },
+  { title: 'Good trades', later: true, steps: [
+    { title: 'Ahead? Trade pieces', text: 'You are a knight ahead, and your queen faces Black’s. Would you trade queens?',
+      fen: 'r2q2k1/pp3ppp/2p5/8/8/2P2N2/PP3PPP/R2Q2K1', options: ['Yes', 'No'], answer: 0, why: 'With fewer pieces left, your extra knight counts for more, and Black has less to attack with. When you are ahead, trade pieces and keep your pawns.' },
+    { title: 'Behind? Keep them on', text: 'Now you are the one without the knight. Black’s queen offers a trade. Would you take it?',
+      fen: 'r2q2k1/pp3ppp/2p2n2/8/8/2P5/PP3PPP/R2Q2K1', options: ['Yes', 'No'], answer: 1, why: 'Queens and rooks give you chances to attack and to be missed. With fewer pieces left, Black’s extra knight decides the game.' },
+    { title: 'Count both sides', text: 'Your knight and rook attack the pawn on d5. A pawn and a knight protect it. If you take it and everything is traded, do you gain?',
+      fen: '3r2k1/pp3ppp/2p2n2/3p4/8/2N5/PP3PPP/3R2K1', mark: 'd5', options: ['Yes', 'No'], answer: 1, why: 'You would take a pawn and a knight, and lose a knight and a rook. Count the attackers and the guards before you start. Two against two is not enough here.' },
+    { title: 'Send the cheapest first', text: 'The black knight on d5 is protected. Your knight, your rook and your pawn can all take it. Which one should?',
+      fen: '3rr1k1/pp3ppp/2p5/3n4/4P3/2N5/PP3PPP/3RR1K1', mark: 'd5', task: true, play: 'e4d5', reply: { c3d5: 'c6d5', d1d5: 'c6d5' }, ok: 'If Black takes back, you have given one pawn for a knight.', no: 'You can win a knight here. Which piece can you risk most easily?', nos: { c3d5: 'Black takes back, and you gave a knight for a knight. The pawn could have done it.', d1d5: 'Black takes your rook, which is worth more than the knight.' } },
+  ] },
+  { title: 'Making a plan', later: true, steps: [
+    { title: 'Help your worst piece', text: 'When nothing can be won, improve the piece that does the least. One of yours is stuck behind its own pawns. Move it to an open diagonal.',
+      fen: 'r2q1rk1/pp3ppp/2n1b3/3p4/3P4/2PQ1N2/PB3PPP/R4RK1', task: true, play: 'b2a3 b2c1', ok: 'Your own pawn on c3 was right in front of the bishop. Now it has a long, open diagonal.', no: 'That piece was already doing something. The pawns on c3 and d4 are shutting one in.' },
+    { title: 'Rooks need open columns', text: 'A rook reaches furthest on a column with no pawns in it. There is one here. Move a rook to it.',
+      fen: 'r4rk1/pp3ppp/2p2n2/4p3/4P3/2P2N1P/PP3PP1/R4RK1', task: true, play: 'a1d1 f1d1', ok: 'From d1 the rook reaches all the way to the other side.', no: 'Go through the columns from a to h. On which one are there no pawns at all?' },
+    { title: 'Find a weak pawn', text: 'The best guard for a pawn is another pawn. One black pawn has no pawn on either side that could ever protect it. Tap it.',
+      fen: '3r1rk1/pp3ppp/5n2/3p4/8/2N5/PP3PPP/3R1RK1', task: true, tap: 'd5', ok: 'Pieces have to guard it, and that keeps them busy. Attack it more often than Black can protect it.', no: 'Look for a black pawn with no black pawn in the column beside it, on either side.' },
+    { title: 'A square of your own', text: 'A knight is strongest near the middle, where no enemy pawn can chase it away. Find that square and move your knight there.',
+      fen: 'r2q1rk1/pp3ppp/2np4/2p1p3/2P1P3/2NP4/PP3PPP/R2Q1RK1', task: true, play: 'c3d5', ok: 'Black’s pawns on c5 and e5 have both gone past d5, and pawns never go back.', no: 'Look at the square in front of the pawn on d6. Can any black pawn attack it?' },
+  ] },
+  { title: 'Kings and pawns', later: true, steps: [
+    { title: 'Can they catch it?', text: 'Late in the game, one pawn can decide everything. The black king is coming for yours. Get the pawn to the far side.',
+      fen: '8/8/8/1P6/5k2/8/8/K7', task: true, line: 'b5b6>f4e5 b6b7>e5d6 b7b8q', on: 'The king comes closer. Keep going.', reply: { '*': 'f4e5' }, ok: 'The king was one step too late. Count the pawn’s moves and the king’s before you start.', no: 'You lost a move, and now the king catches the pawn.' },
+    { title: 'Bring your king', text: 'With few pieces left there is little to fear, so the king should help. Nothing here is urgent. Which piece needs to get closer to the middle?',
+      fen: '8/5kpp/8/1p6/1P6/8/5PPP/6K1', task: true, play: 'g1f1', ok: 'Your king is on its way to the pawns on the left. In the endgame it is a strong piece.', no: 'The pawns can wait. Black’s king is already ahead of yours on the way to b4.', nos: { g1h1: 'The king went the wrong way, into the corner.' } },
+    { title: 'Face the other king', text: 'Your pawn wins only if your king leads the way. Stand directly in front of the black king, with one square between you.',
+      fen: '8/4k3/8/3K4/4P3/8/8/8', task: true, play: 'd5e5', reply: { e4e5: 'e7d7', '*': 'e7e6' }, ok: 'Black has to step aside, and your king goes forward on the other side. Players call this having the opposition.', no: 'Black’s king gets in front of the pawn, and the game is a draw.' },
+    { title: 'Three against three', text: 'The kings are far away, and the pawns face each other. Give up two of yours to let the third one through.',
+      fen: '7k/ppp5/8/PPP5/8/8/8/6K1', task: true, line: 'b5b6>a7b6 c5c6>b7c6 a5a6', on: 'Black takes. Which pawn opens the way for another?', ok: 'Nothing can stop the pawn on a6. If Black had taken the other way, a6 would have been your second move.', no: 'Black can stop that. Start with the pawn in the middle, then clear the way for the one on the left.' },
   ] },
 ];
 
