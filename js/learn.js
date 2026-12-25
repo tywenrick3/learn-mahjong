@@ -8,6 +8,7 @@
 //               a step with `options` and `answer` is a question (`why` follows);
 //               a step with `task` waits until the stage says it was done;
 //               any other step is only read
+//               a lesson with link: [label, address] offers that beside its last step
 //   draw(step, say),  shows the step on the stage. say.right(text), say.wrong(text)
 //               (offers another try) and say.hint(text) answer what was done there
 //   ready,      { title, text, links: [[label, address]] } after the last lesson
@@ -62,7 +63,7 @@ const learn = {
         <p class="ln-say" role="status">${state.text !== undefined ? `<strong>${word}</strong>${state.text}` : ''}</p>
         <div class="ln-buttons">${state.kind === 'wrong' && s.task ? '<button type="button" class="lk-btn primary" data-go="again">Try again</button>' : ''}
           ${at || step ? '<button type="button" class="lk-btn" data-go="back">Back</button>' : ''}
-          <button type="button" class="lk-btn ${waiting() ? '' : 'primary'}" data-go="next">${waiting() ? 'Skip' : last ? (at === total - 1 || at === basics - 1 ? 'Finish' : 'Next lesson') : 'Next'}</button></div>`;
+          <button type="button" class="lk-btn ${waiting() ? '' : 'primary'}" data-go="next">${waiting() ? 'Skip' : last ? (at === total - 1 || at === basics - 1 ? 'Finish' : 'Next lesson') : 'Next'}</button>${last && !waiting() && game.lessons[at].link ? `<button type="button" class="lk-btn" data-go="link">${game.lessons[at].link[0]}</button>` : ''}</div>`;
     }
 
     // The number of a lesson, or a tick, and its picture where it has one (js/lesson-art.js)
@@ -90,6 +91,7 @@ const learn = {
         else { if (!done.has(at)) fresh = at; done.add(at); at++; step = 0; rest = at === basics && at < total; }
         show();
       },
+      link() { const to = game.lessons[at].link[1]; go.next(); location.href = to; }, // this lesson is done
       on() { rest = false; show(); },
       back() {
         if (step) step--; else { at--; step = game.lessons[at].steps.length - 1; }

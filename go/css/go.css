@@ -107,3 +107,4 @@
 .hs-story .go-disc { width: 64px; height: 64px; }
 .hs-story .row:has(.go-mini) { align-items: end; }
 @media (max-height: 560px) and (max-width: 600px) { #table .go-room .go-board { width: min(100%, calc(100svh - 250px)); } }
+.go-capture .go-counts { display: none; } /* nothing is counted in the capture game */

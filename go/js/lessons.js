@@ -36,7 +36,7 @@ const LESSONS = [
       board: '....... ....... ...O... ..OXO.. ....... ....... .......', task: true, play: 'D3', reply: { '*': 'D3' }, ok: 'Your two stones are one group now, with three free sides.', no: 'White fills the last free side and takes your stone.' },
     { title: 'Who is in danger?', text: 'There are two white groups here. You could take one of them with your next stone. Tap that group.',
       board: '.XX.... XOOX... .X..... ....X.. ...XOX. ....O.. .......', task: true, stone: 'B6', ok: 'It has one free side left, at C5.', no: 'That group still has three free sides. Look at the other one.' },
-  ] },
+  ], link: ['Try the capture game', './?play=capture'] },
   { title: 'Where you cannot play', steps: [
     { title: 'No room at all', text: 'You may not place a stone where it would have no free side. One crossing on this board is closed to you for that reason. Tap it.',
       board: '....... ....... ....... ....... ....... OO..... .O.....', task: true, stone: 'A1', ok: 'Both of its sides are white, so a black stone there would have no room.', no: 'A stone there would still have a free side. Look for a crossing with white on every side.' },

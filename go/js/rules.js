@@ -5,6 +5,10 @@
 // Scoring is by area: your stones on the board and the points only they surround.
 // White gets KOMI points for going second. A stone may not kill its own group, and
 // no position may come up twice.
+//
+// In the capture game (goal: 'capture') the first player to take anything wins, however much
+// it is. Nobody may pass, so the board fills up until somebody has to give way, and a player
+// with nowhere left to play loses. Nothing is counted.
 
 const go = (() => {
   const KOMI = 6.5, LETTERS = 'ABCDEFGHJKLMNOPQRST';
@@ -46,8 +50,10 @@ const go = (() => {
   const colourOf = (s, seat) => seat === s.black ? 1 : 2;
   const key = board => board.join('');
 
-  function start(random, first = 0, size = 9) {
-    return { size, black: first, turn: first, phase: 'play', board: Array(size * size).fill(0), seen: [], moves: [], took: [0, 0], dead: [], suggested: false, agreed: [false, false], resumed: 0, result: null };
+  // how: a size, or { size, goal }
+  function start(random, first = 0, how = 9) {
+    const { size = 9, goal } = typeof how === 'object' ? how : { size: how };
+    return { ...(goal && { goal }), size, black: first, turn: first, phase: 'play', board: Array(size * size).fill(0), seen: [], moves: [], took: [0, 0], dead: [], suggested: false, agreed: [false, false], resumed: 0, result: null };
   }
 
   // Why a point is closed to the player on turn: 'full', 'room' (no free space) or 'again' (repeats a position)
@@ -68,6 +74,7 @@ const go = (() => {
     if (s.phase === 'play') {
       if (seat !== s.turn) return false;
       if (a.type === 'pass') {
+        if (s.goal) return false;
         const both = s.moves.length > s.resumed && s.moves[s.moves.length - 1] === -1;
         s.moves.push(-1);
         s.turn = 1 - s.turn;
@@ -82,6 +89,11 @@ const go = (() => {
       s.took[seat] += r.took.length;
       s.moves.push(a.p);
       s.turn = 1 - s.turn;
+      const stuck = s.goal && !r.took.length && s.board.every((c, p) => closed(s, p));
+      if (s.goal && (r.took.length || stuck)) {
+        s.result = { why: stuck ? 'stuck' : 'capture', winner: seat, by: r.took.length, points: null, took: r.took };
+        s.phase = 'over';
+      }
       emit({ type: 'play', seat, p: a.p, took: r.took });
       return true;
     }
@@ -138,7 +150,7 @@ const go = (() => {
 
   // The same game with its last n moves taken back
   function back(s, n) {
-    const t = start(null, s.black, s.size);
+    const t = start(null, s.black, { size: s.size, goal: s.goal });
     for (const p of s.moves.slice(0, Math.max(0, s.moves.length - n))) {
       if (t.phase === 'count') act(t, t.turn, { type: 'resume' });
       act(t, t.turn, p < 0 ? { type: 'pass' } : { type: 'play', p });
@@ -154,7 +166,7 @@ const go = (() => {
   // Nothing is hidden in Go, so both players see the same
   function view(s, seat) {
     const shut = s.phase === 'play' ? s.board.map((c, p) => p).filter(p => !s.board[p] && closed(s, p)) : [];
-    return { me: seat, size: s.size, black: s.black, turn: s.turn, phase: s.phase, board: [...s.board], moves: [...s.moves], took: [...s.took], dead: [...s.dead], suggested: s.suggested, agreed: [...s.agreed],
+    return { ...(s.goal && { goal: s.goal }), me: seat, size: s.size, black: s.black, turn: s.turn, phase: s.phase, board: [...s.board], moves: [...s.moves], took: [...s.took], dead: [...s.dead], suggested: s.suggested, agreed: [...s.agreed],
       shut, again: shut.filter(p => closed(s, p) === 'again'), result: s.result, winner: winner(s), waiting: waiting(s) };
   }
 
@@ -167,8 +179,10 @@ const go = (() => {
     if (!list(v.board, c => c === 0 || c === 1 || c === 2, all) || v.board.length !== all || !list(v.moves, p => p === -1 || spot(p), 2000)) return false;
     if (!list(v.took, n, 2) || v.took.length !== 2 || ![v.dead, v.shut, v.again].every(l => list(l, spot, all)) || !list(v.waiting, seat, 2)) return false;
     if (typeof v.suggested !== 'boolean' || !list(v.agreed, x => typeof x === 'boolean', 2) || v.agreed.length !== 2 || !(v.winner === null || seat(v.winner))) return false;
+    if (v.goal !== undefined && (v.goal !== 'capture' || v.phase === 'count')) return false;
     if (v.phase !== 'over') return v.result === null;
     const r = v.result;
+    if (r && v.goal && r.why !== 'resign') return seat(r.winner) && r.points === null && list(r.took, spot, all) && r.by === r.took.length && r.why === (r.by ? 'capture' : 'stuck');
     return Boolean(r) && seat(r.winner) && ['count', 'resign'].includes(r.why) && Number.isFinite(r.by) && (r.why === 'resign' ? r.points === null : list(r.points, n, 2) && r.points.length === 2);
   }
 

@@ -50,12 +50,13 @@
       <div class="ctl">
         <button type="button" class="lk-btn ctl-new solo" data-do="newGame">New game</button>
         <button type="button" class="lk-btn friends" data-do="leaveTable">Leave the table</button>
+        <div hidden><label class="ctl-row" data-setup>Game <select id="kind" data-pref="kind"><option value="full">Full game, 9x9</option><option value="capture">Capture game, 7x7</option></select></label></div>
         <div class="ctl-list">
           <details>
             <summary>Settings</summary>
             <label class="ctl-row solo" data-setup="computer">Computer <select id="level"><option value="first">First games</option><option value="easy">Easy</option><option value="steady">Steady</option><option value="strong">Strong</option></select></label>
             <label class="ctl-row solo">Coach <select data-pref="coach"><option value="comments">Comments and hints</option><option value="quiet">Only when I ask</option><option value="off">Off</option></select></label>
-            <label class="ctl-row solo">Show who holds what <input type="checkbox" data-pref="land" data-off></label>
+            <label class="ctl-row solo go-counts">Show who holds what <input type="checkbox" data-pref="land" data-off></label>
             <label class="ctl-row">Sound <input type="checkbox" id="sound"></label>
           </details>
           <a class="ctl-line solo" href="review.html">Past games</a>
@@ -72,6 +73,7 @@
   <script src="js/rules.js"></script>
   <script src="js/kata.js"></script>
   <script src="js/coach.js"></script>
+  <script src="js/capture.js"></script>
   <script src="js/draw.js"></script>
   <script src="../js/net.js"></script>
   <script src="../js/react.js"></script>

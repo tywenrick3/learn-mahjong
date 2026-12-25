@@ -128,7 +128,7 @@ class Duel {
     }
     this.change();
   }
-  hello() { this.asked = true; this.tell(this.net.host, { do: 'hello', name: this.name }); }
+  hello() { this.asked = true; this.tell(this.net.host, { do: 'hello', name: this.name, v: 2 }); }
 
   hear(from, data) {
     if (this.hosting) {
@@ -137,6 +137,7 @@ class Duel {
       if (data.do === 'left' && t.cid && from === t.cid) { t.cid = null; this.left = true; this.keep(t); this.change(); return; }
       if (data.do === 'hello') {
         const name = cleanName(data.name) || 'Guest';
+        if (!t.cid || t.cid === from) t.old = !(data.v >= 2); // a page from before the capture game of Go cannot show it
         if (t.cid === from) { this.left = false; t.other = name; this.keep(t); this.inform(); if (this.knock) { this.tell(this.knock.cid, { do: 'full' }); this.knock = null; } }
         else if (!t.cid) this.seat(from, name);
         else if (!this.net.peers.includes(t.cid)) { this.knock = { cid: from, name }; this.tell(from, { do: 'wait' }); }

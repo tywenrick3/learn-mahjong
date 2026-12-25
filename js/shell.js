@@ -33,6 +33,10 @@
 // a game ends. result may add more: links to put beside Play again.
 // The computer sits in every seat but 0, and each choice comes from what that seat may see.
 // options(true) is asked when the game is for friends.
+// A page with two games in one gives kind(state): what is played there, or without a state what is
+// chosen for playing alone; '' is the usual one. Each is saved on its own. It also gives left(state):
+// what to say about a game of the other kind that waits half way, and chose(friend) once the card is closed.
+// hints(view): how many times the coach can be asked about one move, if not twice.
 // A game for more than two friends has party: { bots, first, choose, beat, tallied(view, tally, name) } and uses
 // beat(view, seat): did you win against that seat, true, false or null for neither.
 // party.js: choose is the name of the setting for how many play, asked again on the invitation.
@@ -175,25 +179,32 @@ const shell = {
   pref(name) { const b = document.querySelector(`[data-pref="${name}"]`); return !b ? false : b.type === 'checkbox' ? b.checked : b.value; },
 
   // ---- alone ----
+  kind(s) { return this.game.kind ? this.game.kind(s) : ''; },
+  slot(kind) { return `${this.key}${kind}-game`; },
   // again: go back to the result of a finished game, after a reload
   solo(fresh = false, again = false) {
     document.body.classList.remove('with-friend', 'inviting');
     this.hold = false;
-    this.open(new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, saved: fresh ? null : this.saved(again), keep: t => { store.set(`${this.key}-game`, t); if (this.game.rules.over(t.s)) counting.ended('solo'); }, show: f => this.take(f), change: () => this.render() }));
-    if (fresh) { this.duel.keep(this.duel.t); counting.fresh(); }
+    this.open(new Duel({ id: this.game.id, rules: this.game.rules, options: this.game.options, saved: fresh ? null : this.saved(again), keep: t => { store.set(this.slot(this.kind(t.s)), t); if (this.game.rules.over(t.s)) counting.ended('solo', undefined, this.kind(t.s)); }, show: f => this.take(f), change: () => this.render() }));
+    if (fresh) { this.duel.keep(this.duel.t); counting.fresh(this.kind(this.duel.t.s)); }
   },
   // Otherwise a finished game is not carried on, unless you still have your last cards to count
   saved(again) {
-    const t = store.get(`${this.key}-game`), { game } = this;
+    const t = store.get(this.slot(this.kind())), { game } = this;
     if (!t || !t.s || again || !game.rules.over(t.s)) return t;
     try { return game.covering && t.counted !== t.n && game.covering(game.rules.view(t.s, 0)) ? t : null; } catch (err) { return null; }
   },
   // New game beside the table: who you play and by what rules, on one card
   async newGame() {
     const { t } = this.duel, { game } = this, on = t.n && !game.rules.over(t.s);
-    const got = await newgame.ask({ many: Boolean(game.party), name: store.get('ts-name'), named: Boolean(net.account && net.account()), lost: !on ? '' : game.lost ? game.lost(t.s) : `You have ${t.s.scores[0]} and the computer has ${t.s.scores[1]}. This game will be lost.` });
+    const now = this.kind(t.s), lose = !on ? '' : game.lost ? game.lost(t.s) : `You have ${t.s.scores[0]} and the computer has ${t.s.scores[1]}. This game will be lost.`;
+    // The other kind of game may have been left half way: then you carry on with that one
+    const waiting = () => { const old = this.kind() !== now && this.saved(); return old && old.n ? old : null; };
+    const lost = !game.kind ? lose : () => { const old = waiting(); return old ? { text: game.left(old.s), yes: 'Carry on' } : { text: this.kind() === now ? lose : '' }; };
+    const got = await newgame.ask({ many: Boolean(game.party), name: store.get('ts-name'), named: Boolean(net.account && net.account()), lost });
     if (!got) return;
-    if (!got.friend) return this.solo(true);
+    if (!got.friend) return this.solo(!waiting());
+    if (game.chose) game.chose(now);
     this.invite(); // the card that opens a table, already filled in
     if ($('friend-name')) $('friend-name').value = got.name;
     const form = $('invite').querySelector('form'); // none when you are signed in and there is nothing to choose: the table is open
@@ -313,14 +324,14 @@ const shell = {
     this.advice = late ? null : verdict;
     this.asked = 0;
     this.told = [];
-    if (!this.duel.net) counting.begun('solo');
+    if (!this.duel.net) counting.begun('solo', undefined, this.kind(this.duel.t.s));
     const done = this.duel.act(action);
     if (done && !this.duel.hosting) counting.joined(this.code);
     if (done && action.type !== 'ready') lake.stir();
     if (!done) this.advice = was;
     else if (late) verdict.then(a => { if (a && now === this.acts && !this.advice) { this.advice = a; this.render(); } });
   },
-  playAgain() { this.rush = this.hurry = false; if (this.game.reset) this.game.reset(); this.advice = null; if (!this.duel.net) counting.fresh(); this.duel.act({ type: 'again' }); this.render(); },
+  playAgain() { this.rush = this.hurry = false; if (this.game.reset) this.game.reset(); this.advice = null; if (!this.duel.net) counting.fresh(this.kind(this.duel.t.s)); this.duel.act({ type: 'again' }); this.render(); },
 
   // ---- drawing ----
   render(event = null) {
@@ -407,13 +418,14 @@ const shell = {
 
   // The coach waits to be asked: first a nudge, then the answer
   coachPanel(v, mine) {
+    const steps = this.game.hints ? this.game.hints(v) : 2;
     const a = this.advice || this.game.intro(v, this), can = mine && !this.thinking && (this.game.asks ? this.game.asks(v) : this.game.hint(v, 1));
     return `<h2>${a.symbol ? `<span class="verdict">${a.symbol}</span>` : ''}${a.title}</h2>${[].concat(a.text).map(t => `<p>${t}</p>`).join('')}
-      ${can && this.asked < 2 ? `<div class="dl-buttons"><button type="button" class="lk-btn" data-do="ask">${this.asked ? 'Show me' : 'Give me a hint'}</button></div>` : ''}`;
+      ${can && this.asked < steps ? `<div class="dl-buttons"><button type="button" class="lk-btn" data-do="ask">${!this.asked ? 'Give me a hint' : this.asked === steps - 1 ? 'Show me' : 'Another hint'}</button></div>` : ''}`;
   },
   async ask() {
     const v = this.shown, { acts } = this;
-    let h = this.ready() && !this.thinking && this.game.hint(v, this.asked + 1);
+    let h = this.ready() && !this.thinking && this.asked < (this.game.hints ? this.game.hints(v) : 2) && this.game.hint(v, this.asked + 1);
     if (h && h.then) {
       this.thinking = true;
       const slow = setTimeout(() => { if (acts === this.acts) { this.advice = { title: 'Looking at the board…', text: '' }; this.render(); } }, 250);
@@ -477,7 +489,7 @@ const shell = {
   sit(name, saved = null, host = null) {
     const keep = (table, host = null) => {
       net.keep(`${this.key}-table`, { code: this.code, name, table, host });
-      if (table && table.s && table.n) counting[this.game.rules.over(table.s) ? 'ended' : 'begun']('friend', this.code); // the host counts for both
+      if (table && table.s && table.n) counting[this.game.rules.over(table.s) ? 'ended' : 'begun']('friend', this.code, this.kind(table.s)); // the host counts for both
     };
     keep(saved, host);
     const { party } = this.game, duel = new (party ? Party : Duel)({ ...party, id: this.game.id, rules: this.game.rules, options: this.forTwo(), net, name, saved, keep, change: () => { if (duel === this.duel) { this.render(); if (!this.busy && this.shown && this.shown.waiting.some(i => duel.minds(i))) this.next(); } if (duel === this.friend && !this.shownFriend) this.invitation('wait'); },

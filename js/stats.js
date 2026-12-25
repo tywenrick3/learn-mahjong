@@ -84,11 +84,12 @@
     games(s) {
       const rows = Object.entries(s.games).map(([g, n]) => ({ g, solo: n.solo || 0, friend: n.friend || 0, end: n.end || 0, learn: n.learn || 0 })).map(r => ({ ...r, all: r.solo + r.friend })).sort((a, b) => b.all - a.all);
       const most = Math.max(1, ...rows.map(r => r.all)), taught = Object.keys(NAMES).filter(g => s.lessons[g]), sum = (g, k) => s.lessons[g].reduce((n, l) => n + l[k], 0);
-      const m = s.games.mahjong, riichi = m['full-begin'] ? facts([['Mahjong games that were full riichi', m['full-begin'].toLocaleString(), `${percent(Math.min(1, (m['full-end'] || 0) / m['full-begin']))} played to the end. Counted since 24 December 2026.`]]) : '';
+      const part = (g, kind, label) => { const n = (s.games[g] || {})[`${kind}-begin`]; return n ? [[label, n.toLocaleString(), `${percent(Math.min(1, (s.games[g][`${kind}-end`] || 0) / n))} played to the end. Counted since 24 December 2026.`]] : []; };
+      const parts = [...part('mahjong', 'full', 'Mahjong games that were full riichi'), ...part('go', 'capture', 'Go games that were the capture game')], kinds = parts.length ? facts(parts) : '';
       if (!taught.includes(page.game)) page.game = [...taught].sort((a, b) => sum(b, 'begun') - sum(a, 'begun'))[0] || '';
       return `${sheet('Games begun each day', chart('games', s.days, 'games', games) + '<p class="st-told"></p>')}
         ${sheet('What gets played', `<div class="st-wide"><table><thead><tr><th scope="col">Game</th><th class="st-bar" aria-hidden="true"></th><th scope="col">Games</th><th scope="col">With a friend</th><th scope="col">Played to the end</th></tr></thead>
-        <tbody>${rows.map(r => `<tr><th scope="row">${NAMES[r.g]}</th><td class="st-bar" aria-hidden="true">${r.all ? `<div style="width:${r.all / most * 100}%"></div>` : ''}</td><td>${r.all}</td><td>${r.friend}</td><td>${r.all ? percent(Math.min(1, r.end / r.all)) : ''}</td></tr>`).join('')}</tbody></table></div>${riichi}`, 'The last 30 days. A game counts from the first move.')}
+        <tbody>${rows.map(r => `<tr><th scope="row">${NAMES[r.g]}</th><td class="st-bar" aria-hidden="true">${r.all ? `<div style="width:${r.all / most * 100}%"></div>` : ''}</td><td>${r.all}</td><td>${r.friend}</td><td>${r.all ? percent(Math.min(1, r.end / r.all)) : ''}</td></tr>`).join('')}</tbody></table></div>${kinds}`, 'The last 30 days. A game counts from the first move.')}
         ${sheet('Lessons', !taught.length ? '' : `<div class="st-pick" role="group" aria-label="Game">${taught.map(g => `<button type="button" data-game="${g}" aria-pressed="${g === page.game}">${NAMES[g]}</button>`).join('')}</div>
           ${table(['Lesson', 'Begun', 'Finished', ''], s.lessons[page.game].map(l => [`${l.at}. ${plain(l.title)}`, l.begun, l.done, l.begun ? percent(Math.min(1, l.done / l.begun)) : '']))}`, taught.length ? 'The last 30 days. Each lesson counts once in a browser.' : 'Nobody has begun a lesson since counting started.')}`;
     },

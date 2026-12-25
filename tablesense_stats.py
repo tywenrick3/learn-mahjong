@@ -157,6 +157,8 @@ class Stats:
                 self.add(today, page if what == 'open' else what, game, how if what != 'open' else '')
                 if what in ('begin', 'end') and game == 'mahjong' and m.get('full') is True:
                     self.add(today, f'full-{what}', game, how)  # and among those, full riichi
+                if what in ('begin', 'end') and game == 'go' and m.get('kind') == 'capture':
+                    self.add(today, f'capture-{what}', game, how)  # and the capture game of Go
             self.save(now)
         return True
 
