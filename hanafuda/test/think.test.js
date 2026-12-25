@@ -46,6 +46,24 @@ while (r.games < 80) {
 }
 assert(r.won / r.games > .6, `Strong beats Relaxed (${r.won} of ${r.games})`);
 
+// Steady is the level between them: the best card by the cards alone, every time
+{
+  let won = 0, seed = 12, same = 0;
+  const random = () => (seed = seed * 48271 % 2147483647) / 2147483647, GAMES = 600;
+  for (let k = 0; k < GAMES; k++) {
+    const s = H.start(random, undefined, { rounds: 3 });
+    while (s.phase !== 'over') {
+      const seat = H.waiting(s)[0], v = H.view(s, seat), a = coach.choose(v, seat === k % 2 ? 'steady' : false, random);
+      if (seat === k % 2 && s.phase === 'play') { const [best] = coach.plays(v); same++; assert(a.card === best.card && a.take === best.take, 'Steady never takes a lesser card'); }
+      assert(H.act(s, seat, a, nothing, random), 'a legal choice');
+    }
+    won += s.winner === null ? .5 : s.winner === k % 2 ? 1 : 0;
+  }
+  assert(same > 1000 && won / GAMES > .56, `Steady beats Relaxed (${won} of ${GAMES})`);
+  const page = require('fs').readFileSync(require('path').join(__dirname, '../index.html'), 'utf8').match(/<select id="level">.*?<\/select>/)[0];
+  assert([...page.matchAll(/value="(\w+)"/g)].map(m => m[1]).join() === 'easy,steady,strong', 'the three levels on the page, Relaxed first');
+}
+
 // A game without the two viewing sets leaves nothing behind for the next one
 {
   const v = H.view(playable(true), 0), was = JSON.stringify(T.rate(v, LESS)), off = JSON.stringify(T.rate({ ...v, viewing: false }, LESS));

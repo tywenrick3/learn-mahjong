@@ -1,6 +1,6 @@
 # Hanafuda: truer and deeper
 
-A plan from 2026-12-24. Step 1 went live on 2026-12-24, step 2 on 2026-12-25.
+A plan from 2026-12-24. Step 1 went live on 2026-12-24, steps 2 and 3 on 2026-12-25.
 
 ## Where it stands
 
@@ -92,13 +92,13 @@ The same page as cribbage has: the ridge, every turn, the costly choices and ano
 
 Relaxed picks its best card about half the time and a lesser one otherwise. Always taking the best one gives a ready-made middle level, called Steady as in Go.
 
+**Built 2026-12-25.** Measured over six rounds, with Strong thinking as hard as it does on the site. A tie counts as half a win:
+
 | Games played | Result |
 |---|---|
-| Steady against Relaxed (6,427) | Steady won 67% |
-| Steady against Strong (249) | Steady won 39%, give or take 6 |
-| Relaxed against Strong (241) | Relaxed won 25%, give or take 6 |
-
-Strong was playing with about a quarter of its usual thinking here, so the real one may be a little further ahead. Measure again at full strength before shipping.
+| Steady against Relaxed (645) | Steady won 70%, give or take 4 |
+| Steady against Strong (357) | Steady won 39%, give or take 5 |
+| Relaxed against Strong (346) | Relaxed won 20%, give or take 4 |
 
 ## Left out for now
 

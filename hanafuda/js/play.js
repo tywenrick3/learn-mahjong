@@ -5,7 +5,7 @@ const hanafuda = {
   id: 'hanafuda',
   scene: lake.scene('hill'),
   rules: hana,
-  coach: { choose: (v, strong) => strong && v.phase !== 'round' ? brain.rate(v).then(rated => rated[0].a) : coach.choose(v, false) },
+  coach: { choose: (v, strong) => strong && v.phase !== 'round' ? brain.rate(v).then(rated => rated[0].a) : coach.choose(v, $('level').value === 'steady' && 'steady') },
   options: () => ({ rounds: Number(shell.pref('rounds')), viewing: shell.pref('viewing') }),
   friendly: 'You each see your own cards, and the table between you. The number of rounds, and moon and cherry viewing, are chosen before you invite them.',
   note: v => `You are playing ${LENGTH[v.rounds]} rounds, ${hana.viewing(v) ? 'with' : 'without'} moon and cherry viewing.`,

@@ -42,15 +42,16 @@ const coach = (() => {
   const detail = (v, a) => plays(v).find(p => p.card === a.card && p.take === a.take);
   const unseen = (v, card) => H.ALL.filter(c => H.month(c) === H.month(card) && ![...v.hands[v.me], ...v.field, ...v.taken[0], ...v.taken[1]].includes(c)).length;
 
-  // The strong computer plays the round out many ways (think.js). The relaxed one goes
-  // by the cards alone, and often takes a lesser one
-  function choose(v, strong, random = Math.random) {
+  // The strong computer plays the round out many ways (think.js). The other two go by the cards
+  // alone: Steady takes the best one, and Relaxed often a lesser one. level is true for Strong,
+  // 'steady', or false for Relaxed
+  function choose(v, level, random = Math.random) {
     if (v.phase === 'round') return { type: 'ready' };
     if (v.phase === 'dealt') return { type: 'show' };
     const views = H.viewing(v);
-    if (strong) return T.rate(v)[0].a;
+    if (level === true) return T.rate(v)[0].a;
     if (v.phase === 'play') {
-      const list = plays(v), p = random() < .55 ? list[0] : list[Math.floor(random() * Math.min(5, list.length))];
+      const list = plays(v), p = level === 'steady' || random() < .55 ? list[0] : list[Math.floor(random() * Math.min(5, list.length))];
       return { type: 'play', card: p.card, take: p.take };
     }
     if (v.phase === 'pick') {
