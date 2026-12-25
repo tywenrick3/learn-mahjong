@@ -25,6 +25,7 @@ const shown = title => steps.find(s => s.title === title).rows.flatMap(r => r.ca
 assert(shown('Small sets').length === 7 && H.total(H.sets(shown('Small sets'))) === 3, 'seven ribbons are 3');
 const six = shown('Seven doubles');
 assert(H.total(H.sets(six)) === 6 && H.total(H.sets([...six, H.PLAINS.find(c => !six.includes(c))])) === 7, '6 points, and one more plain card makes 7');
+assert(H.dealt(shown('A hand that wins at once')).kind === 'pairs' && H.dealt(shown('A hand that wins at once')).points === 6, 'the hand in the lesson is four pairs');
 const [table, turned] = steps.find(s => s.title === 'Then turn one over').rows.map(r => r.cards.filter(c => c !== null).map(H.month));
 assert(!table.includes(turned[0]), 'the card turned over matches nothing');
 console.log(failures ? `${failures} FAILED` : `ok: ${steps.length} steps in ${LESSONS.length} lessons\nALL TESTS PASSED`);

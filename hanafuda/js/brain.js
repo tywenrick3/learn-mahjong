@@ -22,7 +22,7 @@ const brain = {
     };
   },
   rate(view) {
-    const key = JSON.stringify([view.me, view.phase, view.hands, view.field, view.taken, view.scores, view.koi, view.best, view.round, view.left, view.pending]);
+    const key = JSON.stringify([view.me, view.phase, view.hands, view.field, view.taken, view.scores, view.koi, view.best, view.round, view.rounds, view.viewing, view.left, view.pending]);
     if (!this.answers.has(key)) {
       this.answers.set(key, new Promise(done => {
         if (this.broken) { done(think.rate(view)); return; }

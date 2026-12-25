@@ -6,7 +6,10 @@ const draw = (() => {
   const FLOWERS = ['pine', 'plum', 'cherry', 'wisteria', 'iris', 'peony', 'clover', 'pampas grass', 'chrysanthemum', 'maple', 'willow', 'paulownia'];
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const SPECIAL = { 0: 'crane', 4: 'warbler', 8: 'curtain', 12: 'cuckoo', 16: 'bridge', 20: 'butterflies', 24: 'boar', 28: 'moon', 29: 'geese', 32: 'sake cup', 36: 'deer', 40: 'rain man', 41: 'swallow', 44: 'phoenix' };
-  const SETS = { five: 'Five brights', four: 'Four brights', rainy: 'Four brights with the rain man', three: 'Three brights', moon: 'Moon viewing', flower: 'Cherry viewing', trio: 'Boar, deer, butterflies', poems: 'Poem ribbons', blues: 'Blue ribbons', animals: 'Animals', ribbons: 'Ribbons', plains: 'Plain cards' };
+  const SETS = { five: 'Five brights', four: 'Four brights', rainy: 'Four brights with the rain man', three: 'Three brights', moon: 'Moon viewing', flower: 'Cherry viewing', trio: 'Boar, deer, butterflies', poems: 'Poem ribbons', blues: 'Blue ribbons', animals: 'Animals', ribbons: 'Ribbons', plains: 'Plain cards', month: 'Four of one month', pairs: 'Four pairs' };
+  // What they are called in Japan
+  const NAMES = { five: 'Gokō', four: 'Shikō', rainy: 'Ameshikō', three: 'Sankō', moon: 'Tsukimi-zake', flower: 'Hanami-zake', trio: 'Inoshikachō', poems: 'Akatan', blues: 'Aotan', animals: 'Tane', ribbons: 'Tanzaku', plains: 'Kasu', month: 'Teshi', pairs: 'Kuttsuki' };
+  const japanese = kind => NAMES[kind] ? `<i class="hf-ja" lang="ja-Latn">${NAMES[kind]}</i>` : '';
   const month = c => Math.floor(c / 4);
 
   const P = (d, f, more = '') => `<path d="${d}" fill="${f}" ${more}/>`, L = (d, s, w = 3) => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -129,5 +132,5 @@ const draw = (() => {
   ];
   const year = picked => `<div class="hf-year" role="group" aria-label="The twelve flowers">${YEAR.map((art, m) => `<button type="button" data-month="${m}" aria-pressed="${m === picked}"><svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="100" height="100" fill="${SKIES[m]}"/>${P('M0 88Q25 83 50 88T100 88V100H0Z', GROUND[m])}${art()}</svg><b>${FLOWERS[m][0].toUpperCase() + FLOWERS[m].slice(1)}</b><span><i>${m + 1}</i> ${MONTHS[m]}</span></button>`).join('')}</div>`;
 
-  return { card, name, month, year, FLOWERS, MONTHS, SETS, KIND };
+  return { card, name, month, year, FLOWERS, MONTHS, SETS, NAMES, japanese, KIND };
 })();

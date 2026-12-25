@@ -17,6 +17,8 @@
 .hf-mid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: center; margin: 8px 0 4px; padding: 10px 0; border-block: 2px solid color-mix(in srgb, currentColor 30%, transparent); }
 .dl-table .lk-water .light { display: none; } /* scores stand there */
 .hf-deck { text-align: center; font-size: .92rem; } .hf-deck > div { margin-top: 9px; }
+.hf-deck .hf-round { margin-top: 2px; font-size: .85rem; line-height: 1.25; max-width: 6.6em; }
+.hf-ja { display: block; font-style: normal; font-weight: 400; font-size: .85rem; line-height: 1.25; }
 .hf-field { display: grid; grid-template-columns: repeat(auto-fill, var(--card)); gap: 10px; min-height: calc(var(--card) * 3.2 + 10px); align-content: center; --card: 68px; }
 .hf-field .card.match { outline: 3px solid var(--on-water); outline-offset: 2px; }
 .hf-hand { padding-top: 18px; min-height: calc(var(--card) * 1.6 + 18px); }
@@ -28,6 +30,7 @@
 .hf-end .row { --card: 44px; --gap: 4px; flex-wrap: wrap; justify-content: center; }
 .hf-sets { list-style: none; padding: 0; display: grid; gap: 2px; margin-top: 10px; font-size: .97rem; }
 .hf-sets li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.hf-sets .hf-ja { display: inline-block; color: var(--muted); } .hf-sets .done .hf-ja { color: inherit; }
 .hf-sets .more { display: block; border: 0; color: var(--muted); font-size: .9rem; }
 .hf-sets .head { border: 0; color: var(--muted); font-size: .9rem; }
 .hf-sets .gone { opacity: .6; text-decoration: line-through; } .hf-sets .done { font-weight: 700; }
@@ -39,7 +42,7 @@
   .hf-taken { --card: 27px; gap: 6px; min-height: 45px; }
   .hf-back { --card: 9px; gap: 2px; }
   .hf-mid { grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 8px 0 2px; padding: 10px 0; }
-  .hf-deck { display: flex; align-items: center; gap: 8px; } .hf-deck .card { --card: 20px; box-shadow: none !important; } .hf-deck > div { margin: 0; }
+  .hf-deck { display: flex; align-items: center; gap: 8px; } .hf-deck .card { --card: 20px; box-shadow: none !important; } .hf-deck > div { margin: 0; } .hf-deck .hf-round { margin: 0 0 0 auto; max-width: none; font-size: inherit; }
   .hf-field { --card: calc((100vw - 28px - 5 * 8px) / 6); gap: 8px; }
   .hf-end { min-height: 400px; } .hf-end h2 { font-size: 1.6rem; } .hf-end ul { gap: 8px; } .hf-end li { gap: 2px 12px; } .hf-end .row { --card: 32px; }
 }
@@ -57,6 +60,7 @@
   .hf-side { min-height: 48px; }
   .hf-taken { --card: 23px; min-height: 38px; }
   .hf-mid { grid-template-columns: 34px minmax(0, 1fr); margin: 4px 0 0; padding: 6px 0; gap: 8px; }
+  .hf-round { display: none; } /* it stands between the rounds */
   .hf-deck { display: block; line-height: 1.2; } .hf-deck .card { margin: 0 auto 4px; }
   .hf-field { --card: min(calc((100vw - 28px - 42px - 5 * 6px) / 6), 7.6svh); gap: 6px; }
   .hf-hand { padding-top: 16px; min-height: calc(var(--card) * 1.6 + 16px); }

@@ -10,8 +10,11 @@ const think = (() => {
   const KEEP = 4, SPREAD = 12; // how far the scores of one round usually drift apart
 
   // What each card counts toward. Groups: dry brights, the rain man, moon, flower, trio, poems, blues, animals, ribbons, plains
-  const GROUPS = [H.DRY, [H.RAIN], [H.MOON, H.CUP], [H.CURTAIN, H.CUP], H.TRIO, H.POEMS, H.BLUES, H.ANIMALS, H.RIBBONS, H.PLAINS], N = GROUPS.length;
-  const IN = H.ALL.map(c => GROUPS.map((l, g) => l.includes(c) ? g : -1).filter(g => g >= 0));
+  const GROUPS = [H.DRY, [H.RAIN], [H.MOON, H.CUP], [H.CURTAIN, H.CUP], H.TRIO, H.POEMS, H.BLUES, H.ANIMALS, H.RIBBONS, H.PLAINS];
+  const ALL_IN = H.ALL.map(c => GROUPS.map((l, g) => l.includes(c) ? g : -1).filter(g => g >= 0));
+  // Without moon and cherry viewing, groups 2 and 3 count for nothing. pack() sets which it is
+  const EVERY = GROUPS.map((l, g) => g), FEWER = EVERY.filter(g => g !== 2 && g !== 3), FEWER_IN = ALL_IN.map(l => l.filter(g => FEWER.includes(g)));
+  let IN = ALL_IN, COUNT = EVERY;
   const MONTH = H.ALL.map(H.month);
   // How the quick player weighs things, found by letting versions of it play each other.
   // pace, plain: how fast cards come in; the rest are explained where they are used
@@ -47,7 +50,8 @@ const think = (() => {
   // ---- a round in a form that is quick to play ----
   // t: { hands, field (cards by month), n (how many of each group, per seat), deck, turn, best, koi }
   function pack(v) {
-    const n = v.taken.map(l => GROUPS.map(g => g.filter(c => l.includes(c)).length)), field = Array.from({ length: 12 }, () => []);
+    [IN, COUNT] = H.viewing(v) ? [ALL_IN, EVERY] : [FEWER_IN, FEWER];
+    const n = v.taken.map(l => GROUPS.map((cards, g) => COUNT.includes(g) ? cards.filter(c => l.includes(c)).length : 0)), field = Array.from({ length: 12 }, () => []);
     v.field.forEach(c => field[MONTH[c]].push(c));
     const out = Array(12).fill(0);
     v.taken.forEach(l => l.forEach(c => out[MONTH[c]]++));
@@ -98,7 +102,7 @@ const think = (() => {
     if (now >= TUNE.most || left < TUNE.least || t.koi[1 - seat]) return false;
     const mine = t.n[seat], theirs = t.n[1 - seat], a = WORTH[left], b = WORTH[t.hands[1 - seat].length];
     let more = -now, risk = 0;
-    for (let g = 0; g < N; g++) { more += a[g][mine[g]][theirs[g]]; risk += b[g][theirs[g]][mine[g]]; }
+    for (const g of COUNT) { more += a[g][mine[g]][theirs[g]]; risk += b[g][theirs[g]][mine[g]]; }
     return risk < TUNE.fear && more > TUNE.hope * now;
   }
   const paid = (t, seat, now) => now * (now >= 7 ? 2 : 1) * (t.koi[1 - seat] ? 2 : 1);
@@ -130,6 +134,7 @@ const think = (() => {
 
   // Every choice there is now
   function choices(v) {
+    if (v.phase === 'dealt') return [{ type: 'show' }];
     if (v.phase === 'pick') return v.pending.options.map(take => ({ type: 'pick', take }));
     if (v.phase === 'call') return [{ type: 'stop' }, { type: 'koi' }];
     return v.hands[v.me].flatMap(card => { const l = H.matches(v.field, card); return l.length === 2 ? l.map(take => ({ type: 'play', card, take })) : [{ type: 'play', card }]; });

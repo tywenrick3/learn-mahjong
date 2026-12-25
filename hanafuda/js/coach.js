@@ -11,27 +11,27 @@ const coach = (() => {
   const NEAR = [1, .42, .17, .06, .025, .012];
 
   // Goals still possible, with how many cards are missing
-  function goals(taken, theirs) {
-    return GOALS.map(g => {
+  function goals(taken, theirs, views = true) {
+    return GOALS.filter(g => views || (g.kind !== 'moon' && g.kind !== 'flower')).map(g => {
       const have = g.cards.filter(c => taken.includes(c)), open = g.cards.filter(c => !taken.includes(c) && !theirs.includes(c));
       return { ...g, have, open, missing: Math.max(0, g.need - have.length), possible: have.length + open.length >= g.need, extra: Math.max(0, have.length - g.need) };
     }).filter(g => g.possible);
   }
-  const hopes = (taken, theirs) => goals(taken, theirs).reduce((n, g) => n + g.points * (NEAR[g.missing] || 0) + (g.need >= 5 ? g.extra : 0) + g.have.length * .02, 0);
+  const hopes = (taken, theirs, views) => goals(taken, theirs, views).reduce((n, g) => n + g.points * (NEAR[g.missing] || 0) + (g.need >= 5 ? g.extra : 0) + g.have.length * .02, 0);
 
   // Every way to play a card, best first
   function plays(v) {
-    const me = v.me, mine = v.taken[me], theirs = v.taken[1 - me], now = hopes(mine, theirs), danger = hopes(theirs, mine), list = [];
+    const me = v.me, views = H.viewing(v), mine = v.taken[me], theirs = v.taken[1 - me], now = hopes(mine, theirs, views), danger = hopes(theirs, mine, views), list = [];
     const seen = new Set([...v.hands[me], ...v.field, ...mine, ...theirs]), unseen = H.ALL.filter(c => !seen.has(c)), chance = v.hands[1 - me].length / Math.max(1, unseen.length);
     const give = c => { // what it costs to leave this card for them
       const odds = Math.min(1, unseen.filter(x => H.month(x) === H.month(c)).length * chance);
-      return odds * (hopes([...theirs, c], mine) - danger + .1);
+      return odds * (hopes([...theirs, c], mine, views) - danger + .1);
     };
     for (const card of v.hands[me]) {
       const options = H.matches(v.field, card);
       for (const take of options.length === 2 ? options : [undefined]) {
         const took = options.length ? [card, ...(options.length === 2 ? [take] : options)] : [], field = options.length ? v.field.filter(c => !took.includes(c)) : [...v.field, card];
-        const gain = took.length ? hopes([...mine, ...took], theirs) - now : 0, blocks = took.length ? danger - hopes(theirs, [...mine, ...took]) : 0;
+        const gain = took.length ? hopes([...mine, ...took], theirs, views) - now : 0, blocks = took.length ? danger - hopes(theirs, [...mine, ...took], views) : 0;
         const leaves = field.reduce((n, c) => n + give(c), 0);
         list.push({ card, take, took, gain, blocks, leaves, worth: gain + .75 * blocks - .7 * leaves + took.length * .03 });
       }
@@ -46,18 +46,20 @@ const coach = (() => {
   // by the cards alone, and often takes a lesser one
   function choose(v, strong, random = Math.random) {
     if (v.phase === 'round') return { type: 'ready' };
+    if (v.phase === 'dealt') return { type: 'show' };
+    const views = H.viewing(v);
     if (strong) return T.rate(v)[0].a;
     if (v.phase === 'play') {
       const list = plays(v), p = random() < .55 ? list[0] : list[Math.floor(random() * Math.min(5, list.length))];
       return { type: 'play', card: p.card, take: p.take };
     }
     if (v.phase === 'pick') {
-      const mine = v.taken[v.me], theirs = v.taken[1 - v.me], worth = take => hopes([...mine, v.pending.card, take], theirs) - .75 * hopes(theirs, [...mine, v.pending.card, take]);
+      const mine = v.taken[v.me], theirs = v.taken[1 - v.me], worth = take => hopes([...mine, v.pending.card, take], theirs, views) - .75 * hopes(theirs, [...mine, v.pending.card, take], views);
       return { type: 'pick', take: v.pending.options.reduce((a, b) => worth(b) > worth(a) ? b : a) };
     }
     if (v.phase !== 'call') return null;
     // enough turns, something of your own close, and nothing of theirs
-    const mine = v.taken[v.me], theirs = v.taken[1 - v.me], near = goals(mine, theirs).some(g => g.missing === (g.points > 1 ? 1 : 0)), danger = goals(theirs, mine).some(g => g.missing <= 1);
+    const mine = v.taken[v.me], theirs = v.taken[1 - v.me], near = goals(mine, theirs, views).some(g => g.missing === (g.points > 1 ? 1 : 0)), danger = goals(theirs, mine, views).some(g => g.missing <= 1);
     return { type: v.best[v.me] < 7 && v.hands[v.me].length >= 4 && !v.koi[1 - v.me] && near && !danger ? 'koi' : 'stop' };
   }
   return { goals, plays, detail, unseen, choose, hopes };

@@ -5,8 +5,10 @@ const assert = (ok, msg) => { if (!ok) { if (failures++ < 15) console.log('FAIL:
 const nothing = () => {};
 
 // The quick round scores exactly as the rules do
+// half of them without moon and cherry viewing
+const playable = viewing => { for (;;) { const s = H.start(Math.random, undefined, { viewing }); if (s.phase === 'play') return s; } };
 for (let k = 0; k < 400; k++) {
-  const s = H.start(Math.random), deck = [...s.deck], t = { ...T.table.pack(H.view({ ...s }, 0)), hands: s.hands.map(h => [...h]), deck, best: [0, 0], koi: [0, 0], turn: s.turn };
+  const s = playable(k % 2 === 0), deck = [...s.deck], t = { ...T.table.pack(H.view({ ...s }, 0)), hands: s.hands.map(h => [...h]), deck, best: [0, 0], koi: [0, 0], turn: s.turn };
   for (;;) {
     const seat = t.turn, card = t.hands[seat][Math.floor(Math.random() * t.hands[seat].length)], options = H.matches(s.field, card), take = options.length === 2 ? options[0] : undefined;
     t.hands[seat].splice(t.hands[seat].indexOf(card), 1);
@@ -27,7 +29,7 @@ for (let k = 0; k < 400; k++) {
 // Whole games: legal, repeatable, and blind to what is hidden. Then: is it any good?
 const r = { games: 0, won: 0, slow: 0, asked: 0, ms: 0 }, LESS = [100, 200]; // fewer deals than in play, for more games
 while (r.games < 80) {
-  const s = H.start(Math.random), me = r.games % 2;
+  const s = H.start(Math.random, undefined, { rounds: 6, viewing: r.games % 4 < 2 }), me = r.games % 2;
   while (s.phase !== 'over') {
     const seat = H.waiting(s)[0], v = H.view(s, seat);
     let a;
@@ -43,6 +45,14 @@ while (r.games < 80) {
   r.games++; r.won += s.winner === null ? .5 : s.winner === me ? 1 : 0;
 }
 assert(r.won / r.games > .6, `Strong beats Relaxed (${r.won} of ${r.games})`);
+
+// A game without the two viewing sets leaves nothing behind for the next one
+{
+  const v = H.view(playable(true), 0), was = JSON.stringify(T.rate(v, LESS)), off = JSON.stringify(T.rate({ ...v, viewing: false }, LESS));
+  assert(JSON.stringify(T.rate(v, LESS)) === was && off !== was, 'the setting changes the answer, and only while it is set');
+  const cards = [H.MOON, H.CUP], t = { ...v, viewing: false, taken: [cards, []], hands: v.hands, field: v.field };
+  assert(T.table.pack(t).n[0].slice(2, 4).join() === '0,0' && T.table.pack({ ...t, viewing: true }).n[0][2] === 2, 'the moon and the cup are no pair without it');
+}
 
 // The score matters in the last round: a set of 5, a round to go or none
 {

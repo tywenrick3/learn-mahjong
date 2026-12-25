@@ -4,6 +4,7 @@ const points = n => `${n} ${n === 1 ? 'point' : 'points'}`;
 const list = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;
 const lower = kind => { const n = draw.SETS[kind] || ''; return n.charAt(0).toLowerCase() + n.slice(1); };
 const aimed = kind => ({ animals: 'five animals', ribbons: 'five ribbons', plains: 'ten plain cards' }[kind] || lower(kind));
+const LENGTH = { 3: 'three', 6: 'six', 12: 'twelve' };
 const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 const hanafuda = {
@@ -11,6 +12,9 @@ const hanafuda = {
   scene: lake.scene('hill'),
   rules: hana,
   coach: { choose: (v, strong) => strong && v.phase !== 'round' ? brain.rate(v).then(rated => rated[0].a) : coach.choose(v, false) },
+  options: () => ({ rounds: Number(shell.pref('rounds')), viewing: shell.pref('viewing') }),
+  friendly: 'You each see your own cards, and the table between you. The number of rounds, and moon and cherry viewing, are chosen before you invite them.',
+  note: v => `You are playing ${LENGTH[v.rounds]} rounds, ${hana.viewing(v) ? 'with' : 'without'} moon and cherry viewing.`,
   held: null,   // the card from your hand that you are about to play
 
   line: null,   // what a turn has done so far, for the words under the table
@@ -35,7 +39,7 @@ const hanafuda = {
   gap: 42,
   sample: 'card',
   dealing(v) {
-    if (v.phase !== 'play' || v.field.length !== 8 || v.hands.some(h => h.length !== 8) || v.taken.some(t => t.length)) return null;
+    if (!['play', 'dealt'].includes(v.phase) || v.field.length !== 8 || v.hands.some(h => h.length !== 8) || v.taken.some(t => t.length)) return null;
     const of = row => [...document.querySelectorAll(`#table ${row} .card`)], mine = of('.hf-hand').map(el => ({ el, turn: 'last' })), theirs = of('.hf-back').map(el => ({ el })), table = of('.hf-field').map(el => ({ el, turn: 'now' }));
     const [a, b] = v.dealer === v.me ? [mine, theirs] : [theirs, mine];
     return [0, 4].flatMap(i => [a, table, b].flatMap(l => l.slice(i, i + 4)));
@@ -50,12 +54,12 @@ const hanafuda = {
     const fits = pick || (this.held !== null ? hana.matches(v.field, this.held) : []);
     const taken = seat => ['b', 'a', 'r', 'p'].map(k => [k, v.taken[seat].filter(c => hana.kind(c) === k)]).filter(([, l]) => l.length).map(([k, l]) => `<div class="${k}">${l.map(c => draw.card(c)).join('')}</div>`).join('');
     const side = (seat, name) => `<div class="hf-side"><div class="hf-who">${name}<b>${v.scores[seat]}</b>${v.koi[seat] ? '<small>said koi-koi</small>' : v.best[seat] ? `<small>${points(v.best[seat])} so far</small>` : seat === v.dealer ? '<small>went first</small>' : '<small>&nbsp;</small>'}${seat === them ? `<div class="hf-back" data-place="them">${v.hands[them].map(() => draw.card(null)).join('')}</div>` : ''}</div><div class="hf-taken" data-place="taken${seat}">${taken(seat)}</div></div>`;
-    const canPlay = v.phase === 'play' && mine;
+    const canPlay = v.phase === 'play' && mine, shows = v.phase === 'dealt' && hana.dealt(v.hands[me]), won = shows ? shows.cards : [];
     return `${side(them, ui.label())}
-      <div class="hf-mid"><div class="hf-deck ${v.left > 8 ? 'deep' : ''}" data-place="deck">${v.left ? draw.card(null) : ''}<div>${v.left} left</div></div>
+      <div class="hf-mid"><div class="hf-deck ${v.left > 8 ? 'deep' : ''}" data-place="deck">${v.left ? draw.card(null) : ''}<div>${v.left} left</div><div class="hf-round">Round ${v.round} of ${v.rounds}, ${draw.MONTHS[v.round - 1]}</div></div>
         <div class="hf-field">${v.field.map(c => draw.card(c, { tap: fits.includes(c), more: `${fits.includes(c) ? 'match' : ''} ${ui.told.includes(c) ? 'told' : ''}` })).join('')}</div></div>
       ${side(me, 'You')}
-      <div class="row mid hf-hand" data-place="me">${v.hands[me].map(c => draw.card(c, { tap: true, off: mine && !canPlay, more: `${this.held === c ? 'up' : ''} ${ui.told.includes(c) ? 'told' : ''}` })).join('')}</div>`;
+      <div class="row mid hf-hand" data-place="me">${v.hands[me].map(c => draw.card(c, { tap: true, off: mine && !canPlay && !won.includes(c), more: `${this.held === c ? 'up' : ''} ${ui.told.includes(c) || won.includes(c) ? 'told' : ''}` })).join('')}</div>`;
   },
   drawEnd(v, ui) {
     // as tall as the table was, so that the page does not jump
@@ -65,20 +69,22 @@ const hanafuda = {
     const tall = this.tall && this.tall.px > 0 && this.tall.size === size ? ` style="min-height:${Math.round(this.tall.px)}px"` : '';
     const r = v.result, won = r.seat === v.me, who = won ? 'You score' : `${ui.them()} scores`;
     const them = ui.them() === 'The computer' ? 'the computer' : ui.them(), so = `<p>You ${v.scores[v.me]}, ${them} ${v.scores[1 - v.me]}, after round ${v.round} of ${v.rounds}.</p>`;
+    const line = i => `<li><span>${draw.SETS[i.kind] || ''}, ${points(i.points)}${draw.japanese(i.kind)}</span><span class="row">${i.cards.map(c => draw.card(c, { still: true })).join('')}</span></li>`;
+    if (r.seat === null && r.dealt) return `<div class="hf-end"${tall}><h2>Nobody scores</h2><p>You were both dealt a hand that wins at once, so they cancel out.</p><ul>${[v.me, 1 - v.me].map(i => line(r.dealt[i])).join('')}</ul>${so}</div>`;
     if (r.seat === null) return `<div class="hf-end"${tall}><h2>Nobody scores</h2><p>The cards ran out before anyone stopped with a set.${v.phase === 'over' ? '' : ` ${v.dealer === v.me ? 'You go' : `${upper(them)} goes`} first again.`}</p>${so}</div>`;
     const why = [r.high && 'doubled for reaching 7', r.dared && `doubled because ${won ? 'they' : 'you'} had said koi-koi`].filter(Boolean);
-    return `<div class="hf-end"${tall}><h2>${who} ${r.points}</h2><ul>${r.items.map(i => `<li><span>${draw.SETS[i.kind] || ''}, ${points(i.points)}</span><span class="row">${i.cards.map(c => draw.card(c, { still: true })).join('')}</span></li>`).join('')}</ul>
-      ${why.length ? `<p>${points(r.base)}, ${list(why)}.</p>` : ''}${so}</div>`;
+    return `<div class="hf-end"${tall}><h2>${who} ${r.points}</h2><ul>${r.items.map(line).join('')}</ul>
+      ${r.dealt ? `<p>${won ? 'You were' : `${upper(them)} was`} dealt ${r.items[0].kind === 'month' ? 'all four cards of one month' : 'four pairs'}, which wins the round at once.</p>` : ''}${why.length ? `<p>${points(r.base)}, ${list(why)}.</p>` : ''}${so}</div>`;
   },
   // Every set, and how far you are
   drawSets(v) {
-    const mine = v.taken[v.me], open = coach.goals(mine, v.taken[1 - v.me]), done = hana.sets(mine).map(s => s.kind);
+    const mine = v.taken[v.me], views = hana.viewing(v), open = coach.goals(mine, v.taken[1 - v.me], views), done = hana.sets(mine, views).map(s => s.kind);
     const rows = [['three', 'Three brights, not the rain man', 5, hana.DRY, 3], ['flower', 'Cherry viewing: curtain and cup', 5, [hana.CURTAIN, hana.CUP], 2], ['moon', 'Moon viewing: moon and cup', 5, [hana.MOON, hana.CUP], 2], ['trio', 'Boar, deer, butterflies', 5, hana.TRIO, 3],
-      ['poems', 'Three poem ribbons', 5, hana.POEMS, 3], ['blues', 'Three blue ribbons', 5, hana.BLUES, 3], ['animals', 'Five animals', 1, hana.ANIMALS, 5], ['ribbons', 'Five ribbons', 1, hana.RIBBONS, 5], ['plains', 'Ten plain cards', 1, hana.PLAINS, 10]];
+      ['poems', 'Three poem ribbons', 5, hana.POEMS, 3], ['blues', 'Three blue ribbons', 5, hana.BLUES, 3], ['animals', 'Five animals', 1, hana.ANIMALS, 5], ['ribbons', 'Five ribbons', 1, hana.RIBBONS, 5], ['plains', 'Ten plain cards', 1, hana.PLAINS, 10]].filter(([kind]) => views || (kind !== 'flower' && kind !== 'moon'));
     $('sets-list').innerHTML = '<li class="head"><span></span><span>You have</span><span>Points</span></li>' + rows.map(([kind, text, pay, cards, need]) => {
       const have = cards.filter(c => mine.includes(c)).length, full = done.includes(kind) || (kind === 'three' && have >= 3), gone = !full && !open.some(g => g.kind === kind);
-      return `<li class="${full ? 'done' : gone ? 'gone' : ''}"><span>${text}</span><span>${Math.min(have, need)} of ${need}</span><span>${pay}</span></li>`;
-    }).join('') + '<li class="more">Four brights pay 8, or 7 with the rain man, and all five pay 10. Each animal, ribbon or plain card beyond the number above adds 1.</li>';
+      return `<li class="${full ? 'done' : gone ? 'gone' : ''}"><span>${text} ${draw.japanese(kind)}</span><span>${Math.min(have, need)} of ${need}</span><span>${pay}</span></li>`;
+    }).join('') + '<li class="more">Four brights (<i lang="ja-Latn">shikō</i>) pay 8, or 7 with the rain man (<i lang="ja-Latn">ameshikō</i>), and all five (<i lang="ja-Latn">gokō</i>) pay 10. Each animal, ribbon or plain card beyond the number above adds 1.</li>';
   },
 
   // ---- tapping: choose a card from your hand, then what it takes ----
@@ -96,6 +102,7 @@ const hanafuda = {
   put(v, take) { const card = this.held, fits = hana.matches(v.field, card); this.held = null; shell.act({ type: 'play', card, take: fits.length === 2 ? take : undefined }); },
 
   status(v) {
+    if (v.phase === 'dealt') return `You were dealt ${hana.dealt(v.hands[v.me]).kind === 'month' ? 'all four cards of one month' : 'four pairs'}. That wins the round at once.`;
     if (v.phase === 'pick') return 'Choose which card it takes.';
     if (v.phase === 'call') {
       const p = hana.payout(v, v.me), why = [p.high && 'for reaching 7', p.dared && 'because they said koi-koi'].filter(Boolean);
@@ -107,6 +114,7 @@ const hanafuda = {
     return !fits ? `Nothing here matches ${draw.name(this.held)}, so it would stay on the table.` : fits === 2 ? 'It matches two cards. Tap the one you want.' : `Your card takes ${fits === 3 ? 'all three' : 'the marked card'}.`;
   },
   actions(v) {
+    if (v.phase === 'dealt') return [[`Show it: score ${points(hana.DEALT)}`, () => shell.act({ type: 'show' }), true]];
     if (v.phase === 'call') return [[`Stop: score ${points(hana.payout(v, v.me).points)}`, () => shell.act({ type: 'stop' }), true], ['Koi-koi: play on', () => shell.act({ type: 'koi' })]];
     if (v.phase === 'round') return [['Next round', () => { this.held = null; shell.act({ type: 'ready' }); }, true]];
     if (v.phase !== 'play' || this.held === null) return [];
@@ -123,6 +131,7 @@ const hanafuda = {
       case 'take': if (this.line && !mine && Array.isArray(e.cards) && e.cards.every(ok)) { this.line[this.line.over === null ? 'took' : 'last'] = e.cards; return { say: this.turn(who, ok), sound: 'cardtake', pace: 480 }; } return { sound: 'cardtake', pace: 480 };
       case 'set': return { say: `${who} ${mine ? 'have' : 'has'} a set: ${points(Number(e.points) || 0)}.`, pace: 1100 };
       case 'koi': return { say: `${who} say${s} “koi-koi” and play${s} on.`, sound: 'turn', pace: 1300 };
+      case 'show': return { say: `${who} show${s} a hand that wins as it is dealt.`, sound: 'cardtake', pace: 900 };
       case 'end': if (!shell.duel.net) shell.advice = null; return { say: '', pace: 200 };
       case 'ready': return { say: mine ? `Waiting for ${shell.them()}.` : '' };
       case 'deal': this.reset(); return { say: `${who} go${mine ? '' : 'es'} first.`, sound: 'cardshuffle', pace: 500 };
@@ -142,11 +151,12 @@ const hanafuda = {
   intro(v) {
     if (v.phase === 'over') return { title: 'Good game', text: 'Knowing which twelve or so cards matter is most of the game, and that comes with playing.' };
     if (v.phase === 'round') return { title: 'Between rounds', text: v.result && v.result.seat === null ? 'When nobody scores, the same player goes first again.' : 'Whoever scored goes first in the next round, which is a small advantage.' };
+    if (v.phase === 'dealt') return { title: 'A hand that wins at once', text: 'All four cards of one month, or four pairs, are worth 6 points as they are dealt. The hand would be hard to play, so the points make up for it. If you both hold one, nobody scores.' };
     if (v.phase === 'call') return { title: 'Stop, or koi-koi?', text: 'Stopping scores what you have. Playing on can earn more, but if they make a set first they score double and you get nothing.' };
     return { title: 'Match the months', text: 'A card takes another of the same month, shown by the number in its corner. Take cards that build toward a set, and try a move yourself first.' };
   },
   near(v, took) { // the set these cards help most with
-    const mine = v.taken[v.me], after = coach.goals([...mine, ...took], v.taken[1 - v.me]).filter(g => took.some(c => g.cards.includes(c)));
+    const mine = v.taken[v.me], after = coach.goals([...mine, ...took], v.taken[1 - v.me], hana.viewing(v)).filter(g => took.some(c => g.cards.includes(c)));
     return after.sort((a, b) => a.missing - b.missing || b.points - a.points)[0];
   },
   why(v, a) {
@@ -156,7 +166,7 @@ const hanafuda = {
       return `${any ? 'It takes nothing, but it costs you less than spending any of your other cards.' : `Nothing you hold matches the table, so one card has to stay there, and ${name} costs you least.`}${!coach.unseen(v, p.card) ? ' You can see every other card of its month, so they cannot take it.' : again ? ' You hold another of its month, so you may be able to take it back.' : ''}`;
     }
     const rank = c => 'barp'.indexOf(hana.kind(c)), best = p.took.filter(c => c !== p.card).sort((a, b) => rank(a) - rank(b))[0], keeps = rank(p.card) < rank(best);
-    const g = this.near(v, p.took), missing = g ? g.missing : 9, had = g && hana.sets(v.taken[v.me]).some(s => s.kind === g.kind);
+    const g = this.near(v, p.took), missing = g ? g.missing : 9, had = g && hana.sets(v.taken[v.me], hana.viewing(v)).some(s => s.kind === g.kind);
     const aim = !g ? '' : missing === 0 ? had ? '' : ` That completes a set: ${aimed(g.kind)}.` : missing <= 3 ? ` It leaves you ${missing} away from ${aimed(g.kind)}.` : '';
     return `It takes ${draw.name(best)}${keeps ? `, and you keep ${name}` : ''}.${aim}${p.blocks > .4 ? ' It also keeps a card from them that they want.' : ''}`;
   },
@@ -200,7 +210,7 @@ const hanafuda = {
   },
   result(v, them) {
     const me = v.scores[v.me], other = v.scores[1 - v.me], name = them === 'The computer' ? 'the computer' : them;
-    return v.winner === null ? { title: 'A tie', text: `${me} each after six rounds.` } : v.winner === v.me ? { title: 'You win', text: `${me} to ${name}’s ${other} after six rounds.` } : { title: `${them} wins`, text: `${other} to your ${me} after six rounds.` };
+    return v.winner === null ? { title: 'A tie', text: `${me} each after ${LENGTH[v.rounds]} rounds.` } : v.winner === v.me ? { title: 'You win', text: `${me} to ${name}’s ${other} after ${LENGTH[v.rounds]} rounds.` } : { title: `${them} wins`, text: `${other} to your ${me} after ${LENGTH[v.rounds]} rounds.` };
   },
 };
 shell.start(hanafuda);

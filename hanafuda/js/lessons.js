@@ -34,11 +34,11 @@ const LESSONS = (() => {
         rows: [{ cards: [32, 20, 12] }], options: ['The sake cup', 'The butterflies', 'The cuckoo'], answer: 0, why: 'The sake cup counts as plain too, and it makes a set with the moon and another with the curtain. Many players take it before anything else.' },
     ] },
     { title: 'Making a set', steps: [
-      { title: 'Three brights', text: 'You score by collecting sets from the cards you take. Three brights are worth 5, but the rain man does not count toward three. Tap three that make the set.',
+      { title: 'Three brights', text: 'You score by collecting sets from the cards you take. Three brights are worth 5, but the rain man does not count toward three. The set is called sankō. Tap three that make it.',
         task: true, pick: 3, rows: [{ cards: [40, 28, 34, 0, 44], tap: true }], goal: p => H.total(H.sets(p)) === 5, ok: 'Crane, moon and phoenix: 5 points.', no: p => p.includes(H.RAIN) ? 'The rain man does not count here. He only counts in a set of four or five brights.' : 'One of those is not a bright.' },
-      { title: 'Viewing the moon', text: 'The moon and the sake cup together are worth 5. So are the curtain and the cup. Two cards for 5 points is the quickest good set there is. Tap the pair.',
+      { title: 'Viewing the moon', text: 'The moon and the sake cup together are worth 5. So are the curtain and the cup. Two cards for 5 points is the quickest good set there is. The first is called tsukimi-zake and the second hanami-zake. Some tables play without them. Tap the moon’s pair.',
         task: true, pick: 2, rows: [{ cards: [30, 28, 24, 32], tap: true }], goal: p => H.total(H.sets(p)) === 5, ok: 'The moon and the cup together are worth 5 points.', no: 'You need the moon and the cup.' },
-      { title: 'Boar, deer, butterflies', text: 'Three animals belong together, for 5 points. The three poem ribbons are also worth 5, and so are the three blue ones. You already have the boar and the deer. Tap the card that finishes the set.',
+      { title: 'Boar, deer, butterflies', text: 'These three animals belong together, for 5 points. The set is called inoshikachō. The three poem ribbons (akatan) are also worth 5, and so are the three blue ones (aotan). You already have the boar and the deer. Tap the card that finishes the set.',
         task: true, pick: 1, rows: [{ label: 'You have', cards: [24, 36] }, { label: 'On the table', cards: [29, 20, 41], tap: true }], goal: p => p[0] === 20, ok: 'That is the whole trio.', no: 'An animal, but not from this set. You need the butterflies on the peony.' },
       { title: 'Small sets', text: 'Any five animals, any five ribbons, or any ten plain cards are worth 1 point, and 1 more for each extra card. How much are seven ribbons worth?',
         rows: [{ label: 'Seven ribbons', cards: [1, 5, 13, 17, 21, 25, 33] }], options: ['1', '3', '7'], answer: 1, why: '1 for the first five, and 1 each for the sixth and seventh.' },
@@ -54,7 +54,9 @@ const LESSONS = (() => {
     { title: 'Your first game', steps: [
       { title: 'Taking from them', text: 'A card can be worth taking just so that they cannot have it. They have the moon. Which card on the table would you most like to keep from them?',
         task: true, pick: 1, rows: [{ label: 'They have', cards: [28] }, { label: 'On the table', cards: [37, 32, 15], tap: true }], goal: p => p[0] === 32, ok: 'With the moon it is 5 points at once. You want it too.', no: 'Which one makes a set with the moon?' },
-      { title: 'Your coach', text: 'A game is six rounds. The list beside the table shows every set and how far along you are, so there is nothing to memorise. Try a move yourself first. If you are stuck, ask the coach: first a nudge, then the answer.',
+      { title: 'A hand that wins at once', text: 'Now and then the deal itself decides a round. All four cards of one month, or four pairs, are worth 6 points straight away. Here is a hand you have just been dealt. What does it bring?',
+        rows: [{ label: 'Your hand', cards: [2, 3, 13, 15, 26, 27, 37, 39] }], options: ['6 points at once', 'Nothing yet', 'A new deal'], answer: 0, why: 'Two cards each of January, April, July and October: four pairs. It is called kuttsuki, and four of one month is teshi.' },
+      { title: 'Your coach', text: 'A game is three, six or twelve rounds, and you choose when you start one. Other tables may play by slightly different rules. The list beside the table shows every set and how far along you are, so there is nothing to memorise. Try a move yourself first. If you are stuck, ask the coach: first a nudge, then the answer.',
         rows: [{ label: 'On the table', cards: [32, 1, 22], told: [32] }, { label: 'Your hand', cards: [35, 47, 6], told: [35] }] },
     ] },
   ];

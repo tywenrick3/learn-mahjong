@@ -50,6 +50,11 @@
       <div class="ctl">
         <button type="button" class="lk-btn ctl-new solo" data-do="newGame">New game</button>
         <button type="button" class="lk-btn friends" data-do="leaveTable">Leave the table</button>
+        <!-- for the card that New game opens -->
+        <div hidden>
+          <label class="ctl-row" data-setup>Rounds <select data-pref="rounds"><option>3</option><option selected>6</option><option>12</option></select></label>
+          <label class="ctl-row" data-setup>Moon and cherry viewing <input type="checkbox" data-pref="viewing"></label>
+        </div>
         <div class="ctl-list">
           <details>
             <summary>Settings</summary>
