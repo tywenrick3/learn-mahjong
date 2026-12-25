@@ -55,7 +55,8 @@ const review = {
     if (asked.has('practice') && this.unsolved().length) this.practice();
     else {
       this.wants = asked.has('practice') && this.games.length > 0; // start practising once a game has been read
-      this.open(this.games.find(s => s.when === wanted) || this.games[0]);
+      const item = this.games.find(s => s.when === wanted), at = asked.has('at') ? Number(asked.get('at')) : NaN;
+      this.open(item || this.games[0], item && Number.isInteger(at) && at >= 0 && at < item.moves.length ? at : null); // back from a lesson
       if (this.wants && this.turns.length) { this.wants = false; $('panel').insertAdjacentHTML('afterbegin', '<p>There are no mistakes left to practice just now. New ones come from the games you review here.</p>'); }
     }
   },
@@ -248,12 +249,15 @@ const review = {
     if (this.turns.length < n) return `<h2>Reading the game…</h2><p>${this.turns.length} of ${n} turns. The ridge above the board shows how good your chances were, and it fills in as I go.</p>${this.wants ? '<p>Practice uses the mistakes from games I have read. It starts when I have finished this one.</p>' : ''}`;
     const { me } = this.item, { worst } = analysis.summary(this.turns, me), move = i => `${this.number(i)}, ${this.san(i)}`, mark = i => gamecard.mark(this.names[i]);
     const row = i => { const t = this.turns[i], [a, z] = [t.before, t.after].map(analysis.standing); return { turn: i, mark: mark(i), text: move(i), cost: a === z ? analysis.left(t) : `${a} to ${z.toLowerCase()}` }; };
-    const right = names.proudest(this.names, this.looks, this.turns, me), hardest = [...worst].sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0], none = who => this.turns.filter((t, i) => t.player === who && !this.names[i]).length;
+    const right = names.proudest(this.names, this.looks, this.turns, me), hardest = [...worst].sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0], one = card.lessonFor(worst.map(i => ({ title: this.lesson(i), cost: this.turns[i].cost }))), none = who => this.turns.filter((t, i) => t.player === who && !this.names[i]).length;
     return gamecard.summary({ facts: this.facts(), headline: analysis.headline(this.turns, this.item, this.them()), them: this.item.friend ? this.them() : 'Computer',
       right: right !== undefined && { turn: right, mark: mark(right), text: move(right), cost: gamecard.NAMES[this.names[right]] },
-      hardest: hardest !== undefined && row(hardest), more: worst.filter(i => i !== hardest).map(row),
+      hardest: hardest !== undefined && row(hardest), more: worst.filter(i => i !== hardest).map(row), also: one ? card.lesson('chess', one.title, this.item.when, undefined, one.covers) : '',
       mine: names.tally(this.names, this.turns, me), theirs: names.tally(this.names, this.turns, 1 - me), others: [none(me), none(1 - me)] });
   },
+
+  // The lesson on a mistake of your own, if one fits
+  lesson(i) { return teach.lesson(this.views[i], this.turns[i].m, this.looks[i], this.looks[i + 1]); },
 
   // What the card about the whole game says
   facts() {
@@ -292,7 +296,9 @@ const review = {
       : a.m ? `${why(a.m)} ${a.grade === 'best' ? '' : a.cost < .04 ? 'It is as good as the best move.' : 'It is close to the best move.'}`
       : `${coach.trouble(v, t.m, this.looks[i], this.looks[i + 1])} ${known ? h.text.replace(/^It /, `${this.san(i, t.best)} `).replace(/^Your (\w+) has more to do there/, `${this.san(i, t.best)} gives your $1 more to do`) : 'Move a piece to try something better.'}`;
     const told = this.names[i] === 'blunder' ? gamecard.blunder(`${this.item.when}:${i}`) : '';
-    return `${top(title)}${two}${told}<p>${a.m ? `<strong>${lead}</strong> ` : ''}${said}</p>`;
+    // Not before you have tried or looked: its name could give the move away
+    const learn = (known || a.m) && !a.busy && this.lesson(i);
+    return `${top(title)}${two}${told}<p>${a.m ? `<strong>${lead}</strong> ` : ''}${said}</p>${learn ? card.lesson('chess', learn, this.item.when, i) : ''}`;
   },
 };
 

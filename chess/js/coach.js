@@ -258,7 +258,7 @@ const coach = (() => {
     if (r.took && r.won > 0) t = `Their ${by} can take your ${target}${r.risk > 0 ? `, which is worth more than what you take back` : was && !p.attacked(r.to, side) ? ', and nothing protects it' : ''}.${r.fork.length ? ` From there it attacks your ${list(r.fork.slice(0, 3).map(x => NAMES[x.piece]))}${r.fork.length > 1 ? ' at once' : ''}.` : ''}`;
     else if (r.fork.length) t = `Their ${by} can go to ${sq(r.to)} and attack your ${list(r.fork.slice(0, 3).map(x => NAMES[x.piece]))} at once.`;
     else if (f.left.length) t = `Your ${name(p, f.left[0].s)} is in danger.`;
-    const next = t ? '' : answer(p, r, by, reply.line);
+    const next = t ? '' : answer(p, r, by, reply.line || []); // reviews kept before 25 December 2026 have no line
     p.undo();
     if (missed.took && missed.won > 0 && (!t || missed.won >= 3) && had.m !== text && missed.to !== f.to) return t && f.left.length ? t : 'You could have won something here.';
     return t || (missed.fork.length ? 'You had a move that attacked two things at once.' : missed.saved.length ? `Your ${name(p, missed.saved[0].s)} needed help first.` : next || (idea(p, missed)?.is === 'mating' ? 'You had a move that threatened checkmate.' : 'It lets them have the easier game.'));
@@ -301,7 +301,7 @@ const coach = (() => {
   // Pieces of the person looking that could be won from them now
   const danger = v => loose(at(v), v.me === v.white ? 1 : -1).map(x => B.narrow(x.s));
 
-  return { NAMES, WORTH, LEVELS, choose, novice, facts, loose, danger, hint, judge, trouble, reasons, say, chance, grade, drop, mated, movesTo, capital };
+  return { NAMES, WORTH, LEVELS, choose, novice, facts, loose, danger, hint, judge, trouble, reasons, say, chance, grade, drop, mated, movesTo, capital, idea, thin };
 })();
 
 if (typeof module !== 'undefined') module.exports = coach;

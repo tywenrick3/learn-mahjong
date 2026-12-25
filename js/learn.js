@@ -14,7 +14,8 @@
 //   ready,      { title, text, links: [[label, address]] } after the last lesson
 //   further     { heading, count, ready } for the later lessons, where a game has its own words for them.
 //               A later lesson with begins: { heading, count, ready } starts another group of its own
-// learn.html#more opens the first of the later lessons not done yet, and #lesson-16 opens that one
+// learn.html#more opens the first of the later lessons not done yet, and #lesson-16 opens that one,
+// without losing your place. ?back=GAME.MOVE adds the way back to a review (js/card.js)
 // })
 
 const learn = {
@@ -30,8 +31,15 @@ const learn = {
     let at = Number.isInteger(kept.at) && kept.at >= 0 && kept.at <= total ? kept.at : 0, step = 0, state = {}, rest = kept.rest === true && groups.some(g => g.from === at); // rest: a group is finished, and the next has not been started
     if (location.hash === '#more' && groups.length) { rest = false; at = basics; while (at < groups[0].to && done.has(at)) at++; if (at === groups[0].to) at = basics; }
     const asked = /^#lesson-(\d+)$/.exec(location.hash);
-    if (asked && game.lessons[asked[1] - 1]) { rest = false; at = asked[1] - 1; }
-    const save = () => { try { localStorage.setItem(game.key, JSON.stringify({ at, done: [...done], rest })); } catch (err) { /* off */ } };
+    let home = null; // your place, while you visit a lesson from a link
+    if (asked && game.lessons[asked[1] - 1]) {
+      home = { at, rest };
+      rest = false;
+      at = asked[1] - 1;
+      const back = /^(\d+)(?:\.(\d+))?$/.exec(new URLSearchParams(location.search).get('back') || '');
+      if (back) game.lessons[at].link = ['Back to your game', `review.html?game=${back[1]}${back[2] ? `&at=${back[2]}` : ''}`, true]; // offered even if the last step is skipped
+    }
+    const save = () => { try { localStorage.setItem(game.key, JSON.stringify({ at, rest, ...home, done: [...done] })); } catch (err) { /* off */ } };
 
     const now = () => at < total && !rest && game.lessons[at].steps[step];
     const waiting = () => { const s = now(); return s && (s.options || s.task) && !state.right; };
@@ -70,7 +78,7 @@ const learn = {
         <p class="ln-say" role="status">${state.text !== undefined ? `<strong>${word}</strong>${state.text}` : ''}</p>
         <div class="ln-buttons">${state.kind === 'wrong' && s.task ? '<button type="button" class="lk-btn primary" data-go="again">Try again</button>' : ''}
           ${at || step ? '<button type="button" class="lk-btn" data-go="back">Back</button>' : ''}
-          <button type="button" class="lk-btn ${waiting() ? '' : 'primary'}" data-go="next">${waiting() ? 'Skip' : last ? (at === total - 1 || groups.some(g => g.from === at + 1) ? 'Finish' : 'Next lesson') : 'Next'}</button>${last && !waiting() && game.lessons[at].link ? `<button type="button" class="lk-btn" data-go="link">${game.lessons[at].link[0]}</button>` : ''}</div>`;
+          <button type="button" class="lk-btn ${waiting() ? '' : 'primary'}" data-go="next">${waiting() ? 'Skip' : last ? (at === total - 1 || groups.some(g => g.from === at + 1) ? 'Finish' : 'Next lesson') : 'Next'}</button>${last && game.lessons[at].link && (!waiting() || game.lessons[at].link[2]) ? `<button type="button" class="lk-btn" data-go="link">${game.lessons[at].link[0]}</button>` : ''}</div>`;
     }
 
     // The number of a lesson, or a tick, and its picture where it has one (js/lesson-art.js)
@@ -95,7 +103,7 @@ const learn = {
         const last = step === game.lessons[at].steps.length - 1;
         if (typeof counting !== 'undefined') counting.lesson(at + 1, game.lessons[at].title, last);
         if (!last) step++;
-        else { if (!done.has(at)) fresh = at; done.add(at); at++; step = 0; rest = groups.some(g => g.from === at); }
+        else { if (!done.has(at)) fresh = at; done.add(at); if (home && home.at === at) home = null; at++; step = 0; rest = groups.some(g => g.from === at); }
         show();
       },
       link() { const to = game.lessons[at].link[1]; go.next(); location.href = to; }, // this lesson is done
@@ -128,7 +136,7 @@ const learn = {
     });
     $('lessons').addEventListener('click', e => {
       const b = e.target.closest('[data-lesson]');
-      if (b) { at = Number(b.dataset.lesson); step = 0; rest = false; show(); $('stage').scrollIntoView({ block: 'nearest' }); const h = $('panel').querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true }); if (h.getBoundingClientRect().top < 0) $('panel').scrollIntoView(); }
+      if (b) { at = Number(b.dataset.lesson); step = 0; rest = false; home = null; show(); $('stage').scrollIntoView({ block: 'nearest' }); const h = $('panel').querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true }); if (h.getBoundingClientRect().top < 0) $('panel').scrollIntoView(); }
     });
     // On a phone the buttons wait at the edge of the screen while there is more to read under them, and only then does the last line fade
     const fade = () => { const b = $('panel').querySelector('.ln-buttons'); if (b) b.classList.toggle('more', $('panel').getBoundingClientRect().bottom - b.getBoundingClientRect().bottom > 4); };

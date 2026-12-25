@@ -10,11 +10,12 @@ const names = (() => {
   const node = typeof module !== 'undefined', B = node ? require('./board.js') : board, C = node ? require('./coach.js') : coach, K = node ? require('../../js/gamecard.js') : gamecard;
   const QUICK = 1200; // positions the quick look goes through
 
-  // The coach's answer about a position, small enough to keep, and whether a quick look would
+  // The coach's answer about a position, small enough to keep (the coach's words need how the
+  // best move goes on, see trouble in coach.js), and whether a quick look would
   // have thought little of the best move. ask({ from, moves, options }) gives a look, or a promise of one.
   const LOOK = { nodes: 110000, lines: 2 };
   function look(v, ask) {
-    const pack = l => ({ score: l.score, best: l.best.slice(0, 2).map(({ m, score }) => ({ m, score })) }), then = (x, f) => x && x.then ? x.then(f) : f(x), at = (moves, nodes, lines) => ask({ from: v.from, moves, options: { nodes, lines } });
+    const pack = l => ({ score: l.score, best: l.best.slice(0, 2).map(({ m, score, line }, i) => i || !line ? { m, score } : { m, score, line: line.slice(0, 8) }) }), then = (x, f) => x && x.then ? x.then(f) : f(x), at = (moves, nodes, lines) => ask({ from: v.from, moves, options: { nodes, lines } });
     return then(at(v.moves, LOOK.nodes, LOOK.lines), full => {
       const out = pack(full), [a, b] = out.best, high = s => v.me === v.white ? C.chance(s) : 1 - C.chance(s);
       if (!b || high(a.score) - high(b.score) < .06) return out;
