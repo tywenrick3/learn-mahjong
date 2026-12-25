@@ -66,6 +66,13 @@ const mp = {
       if (saved) { this.code = code; this.join(cleanName(saved.name) || 'Player'); return; } // back after a reload, or from another page
       if (code) {
         this.code = code;
+        const together = lasting.arriving(code); // from another game, with the friend you played there
+        if (together) {
+          this.rules = cleanRules(kept.prefs());
+          kept.keepTable({ code, name: together.name, rules: this.rules, host: together.host });
+          this.join(cleanName(together.name) || 'Player');
+          return;
+        }
         if (net.joining(code)) { this.join(net.account().name); return; }
         net.back('ts-mahjong-table', code).then(old => {
           if (old) { kept.keepTable(old); this.join(cleanName(old.name) || 'Player'); } else { this.linked = true; counting.invited(); this.mode = 'join'; this.render(); }
@@ -179,6 +186,12 @@ const mp = {
     if (this.mode !== 'playing') return;
     const s = v.scores, me = ui.seat;
     net.friends('result', s.join(' '), this.seats.map((p, i) => [i === me || p.away ? null : p.cid, s[me] === s[i] ? '' : s[me] > s[i] ? 'me' : 'them']).filter(([cid]) => cid));
+  },
+  // Two people at the table, with the computer in the other seats: how the two of you stand, and
+  // whether you may go on to another game (lasting.js)
+  pair(v) {
+    const people = this.mode === 'playing' ? this.seats.map((p, i) => ({ ...p, i })).filter(p => p.cid) : [], o = people.length === 2 && people.find(p => p.cid !== net.id), s = v.scores;
+    lasting.update(!o ? null : { cid: o.cid, name: net.called(o.cid, o.name), mine: this.name, key: 'ts-mahjong-table', over: v.gameOver, won: !v.gameOver || s[ui.seat] === s[o.i] ? null : s[ui.seat] > s[o.i] });
   },
   // Who is at the table with you, under the coach, and Add friend at the end
   panel() {
@@ -473,7 +486,7 @@ const mp = {
         ? `<p>${net.peers.length ? 'Waiting for the host to come back to the table…' : 'Connecting…'}</p>
              <div class="lobby-actions"><button type="button" class="lk-btn" data-mp="leave">Leave the table</button></div>`
         : this.hosting
-          ? `${this.linked && this.seats.filter(s => s.cid).length < 2 ? '<p class="hint">Nobody else is here yet. If your friend has closed the table, ask them for a new link.</p>' : ''}<p class="hint">${net.account() ? 'Invite friends who are here, or send them the link' : 'Send your friends the link'}. They take a seat as soon as they open it.</p>
+          ? `${lasting.coming && this.seats.filter(s => s.cid).length < 2 ? `<p class="hint"><strong>${lasting.coming} is on the way.</strong></p>` : ''}${this.linked && this.seats.filter(s => s.cid).length < 2 ? '<p class="hint">Nobody else is here yet. If your friend has closed the table, ask them for a new link.</p>' : ''}<p class="hint">${net.account() ? 'Invite friends who are here, or send them the link' : 'Send your friends the link'}. They take a seat as soon as they open it.</p>
              <div data-friends></div>
              ${bring.ways()}<div class="lobby-actions share">${bring.buttons(false)}</div>
              ${this.rulesHTML()}

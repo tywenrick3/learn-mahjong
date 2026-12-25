@@ -608,6 +608,7 @@ const ui = {
 
   // ---- drawing ----
   render() {
+    friends.company();
     const g = this.game, pos = g.board(this.me), mine = this.mine(), moving = this.ready();
     const options = moving ? g.options() : [];
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.i : undefined;
@@ -751,8 +752,8 @@ const ui = {
     const title = ended ? `${won ? 'You win' : `${Them} wins`} the match, ${won ? stands : `${m[1 - this.me]} to ${m[this.me]}`}` : `${won ? `You win${how}` : `${Them} wins${how}`}${worth}`;
     const rest = !match ? '' : ended ? ` This game was worth ${points(this.game.points())}.` : ` ${this.scoreText(this.game, m)} The first to ${match.to} wins the match.`;
     const again = this.table ? friends.again() : { note: '', button: match && !ended ? '<button type="button" class="lk-btn primary" data-do="nextGame">Next game</button>' : '<button type="button" class="lk-btn primary" data-do="newGame">Play again</button>' };
-    const html = `<div class="lk-paper" role="dialog" aria-label="Game over">${closing.draw('backgammon', won ? 'win' : 'lose')}<h2>${title}</h2><p>${why}${tally}${rest}</p>${again.note}
-      <div class="bg-buttons">${again.button}<a class="lk-btn" href="review.html" ${this.table ? 'target="_blank"' : ''}>Review this game</a></div></div>`;
+    const html = `<div class="lk-paper" role="dialog" aria-label="Game over">${closing.draw('backgammon', won ? 'win' : 'lose')}<h2>${again.next ? again.next.title : title}</h2>${again.next ? again.next.text && `<p>${again.next.text}</p>` : `<p>${why}${tally}${rest}</p>`}${this.table ? lasting.score() : ''}${again.note}
+      <div class="bg-buttons">${again.button}${again.next && again.next.buttons !== null ? '' : `<a class="lk-btn" href="review.html" ${this.table ? 'target="_blank"' : ''}>Review this game</a>`}</div></div>`;
     if (this.resultHtml !== html || !$('result').firstChild) $('result').innerHTML = this.resultHtml = html; // left alone while nothing changes
   },
 };

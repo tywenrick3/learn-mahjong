@@ -258,3 +258,32 @@ option { color: #22304a; background: #f5eedf; } /* where the browser draws the l
 @media (max-width: 374px) { .fc-ask .fc-games { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .fc-word input { width: 100%; min-height: 58px; padding: 4px 12px; font: 700 1.9rem/1 var(--head); letter-spacing: .16em; text-align: center; text-transform: uppercase; color: #22304a; background: #fff; border: 2px solid #4f5b70; border-radius: var(--round); }
 .fc-word label { display: block; width: 100%; font-weight: 700; } .fc-word .fault { width: 100%; margin: 0; font-weight: 700; } .fc-word .fault:empty { display: none; }
+
+/* Two people who go from game to game together (js/lasting.js): today's score on the result card, and the next game */
+.lt-score { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-weight: 700; }
+.lt-score i { flex: none; width: 34px; height: 34px; } .lt-score .pic { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.lt-score span { min-width: 0; line-height: 1.2; overflow-wrap: break-word; }
+.lt-score strong { flex: none; padding: 0 10px; text-align: center; font: 700 1.35rem/1.1 var(--head); white-space: nowrap; } .lt-score small { display: block; font: 400 .875rem/1.2 var(--body); }
+.lk-ask .fc-games small { display: block; margin-top: 2px; font-weight: 400; font-size: .875rem; }
+.lt-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* the strip under a board: the words keep their room beside the buttons. These stand in pairs, or in a
+   column where the strip is narrower, without Good game, which is in the ducks beside or below it */
+@media (min-width: 601px) and (min-height: 501px) {
+  :is(#over, #result) .lk-paper:has(.lt-score) { grid-template-columns: minmax(0, 1fr) auto; }
+  :is(#over, #result) .lk-paper:has(.lt-score) :is(.dl-buttons, .bg-buttons) { display: grid; grid-row: 1 / span 4; gap: 6px 8px; }
+  :is(#over, #result) .lk-paper:has(.lt-score) .lk-btn { white-space: nowrap; }
+  :is(#over, #result) .lt-score { gap: 8px; }
+  :is(#over, #result) .lt-score span:first-of-type { flex: none; }
+  :is(#over, #result) .lt-score span:last-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :is(#over, #result) .lt-score i { display: none; } /* no room: the faces are in the panel beside it */
+  #result .lk-paper:has(.lt-score) [data-thanks] { display: none; }
+}
+@media (min-width: 601px) and (max-width: 1100px) and (min-height: 501px) {
+  :is(#over, #result) .lk-paper:has(.lt-score) { padding-left: 114px; }
+  :is(#over, #result) .lk-paper:has(.lt-score) .lk-end { width: 96px; }
+}
+@media (min-width: 1260px) and (min-height: 501px) { #over .lk-paper:has(.lt-score) .dl-buttons { grid-template-columns: repeat(2, auto); } }
+@media (min-width: 601px) and (max-width: 1259px) and (min-height: 501px) { #over .lk-paper:has(.lt-score) [data-thanks] { display: none; } }
+.result-card .lt-score { margin: 0 0 16px; }
+@media (max-width: 420px) { .lk-ask .fc-games { gap: 6px; } .lk-ask .fc-games button { font-size: .8125rem; } }
+@media (max-width: 600px) { .lt-score { justify-content: space-between; margin: 10px 0 12px; padding: 8px 0; border-block: 2px solid var(--line); } }

@@ -19,7 +19,9 @@ const friends = {
     if (!code) return false;
     this.code = code;
     ui.backdrop();
+    const together = lasting.arriving(code); // from another game, with the friend you played there
     if (saved) this.sit(saved.name, saved.table);
+    else if (together) this.sit(together.name, null, $('cube').checked, Number($('match').value), together.host);
     else if (net.joining(code)) this.sit(net.account().name);
     else net.back('ts-bg-table', code).then(old => { if (old) this.sit(old.name, old.table); else { this.linked = true; counting.invited(); this.show('join'); } });
     return true;
@@ -28,7 +30,8 @@ const friends = {
   invite() { this.linked = false; ui.backdrop(); this.show('invite'); },
 
   // Take a place: a new table, the one in the link, or the one from before a reload
-  sit(name, saved = null, cubed = false, match = 0) {
+  // host: who will run the table, when you came here together
+  sit(name, saved = null, cubed = false, match = 0, host = null) {
     if (this.table) this.table.stop();
     const keep = packed => {
       net.keep('ts-bg-table', { code: this.code, name, table: packed });
@@ -41,7 +44,7 @@ const friends = {
       refresh: () => this.refresh(),
     } });
     this.show('wait');
-    net.join(this.code, table.handlers());
+    net.join(this.code, table.handlers(), host);
     if (table.t && table.t.game) { // back after a reload: my place is known once the relay answers
       const ready = setInterval(() => {
         if (this.table !== table) clearInterval(ready);
@@ -62,6 +65,7 @@ const friends = {
     if (this.table) this.table.stop();
     net.leave();
     net.wanted = null;
+    lasting.alone();
     this.table = this.code = null;
     net.keep('ts-bg-table', null);
     history.replaceState(null, '', location.pathname);
@@ -83,6 +87,7 @@ const friends = {
     if (card === 'join') html = `<h2>A friend has invited you</h2><p>${net.account() ? 'T' : 'Pick a name and t'}ake your place at the board.</p>
       <form>${name}<div class="bg-buttons"><button class="lk-btn primary">Join the game</button>${cancel('Play the computer')}</div></form>`;
     if (card === 'wait') html = t.full ? `<h2>This table is full</h2><p>Two people are already playing here. Ask your friend for a new link, or open a table of your own.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
+      : lasting.coming && !t.left ? `<h2>Waiting for ${lasting.coming}</h2><p>They are on their way from the other game.</p><div class="bg-buttons">${cancel('Cancel')}</div>`
       : t.knocking ? `<h2>Asking to join…</h2><p>A game is under way and one player has dropped out. The other player can let you take their place.</p><div class="bg-buttons">${cancel('Cancel')}</div>`
       : t.t && !t.down && this.linked ? `<h2>Nobody else is here yet</h2><p>The game starts when your friend is back at the table. If they have closed it, ask them for a new link.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
       : t.t && !t.down ? `<h2>Waiting for your friend</h2><p>${net.account() ? 'Invite a friend who is here, or send them the link' : 'Send them the link'}. The game starts as soon as they join.</p><div data-friends></div>${bring.ways()}
@@ -124,15 +129,23 @@ const friends = {
     const g = t.t.game, asked = g.phase === 'offer' && g.turn !== t.me && !ui.hold
       ? `<p><strong>${them} offers to double.</strong> Take it, and you play on for ${coach.points(g.stake * 2)}. ${g.canTurn(t.me, g.stake * 2) ? 'The cube becomes yours, so only you can double next. ' : ''}Give up, and you lose ${coach.points(g.stake)} now.</p>` : '';
     const matches = mine + theirs ? ` Matches won: you ${mine}, ${them} ${theirs}.` : '';
-    const score = g.match ? ui.matchText(g) + matches : mine + theirs ? `${t.t.cubed ? 'Points' : 'Games won'}: you ${mine}, ${them} ${theirs}.` : 'First game.';
+    const score = g.match ? `${ui.matchText(g)} ${lasting.line() || matches}` : t.t.cubed && mine + theirs ? `Points: you ${mine}, ${them} ${theirs}.` : lasting.line() || (mine + theirs ? `Games won: you ${mine}, ${them} ${theirs}.` : 'First game.');
     const rule = t.t.cubed && !asked && !(g.match && g.match.crawford) ? ' You are playing with the doubling cube. It shows what this game is worth, and you can offer to double before you roll.' : '';
     return `<h2>Playing ${them}</h2>${net.friends('face', this.other().cid)}${knock || place}${asked}<p>${score}${rule} There is no coach when you play a friend.</p>`;
   },
 
+  // How the two of you stand, and whether you may go on to another game (lasting.js). A match counts once
+  company() {
+    const t = this.table, g = t && t.playing && !ui.hold && t.t.game, over = Boolean(g) && g.phase === 'over' && (!g.match || g.matchWon());
+    lasting.update(!g ? null : { cid: this.other().cid, name: this.name(), mine: t.name, key: 'ts-bg-table', over, won: over ? g.result.winner === t.me : null });
+  },
+
   again() {
+    const next = lasting.card();
+    if (next && next.buttons !== null) return { next, note: '', button: next.buttons };
     const t = this.table, [mine, theirs] = [t.t.again[t.me], t.t.again[1 - t.me]], more = Boolean(t.t.game.nextMatch());
-    return { note: mine ? `<p>Waiting for ${this.name()}${more ? '' : ' to say yes'}…</p>` : theirs ? `<p><strong>${this.name()} ${more ? 'is ready for the next game' : 'wants to play again'}.</strong></p>` : '',
-      button: `${mine ? '' : `<button type="button" class="lk-btn primary" data-do="playAgain">${more ? 'Next game' : 'Play again'}</button>`}${net.friends('after', [this.other().cid])}${reactions.thanks()}` };
+    return { next, note: next ? '' : mine ? `<p>Waiting for ${this.name()}${more ? '' : ' to say yes'}…</p>` : theirs ? `<p><strong>${this.name()} ${more ? 'is ready for the next game' : 'wants to play again'}.</strong></p>` : '',
+      button: `${mine ? '' : `<button type="button" class="lk-btn primary" data-do="playAgain">${more ? 'Next game' : 'Play again'}</button>`}${lasting.button()}${net.friends('after', [this.other().cid])}${reactions.thanks()}` };
   },
 };
 

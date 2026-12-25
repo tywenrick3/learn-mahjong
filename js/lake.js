@@ -155,8 +155,8 @@ const lake = {
   },
 
   // The name of the browser's tab says so while you are looking at something else:
-  // call('turn', 'Your turn') or call('invite', 'Ana invites you'), and '' once it is over
-  calls: { turn: '', invite: '' },
+  // call('turn', 'Your turn') or call('invite', 'Ana invites you') or call('ask', …), and '' once it is over
+  calls: { ask: '', turn: '', invite: '' },
   title: null,
   call(what, text) {
     this.calls[what] = text;
@@ -164,7 +164,7 @@ const lake = {
     this.named();
   },
   named() {
-    const says = document.hidden && (this.calls.turn || this.calls.invite), name = says ? `${says} | ${this.title}` : this.title;
+    const says = document.hidden && (this.calls.ask || this.calls.turn || this.calls.invite), name = says ? `${says} | ${this.title}` : this.title;
     if (document.title !== name) document.title = name;
   },
 

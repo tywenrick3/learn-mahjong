@@ -16,7 +16,7 @@ class Relay {
     const relay = this;
     return { id, peers: [], host: null, h: null, box: [],
       isHost() { return this.host === this.id; },
-      up() { if (relay.nets.has(id)) return; if (!relay.nets.size) relay.host = id; relay.nets.set(id, this); this.h.onOpen(); relay.roster(); for (const m of this.box.splice(0)) this.pass(m); },
+      up() { if (relay.nets.has(id)) return; if (!relay.nets.size) relay.host = relay.kept || id; relay.nets.set(id, this); this.h.onOpen(); relay.roster(); for (const m of this.box.splice(0)) this.pass(m); },
       down() { relay.nets.delete(id); this.h.onDown(); relay.roster(); },
       send(to, data) { const m = { to, data: JSON.parse(JSON.stringify(data)) }; if (relay.nets.has(id)) this.pass(m); else this.box.push(m); },
       pass({ to, data }) { for (const [pid, n] of relay.nets) if (pid !== id && (to === null || to === pid)) n.h.onMessage(id, data); } };
@@ -60,6 +60,12 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
     assert(BackgammonGame.unpack({ opening: [6, 1], turns: [], now: [5, 5] }) === null, 'the first turn must use the opening dice'); }
 
   // --- sitting down ---
+  { // the friend's page can be the first to load, when both come from another game: the table still belongs to the one who asked
+    const relay = new Relay(), a = person(relay, 'A', 'Ann', seeded(5), null, false, 3), b = person(relay, 'B', 'Ben', seeded(6));
+    relay.kept = 'A'; b.sit(); await settle(); assert(!b.table.playing && !b.table.t, 'the friend who came first opens no table');
+    a.sit(); await settle();
+    assert(a.table.playing && b.table.playing && equal(a, b) && b.table.t.match === 3 && a.table.me === 0, 'and is seated as soon as the other comes');
+    a.table.stop(); b.table.stop(); }
   { const r = seeded(1), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', '<b>Ben', r), c = person(relay, 'C', 'Cy', r);
     a.sit(); await settle(); assert(!a.table.playing, 'one person waits');
     b.sit(); await settle(); assert(a.table.playing && b.table.playing && equal(a, b) && a.table.me === 0 && b.table.me === 1, 'a second person starts the game');

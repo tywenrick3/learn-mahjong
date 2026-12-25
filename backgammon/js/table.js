@@ -211,7 +211,7 @@
 
     welcome(from, seat, m) {
       const theirs = m.table && Table.read(m.table, this.random);
-      if (!this.t) return;
+      if (!this.t) { if (theirs && from === this.net.host) this.hello(from); return; } // we came before the friend who has the table, and they did not hear us
       if (theirs && seat >= 0 && theirs.id === this.t.id && theirs.n > this.t.n && this.follows(theirs, from)) { this.take(theirs); return; }
       if (this.keeping) {
         if (seat < 0) { // a new face

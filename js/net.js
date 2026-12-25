@@ -56,7 +56,7 @@ const net = {
     return f && name !== f.name && !String(name).startsWith(`${f.name} `) ? f.name : name; // a second Ana is called Ana 2
   },
   friends(what, ...args) { return typeof invites === 'undefined' ? '' : invites[what](...args); },
-  // What you pressed on the page before this one, { join: code } or { meet: username }. Kept in this
+  // What you pressed on the page before this one, { join: code }, { meet: username } or { move: … } (lasting.js). Kept in this
   // tab and used once: an address alone, from anywhere, must not seat you or invite anybody
   pressed: null,
   // Came from an invitation on the site: take your place at once
@@ -133,6 +133,8 @@ const net = {
         if (handlers.onWho) handlers.onWho();
       } else if (m.from && m.data && m.data.type === 'react') { // a duck: the same in every game (react.js)
         if (typeof reactions !== 'undefined') reactions.hear(m.from, m.data.n);
+      } else if (m.from && m.data && m.data.type === 'lasting') { // another game together (lasting.js)
+        if (typeof lasting !== 'undefined') lasting.hear(m.from, m.data);
       } else if (m.from) {
         handlers.onMessage && handlers.onMessage(m.from, m.data);
       }

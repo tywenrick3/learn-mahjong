@@ -245,6 +245,7 @@ const ui = {
     if (this.state && !this.state.gameOver && engine.gameOver) { counting.played(); if (this.remote) counting.stayed(mp.code); mp.report(engine); }
     this.state = engine;
     engine.players.forEach(p => { p.name = cleanName(p.name) || 'Player'; });
+    if (this.friends) mp.pair(engine); else lasting.update(null);
     const me = this.seat;
     const you = engine.players[me];
     const myTurn = engine.phase === 'discard' && engine.current === me && !engine.roundOver;
@@ -374,7 +375,7 @@ const ui = {
     if (wait) this.resultAt = now + wait;
     const left = Math.max(0, (this.resultAt || 0) - now), card = document.querySelector('#board .result');
     if (left) card.classList.add('waiting');
-    setTimeout(() => { if (card.isConnected && (!left || card.classList.contains('waiting'))) { card.classList.remove('waiting'); card.querySelector('[data-act="next"], .ready').focus({ preventScroll: true }); } }, left);
+    setTimeout(() => { if (card.isConnected && (!left || card.classList.contains('waiting'))) { card.classList.remove('waiting'); card.querySelector('[data-act="next"], .ready, [data-lasting]')?.focus({ preventScroll: true }); } }, left);
   },
 
   // A press ended the last moment early
@@ -424,10 +425,16 @@ ${engine.gameOver ? this.renderFinal(engine) : ''}
     const ready = Array.isArray(engine.ready) ? engine.ready : [], over = engine.gameOver;
     const others = said => engine.players.filter((p, i) => i !== this.seat && p.human && Boolean(ready[i]) === said).map(p => p.name);
     const list = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0], are = names => names.length > 1 ? 'are' : 'is';
-    const slow = others(false), quick = others(true);
-    if (ready[this.seat]) return `<p class="ready" tabindex="-1" role="status">Waiting for ${list(slow) || 'the others'}.${over ? '' : ' The next round is dealt when everyone is ready, or within a minute.'}</p>`;
+    const slow = others(false), quick = others(true), next = over && this.friends ? lasting.card() : null;
+    if (next) return `<div class="lt-next"><h3>${next.title}</h3>${next.text ? `<p>${next.text}</p>` : ''}</div>${lasting.score()}<div class="next">${next.buttons === null ? this.renderAfter(ready) : next.buttons}</div>`;
+    if (ready[this.seat]) return `${over && this.friends ? lasting.score() : ''}<p class="ready" tabindex="-1" role="status">Waiting for ${list(slow) || 'the others'}.${over ? '' : ' The next round is dealt when everyone is ready, or within a minute.'}</p>${over && this.friends && lasting.button() ? `<div class="next">${lasting.button()}</div>` : ''}`;
     const note = !quick.length ? '' : `<span>${list(quick)} ${over ? 'would like to play again.' : `${are(quick)} ready. The next round is dealt within a minute.`}</span>`;
-    return `<div class="next"><button class="lk-btn primary" data-act="next">${over ? 'Play again' : slow.length || quick.length ? 'Ready for the next round' : 'Deal the next round'}</button>${over && this.friends ? net.friends('after', mp.seats.map(s => s.cid).filter(c => c && c !== net.id)) + reactions.thanks() : ''}${note}</div>`;
+    if (over && this.friends) return `${lasting.score()}<div class="next">${this.renderAfter(ready)}${note}</div>`;
+    return `<div class="next"><button class="lk-btn primary" data-act="next">${over ? 'Play again' : slow.length || quick.length ? 'Ready for the next round' : 'Deal the next round'}</button>${note}</div>`;
+  },
+  // The buttons once a game with friends is over
+  renderAfter(ready) {
+    return `${ready[this.seat] ? '' : '<button class="lk-btn primary" data-act="next">Play again</button>'}${lasting.button()}${net.friends('after', mp.seats.map(s => s.cid).filter(c => c && c !== net.id))}${reactions.thanks()}`;
   },
 
   renderClosing(engine) {
