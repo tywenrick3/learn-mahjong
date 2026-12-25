@@ -4,6 +4,17 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 :focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .lk-bar { padding: 14px 24px; }
 .hm-line { font-size: 1.05rem; text-wrap: balance; }
+/* Friends stand in the bar where there is room, in place of the line for newcomers. On narrower
+   screens they have a row of their own under it */
+.has-friends .hm-line { display: none; }
+.lk-bar .fc { flex: 1 1 0; } .has-friends .lk-light { margin-left: 0; }
+.fc-join { margin-left: auto; min-height: 44px; padding: 8px 16px; } .fc-join + .lk-light { margin-left: 0; }
+@media (max-width: 1040px) and (min-height: 30.01em), (max-width: 640px) { /* a phone on its side has no height to spare */
+  .lk-bar .fc { order: 9; flex: 1 0 calc(100% + 48px); margin: 2px -24px 0; padding: 10px 18px; min-height: 100px; box-sizing: border-box; background: var(--paper); border-block: 3px solid var(--ink); }
+  .has-friends .lk-bar { padding-bottom: 0; } .has-friends .hm-screen { padding-top: 0; }
+  .lk-bar .fc button { flex-direction: column; gap: 5px; min-width: 78px; padding: 2px 6px; text-align: center; color: #22304a; line-height: 1.15; }
+  .lk-bar .fc small { color: #4f5b70; } .lk-bar .fc .here::after { border-color: var(--paper); background: var(--good); }
+}
 .hm-screen { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; padding: 0 24px 24px; }
 .hm-panel { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: var(--water); color: var(--on-water); }
 /* four above three. The picture keeps its shape and the words follow it */
@@ -143,7 +154,8 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 }
 @media (max-width: 640px) {
   .lk-bar { padding: 12px 14px; }
-  .hm-line { order: 3; width: 100%; }
+  .hm-line { order: 3; width: 100%; } .fc-join { order: 0; padding: 6px 10px; } .lk-bar { gap: 8px 10px; }
+  .lk-bar .fc { flex-basis: calc(100% + 28px); margin: 2px -14px 0; padding: 10px 8px; }
   .hm-screen { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 0 0 20px; min-height: 0; }
   .hm-panel { min-height: 212px; padding-top: 0; display: grid; grid-template-columns: 42% minmax(0, 1fr); align-items: center; }
   .hm-low { display: none; }

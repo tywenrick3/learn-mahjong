@@ -227,3 +227,34 @@ option { color: #22304a; background: #f5eedf; } /* where the browser draws the l
 ::view-transition-new(place) { animation: lk-arrive .2s .2s ease-in-out both; }
 @keyframes lk-arrive { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* Bringing somebody to your table (js/bring.js): the square to scan, and the word to say */
+.br-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; min-height: 124px; margin: 4px 0 16px; }
+.br-ways svg { flex: none; width: 124px; height: 124px; border: 2px solid #22304a; border-radius: var(--round); }
+.br-ways > div { flex: 1 1 116px; min-width: 0; }
+.lk-paper .br-ways p { margin: 0; font-size: .95rem; line-height: 1.35; }
+.lk-paper .br-ways .br-word { margin: 2px 0 4px; font: 700 2rem/1.1 var(--head); letter-spacing: .08em; user-select: all; }
+.br-ways input { flex: 1 1 100%; }
+
+/* Your friends on the start screen, and the way in for somebody who was told a word (js/faces.js) */
+.fc-join { flex: none; }
+.fc { display: flex; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.fc[hidden] { display: none; } .fc li { flex: none; }
+.fc button { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 2px 10px 2px 4px; font: 400 1rem/1.25 var(--body); text-align: left; color: var(--text); background: none; border: 0; border-radius: var(--round); cursor: pointer; }
+.fc button:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.fc button:focus-visible { outline-offset: -3px; }
+.fc .face { position: relative; flex: none; display: block; width: 44px; height: 44px; }
+.fc .pic, .fc-top .pic { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.fc .here::after { content: ''; position: absolute; right: -2px; bottom: -2px; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--page); background: var(--good); }
+[data-light=dusk] .fc .here::after, [data-light=night] .fc .here::after { background: #8fd0a8; }
+.fc strong, .fc small { display: block; white-space: nowrap; } .fc small { font-size: .875rem; color: var(--muted); }
+.fc-top { display: flex; align-items: center; gap: 14px; } .fc-top .pic { flex: none; width: 60px; height: 60px; }
+.lk-ask .fc-top h2 { margin: 0; } .fc-top p { margin: 0; }
+.fc-ask .fc-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.fc-games button { padding: 8px 0 6px; font: 700 .875rem/1.2 var(--body); color: #22304a; background: none; border: 2px solid #22304a; border-radius: var(--round); cursor: pointer; }
+.fc-games button:hover { background: #22304a; color: var(--paper); }
+.fc-games img { display: block; width: 40px; height: 40px; margin: 0 auto 5px; }
+.fc-ask .wide { width: 100%; }
+@media (max-width: 374px) { .fc-ask .fc-games { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fc-word input { width: 100%; min-height: 58px; padding: 4px 12px; font: 700 1.9rem/1 var(--head); letter-spacing: .16em; text-align: center; text-transform: uppercase; color: #22304a; background: #fff; border: 2px solid #4f5b70; border-radius: var(--round); }
+.fc-word label { display: block; width: 100%; font-weight: 700; } .fc-word .fault { width: 100%; margin: 0; font-weight: 700; } .fc-word .fault:empty { display: none; }

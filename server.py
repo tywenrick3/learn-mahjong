@@ -12,6 +12,10 @@ each hold a stream open and receive whatever the others send:
        that opened its stream with &answers=1. One that stops answering has gone: a
        locked phone or a lost signal does not close the connection
 
+  POST /api/rooms/CODE/word?key=SECRET     {"game": NAME}  the host, waiting for friends, gets a word
+       that leads to this table, such as CRANE; {"over": true} takes it back
+  GET  /api/word/CRANE                     the table a word leads to, for whoever was told it
+
   POST /api/note     a page was opened, or a game began or ended (tablesense_stats.py)
   GET  /api/stats    the owner's numbers, for the owner's account or whoever has the key
   /api/me/...        accounts (tablesense_accounts.py)
@@ -59,15 +63,38 @@ IO_TIMEOUT = 30        # seconds a read or write may stall before the connection
 PING_SECONDS = 5       # keeps streams alive and notices browsers that left
 SILENT_SECONDS = 20    # a browser that has not answered for this long is gone
 
-ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send|leave|here)$')
+ROOM_RE = re.compile(r'^/api/rooms/([A-Z]{5})/(events|send|leave|here|word)$')
+WORD_RE = re.compile(r'^/api/word/([A-Za-z]{5})$')
 LEAVE_SECONDS = 2      # a page that says goodbye may only be reloading: wait this long
 KEY_RE = re.compile(r'^[A-Za-z0-9]{20,64}$')
 ID_RE = re.compile(r'^[0-9a-f]{16}$')
+
+# Words for tables that wait for a friend: easy to say on the phone and to spell, none that sounds
+# like another, and no two a single letter apart, so that a slip does not lead to a stranger. The link to a table keeps its five random letters, so a guess can only
+# lead to a table that is waiting, and only for as long as it waits.
+WORDS = '''
+ACORN ANGEL APPLE APRIL APRON ARROW ASPEN ATLAS BACON BADGE BAGEL BAKER BANJO BASIL BIRCH BISON BLAZE BLOOM
+BRICK BROOK BRUSH BUGLE CABIN CAMEL CANDY CANOE CARGO CEDAR CHAIN CHALK CHARM CHIME CIDER CLIFF CLOCK CLOUD
+CLOVE CLOWN COACH COBRA COCOA COMET CORAL CRANE CURRY DAISY DANCE DINER DINGO DREAM DRESS DRIFT EAGLE EARTH
+EASEL EBONY ELBOW EMBER FENCE FIELD FINCH FLAME FLASK FLINT FLUTE FROST FRUIT FUDGE GECKO GHOST GIANT GLOBE
+GOOSE GRAPE GRASS GRAVY GREEN GUAVA GUIDE HAZEL HEART HEDGE HERON HINGE HIPPO HONEY HOTEL HOUSE HYENA IGLOO
+INLET IVORY JELLY JEWEL JUICE KAYAK KIOSK KOALA LADLE LARCH LEMON LILAC LINEN LOTUS LUNCH MANGO MAPLE MARSH
+MELON MUSIC NORTH NURSE OASIS OCEAN OLIVE ONION OPERA ORBIT ORGAN OTTER PANDA PAPER PASTA PATIO PEACH PEARL
+PECAN PENNY PIANO PILOT PIZZA PLANT PLAZA POPPY PORCH PRISM QUAIL QUEEN QUILT RADIO RANCH RAVEN RIVER ROBIN
+ROBOT RUGBY SALAD SALSA SATIN SAUNA SCARF SHARK SHEEP SHELL SHIRT SLATE SLEET SMILE SMOKE SNAIL SNAKE SOLAR
+SOUTH SPICE SPOON SQUID STAMP STONE STORK STRAW SUGAR SUNNY SWORD SYRUP THORN THUMB TIGER TOAST TOPAZ
+TOWEL TRAIN TRUCK TULIP TUNIC UNCLE VAULT VIOLA WAGON WALTZ WATCH WATER WHEAT WHEEL WORLD YACHT ZEBRA
+'''.split()
+WORD_SECONDS = 30 * 60         # after the host last asked for it; the page asks every minute
+GUESSES = ((10, 10 * 60),)     # words that lead nowhere, from one connection
+NEW_WORDS = ((30, 60 * 60),)   # given to one connection
+words = {}                  # word -> {'room', 'game', 'until'}
 
 rooms = {}                  # code -> {'peers': {id: Peer}, 'host': id, 'rate': {id: [window_start, sent]}, 'joins': [window_start, n], 'reconnects': {id: [window_start, n]}, 'accounts': {id: account}, 'met': {id: those it was here with}}
 lock = threading.Lock()     # may be taken while the accounts are locked, so never ask them anything while holding it
 who_lock = threading.Lock()  # one table at a time is told who is there. Never taken while holding another
 stats = None                # where visits are counted, if they are
+tries = tablesense_accounts.Limits(time.monotonic)  # only touched while holding lock
 desk = None                 # where people sign in, if they can
 home = None                 # the connection whose visits are not counted: our own
 started = time.time()
@@ -139,6 +166,35 @@ class Tables(tablesense_accounts.NoTables):
             r = rooms.get(room)
             together = r and any(r['accounts'].get(p) == person for p in r['met'].get(peer, ()))
             return r['accounts'].get(peer) if together else None
+
+
+def give_word(code, game, who):
+    """The word that leads to this table. Call with the lock held."""
+    now = time.monotonic()
+    for w in [w for w, t in words.items() if t['until'] <= now]:
+        del words[w]
+    word = next((w for w, t in words.items() if t['room'] == code), None)
+    if word is None:
+        if len(words) == len(WORDS):  # all of them taken: tables that closed can do without
+            for w in [w for w, t in words.items() if t['room'] not in rooms]:
+                del words[w]
+        free = [w for w in WORDS if w not in words]
+        if not free or not tries.ok(f'new {who}', NEW_WORDS):
+            return None
+        word = secrets.choice(free)
+    words[word] = {'room': code, 'game': game, 'until': now + WORD_SECONDS}
+    return word
+
+
+def follow_word(word, who):
+    """(status, answer) for somebody who typed a word. Call with the lock held."""
+    t = words.get(word.upper())
+    if tries.over(f'guess {who}', GUESSES):
+        return 429, {'error': 'slow'}
+    if t and t['until'] > time.monotonic():
+        return 200, {'room': t['room'], 'game': t['game']}
+    tries.ok(f'guess {who}', GUESSES)
+    return 404, {'error': 'nothing'}
 
 
 def introduce(code):
@@ -282,6 +338,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.account()
         if urlparse(self.path).path == '/api/stats':
             return self.numbers()
+        word = WORD_RE.match(urlparse(self.path).path)
+        if word:
+            self.private = True
+            with lock:
+                status, answer = follow_word(word.group(1), self.house())
+            return self.reply(status, answer)
         r = self.route()
         if r is None:
             if self.path.startswith('/api/'):
@@ -293,6 +355,32 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if what != 'events':
             return self.reply(405, {'error': 'use POST'})
         self.stream(code, me)
+
+    def house(self):
+        return tablesense_accounts.connection(tablesense_accounts.Desk.ip(self))
+
+    def word(self, code, me):
+        self.private = True
+        try:
+            m = json.loads(self.rfile.read(min(200, max(0, int(self.headers.get('Content-Length', '0'))))))
+            game, over = m.get('game'), m.get('over') is True
+        except (ValueError, AttributeError):
+            return self.reply(400, {'error': 'bad message'})
+        if not over and (not isinstance(game, str) or game not in tablesense_accounts.GAMES):
+            return self.reply(400, {'error': 'bad message'})
+        with lock:
+            room = rooms.get(code)
+            if not room or me not in room['peers'] or room['host'] != me:
+                word = False
+            elif over:
+                for w in [w for w, t in words.items() if t['room'] == code]:
+                    del words[w]
+                word = None
+            else:
+                word = give_word(code, game, self.house())
+        if word is False:
+            return self.reply(409, {'error': 'not your table'})
+        self.reply(200, {'word': word})
 
     def has_key(self):
         return bool(stats and stats.opens(self.headers.get('Authorization', '').removeprefix('Bearer ')))
@@ -384,6 +472,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if known:
                     peer.heard = time.monotonic()
             return self.reply(200, {'ok': known})
+        if what == 'word':
+            return self.word(code, me)
         if what != 'send':
             return self.reply(405, {'error': 'use GET'})
         try:

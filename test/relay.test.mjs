@@ -67,6 +67,28 @@ await Promise.all([
     while (a.peers === 2 && Date.now() - t < 20000) await wait(100);
     assert(a.peers === 1 && Date.now() - t < 12000, `a lost connection is noticed (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   })(),
+  (async () => { // a word for a table that waits
+    const say = (room, k, body) => fetch(`${base}/${room}/word?key=${k}`, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }).then(async r => [r.status, await r.json()]);
+    const look = (w, ip = '203.0.113.1') => fetch(`http://127.0.0.1:${port}/api/word/${w}`, { headers: { 'CF-Connecting-IP': ip } }).then(async r => [r.status, await r.json().catch(() => ({}))]);
+    await sit('GGGGG', key('a'));
+    await sit('GGGGG', key('b'));
+    const [s, { word }] = await say('GGGGG', key('a'), { game: 'go' });
+    assert(s === 200 && /^[A-Z]{5}$/.test(word), `the host gets a word (${word})`);
+    assert((await say('GGGGG', key('a'), { game: 'go' }))[1].word === word, 'and the same one again');
+    assert((await say('GGGGG', key('b'), { game: 'go' }))[0] === 409 && (await say('GGGGG', key('z'), { game: 'go' }))[0] === 409 && (await say('GGGGH', key('a'), { game: 'go' }))[0] === 409, 'nobody else does');
+    for (const bad of ['', '[]', 'null', '{"game": "poker"}', '{"game": ["go"]}', '{}']) assert((await say('GGGGG', key('a'), bad))[0] === 400, `not a request for a word: ${bad}`);
+    const [t, at] = await look(word.toLowerCase());
+    assert(t === 200 && at.room === 'GGGGG' && at.game === 'go', 'the word leads to the table and its game');
+    await say('GGGGG', key('b'), { over: true });
+    assert((await look(word))[0] === 200, 'a guest cannot take it back');
+    await say('GGGGG', key('a'), { over: true });
+    assert((await look(word))[0] === 404, 'once the game begins it leads nowhere');
+    for (let i = 0; i < 9; i++) await look('QQQQQ');
+    const [, { word: next }] = await say('GGGGG', key('a'), { game: 'chess' });
+    assert((await look(next))[0] === 429, 'after ten wrong words that connection has to wait, even with a right one');
+    assert((await look(next, '198.51.100.7'))[0] === 200, 'and nobody else has to');
+    assert((await look('TOOLONG'))[0] === 404, 'five letters only');
+  })(),
   (async () => { // a locked phone: the connection stays open, but nobody answers any more
     const a = await sit('FFFFF', key('a'), '&answers=1'), b = await sit('FFFFF', key('b'), '&answers=1'), c = await sit('FFFFF', key('c'));
     c.answers = false; // a page from before there were pings to answer

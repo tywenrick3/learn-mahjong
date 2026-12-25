@@ -78,23 +78,23 @@ const friends = {
     const name = net.account() ? '' : `<label>Your name <input id="friend-name" maxlength="16" autocomplete="nickname" placeholder="Player"></label>`;
     const cancel = label => `<button type="button" class="lk-btn" data-do="leaveTable">${label}</button>`;
     let html = '';
-    if (card === 'invite') html = `<h2>Play a friend</h2><p>Open a table and send your friend the link. Your game against the computer is kept for later.</p>
+    if (card === 'invite') html = `<h2>Play a friend</h2><p>Open a table, then send your friend the link or tell them its word. Your game against the computer is kept for later.</p>
       <form>${name}<label class="tick">Length <select id="friend-match">${$('match').innerHTML}</select></label><label class="tick"><input type="checkbox" id="friend-cube"> Play with the doubling cube</label><div class="bg-buttons"><button class="lk-btn primary">Open a table</button>${cancel('Cancel')}</div></form>`;
     if (card === 'join') html = `<h2>A friend has invited you</h2><p>${net.account() ? 'T' : 'Pick a name and t'}ake your place at the board.</p>
       <form>${name}<div class="bg-buttons"><button class="lk-btn primary">Join the game</button>${cancel('Play the computer')}</div></form>`;
     if (card === 'wait') html = t.full ? `<h2>This table is full</h2><p>Two people are already playing here. Ask your friend for a new link, or open a table of your own.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
       : t.knocking ? `<h2>Asking to join…</h2><p>A game is under way and one player has dropped out. The other player can let you take their place.</p><div class="bg-buttons">${cancel('Cancel')}</div>`
       : t.t && !t.down && this.linked ? `<h2>Nobody else is here yet</h2><p>The game starts when your friend is back at the table. If they have closed it, ask them for a new link.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
-      : t.t && !t.down ? `<h2>Waiting for your friend</h2><p>${net.account() ? 'Invite a friend who is here, or send them this link' : 'Send them this link'}. The game starts as soon as they join.</p><div data-friends></div>
-        <label>Link to this table <input readonly value="${this.link()}"></label>
-        <div class="bg-buttons"><button type="button" class="lk-btn primary" data-copy>Copy link</button>${cancel('Cancel')}</div>`
+      : t.t && !t.down ? `<h2>Waiting for your friend</h2><p>${net.account() ? 'Invite a friend who is here, or send them the link' : 'Send them the link'}. The game starts as soon as they join.</p><div data-friends></div>${bring.ways()}
+        <div class="bg-buttons">${bring.buttons()}${cancel('Cancel')}</div>`
         : `<h2>Finding the table…</h2><p>This takes a moment.</p><div class="bg-buttons">${cancel('Cancel')}</div>`;
-    if (!card) net.friends('over');
-    if (html === this.html) { net.friends('fill'); return; } // leave it alone while someone is using it
+    if (!card) { net.friends('over'); bring.over(); }
+    if (html === this.html) { net.friends('fill'); bring.fill(); return; } // leave it alone while someone is using it
     this.html = html;
     el.innerHTML = html && `<div class="lk-paper" role="dialog" aria-label="Play a friend">${html}</div>`;
     net.friends('fill');
-    const input = $('friend-name'), form = el.querySelector('form'), copy = el.querySelector('[data-copy]');
+    bring.fill();
+    const input = $('friend-name'), form = el.querySelector('form');
     if (input) { input.value = this.myName(); input.focus({ preventScroll: true }); }
     if ($('friend-cube')) { $('friend-cube').checked = $('cube').checked; $('friend-match').value = $('match').value; ui.pair($('friend-match'), $('friend-cube')); } // as you play the computer
     if (form) form.addEventListener('submit', e => {
@@ -108,11 +108,6 @@ const friends = {
         history.replaceState(null, '', `?room=${this.code}`);
       }
       this.sit(mine, null, cubed, match);
-    });
-    if (copy) copy.addEventListener('click', async () => {
-      const box = el.querySelector('input');
-      try { await navigator.clipboard.writeText(this.link()); copy.textContent = 'Link copied'; setTimeout(() => { copy.textContent = 'Copy link'; }, 1500); }
-      catch (err) { box.focus(); box.select(); } // copying is blocked: select it instead
     });
   },
 

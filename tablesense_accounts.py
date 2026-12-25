@@ -146,6 +146,11 @@ class Limits:
         self.seen[who] = times + [now]
         return True
 
+    def over(self, who, rules):
+        """Whether one more would break a rule, without counting it."""
+        now = self.clock()
+        return any(sum(now - t < s for t in self.seen.get(who, ())) >= n for n, s in rules)
+
 
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()

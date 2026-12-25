@@ -477,7 +477,7 @@ const shell = {
   invite() {
     this.linked = false;
     this.backdrop();
-    if (net.account() && !this.game.party) this.openTable(net.account().name); else this.invitation('invite'); // nothing to choose
+    if (net.account() && (net.wanted || !this.game.party)) this.openTable(net.account().name); else this.invitation('invite'); // nothing to choose, or a friend was chosen and the rest is as you play the computer
   },
   openTable(name) {
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -528,9 +528,9 @@ const shell = {
   seating(d, cancel) {
     const here = d.everyone.filter(p => p.is !== 'computer').length, { side } = this.game.party, { teams, me } = d;
     const rows = d.everyone.map((p, i) => `<li><span>${p.name}${i === d.me ? '' : net.friends('mark', p.cid)}</span><small>${[i === d.me ? 'you' : p.is === 'computer' ? 'computer' : '', side({ teams, me }, i)].filter(Boolean).join(', ')}</small></li>`).join('');
-    return d.hosting ? `<h2>Your table</h2><p>${net.account() ? 'Invite friends who are here, or send them this link' : 'Send this link to your friends'}. The computer plays in any place that is still empty.</p><div data-friends></div><label>Link to this table <input readonly value="${this.link()}"></label>
+    return d.hosting ? `<h2>Your table</h2><p>${net.account() ? 'Invite friends who are here, or send them the link' : 'Send your friends the link'}. The computer plays in any place that is still empty.</p><div data-friends></div>${bring.ways()}
         <ul class="dl-people">${rows}</ul>
-        <div class="dl-buttons"><button type="button" class="lk-btn ${here > 1 ? '' : 'primary'}" data-copy>Copy link</button><button type="button" class="lk-btn ${here > 1 ? 'primary' : ''}" data-do="startTable" ${here > 1 ? '' : 'disabled'}>Start the game</button>${teams && here > 1 ? '<button type="button" class="lk-btn" data-do="shiftSeats">Change partners</button>' : ''}${cancel('Cancel')}</div><p>The game runs in this tab, so keep it open.</p>`
+        <div class="dl-buttons">${bring.buttons(here < 2)}<button type="button" class="lk-btn ${here > 1 ? 'primary' : ''}" data-do="startTable" ${here > 1 ? '' : 'disabled'}>Start the game</button>${teams && here > 1 ? '<button type="button" class="lk-btn" data-do="shiftSeats">Change partners</button>' : ''}${cancel('Cancel')}</div><p>The game runs in this tab, so keep it open.</p>`
       : `<h2>You are at the table</h2><p>${d.them} starts the game when everyone is here.</p><ul class="dl-people">${rows}</ul><div class="dl-buttons">${cancel('Leave the table')}</div>`;
   },
 
@@ -548,18 +548,19 @@ const shell = {
       : d.many && !d.down && d.here && !d.left ? this.seating(d, cancel)
       : d.left ? `<h2>The table is closed</h2><p>Ask your friend for a new link, or play the computer.</p><div class="dl-buttons">${cancel('Play the computer')}</div>`
       : d.t && !d.down && this.linked ? `<h2>Nobody else is here yet</h2><p>The game starts when your friend is back at the table. If they have closed it, ask them for a new link.</p><div class="dl-buttons">${cancel('Play the computer')}</div>`
-      : d.t && !d.down ? `<h2>Waiting for your friend</h2><p>${net.account() ? 'Invite a friend who is here, or send them this link' : 'Send them this link'}. The game starts as soon as they join, and it runs in this tab, so keep it open.</p><div data-friends></div><label>Link to this table <input readonly value="${this.link()}"></label>
-        <div class="dl-buttons"><button type="button" class="lk-btn primary" data-copy>Copy link</button>${cancel('Cancel')}</div>`
+      : d.t && !d.down ? `<h2>Waiting for your friend</h2><p>${net.account() ? 'Invite a friend who is here, or send them the link' : 'Send them the link'}. The game starts as soon as they join, and it runs in this tab, so keep it open.</p><div data-friends></div>${bring.ways()}
+        <div class="dl-buttons">${bring.buttons()}${cancel('Cancel')}</div>`
         : net.host && !d.down && !d.here ? `<h2>Your friend is away</h2><p>The game carries on when they come back to the table.</p><div class="dl-buttons">${cancel('Leave the table')}</div>`
         : `<h2>Finding the table…</h2><p>This takes a moment.</p><div class="dl-buttons">${cancel('Cancel')}</div>`;
-    if (!card) net.friends('over');
-    if (html === this.cardHtml) { net.friends('fill'); return; } // leave it alone while someone is using it
+    if (!card) { net.friends('over'); bring.over(); }
+    if (html === this.cardHtml) { net.friends('fill'); bring.fill(); return; } // leave it alone while someone is using it
     this.cardHtml = html;
     el.innerHTML = html && `<div class="lk-paper" role="dialog" aria-label="Play a friend">${html}</div>`;
     net.friends('fill');
+    bring.fill();
     const count = $('friend-count');
     if (count) { count.value = setting.value; count.addEventListener('change', () => { setting.value = count.value; setting.dispatchEvent(new Event('change')); }); }
-    const input = $('friend-name'), form = el.querySelector('form'), copy = el.querySelector('[data-copy]');
+    const input = $('friend-name'), form = el.querySelector('form');
     if (input) { input.value = store.get('ts-name') || ''; input.focus({ preventScroll: true }); }
     if (form) form.addEventListener('submit', e => {
       e.preventDefault();
@@ -568,11 +569,6 @@ const shell = {
       if (card === 'invite') {
         this.openTable(mine);
       } else this.sit(mine);
-    });
-    if (copy) copy.addEventListener('click', async () => {
-      const box = el.querySelector('input');
-      try { await navigator.clipboard.writeText(this.link()); copy.textContent = 'Link copied'; setTimeout(() => { copy.textContent = 'Copy link'; }, 1500); }
-      catch (err) { box.focus(); box.select(); } // copying is blocked: select it instead
     });
   },
 };

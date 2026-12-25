@@ -70,7 +70,7 @@ const ui = {
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.rolling) dice.clear(); });
     if (friends.arrive()) return; // came by a friend's link
     this.solo(ending.back());
-    if (net.meeting()) friends.invite();
+    if (net.meeting()) { friends.invite(); $('invite').querySelector('form').requestSubmit(); } // a friend was chosen, and the rest is as you play the computer
   },
 
   // Back to the game against the computer, where you left it. again: a finished one too, to go on reading its result

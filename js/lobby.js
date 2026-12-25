@@ -87,8 +87,6 @@ const mp = {
     return name;
   },
 
-  link() { return `${location.origin}${location.pathname}?room=${this.code}`; },
-
   showTable(on) {
     if (on && this.view.classList.contains('in-lobby')) scrollTo(0, 0); // the lobby may have been scrolled
     this.view.classList.toggle('in-lobby', !on);
@@ -193,6 +191,7 @@ const mp = {
       const text = this.hosting ? 'You opened this table, so the game ends for everyone.' : 'The computer will play your tiles from here.';
       if (!await lake.ask({ title: 'Leave the table?', text, yes: 'Leave the table', no: 'Keep playing' })) return;
     }
+    bring.over();
     if (this.hosting) { net.send(null, { type: 'closed' }); await net.sent(); }
     kept.keepTable(null);
     location.href = location.pathname;
@@ -201,13 +200,6 @@ const mp = {
   awayNote() {
     const gone = this.mode === 'playing' ? this.seats.filter(s => s.away).map(s => s.name) : [];
     return gone.length ? `${gone.join(' and ')} ${gone.length > 1 ? 'are' : 'is'} away. The computer is playing their tiles until they come back.` : '';
-  },
-
-  copy(btn) {
-    navigator.clipboard.writeText(this.link()).then(() => {
-      btn.textContent = 'Link copied';
-      setTimeout(() => { btn.textContent = 'Copy link'; }, 1500);
-    });
   },
 
   // ---- who is at the table ----
@@ -298,6 +290,7 @@ const mp = {
     this.tellLobby();
     this.seats.forEach(s => this.tellOld(s));
     net.friends('over');
+    bring.over();
     this.showTable(true);
     ui.startGame({
       rounds: ROUNDS,
@@ -466,8 +459,8 @@ const mp = {
     let html;
     if (this.mode === 'join') {
       html = this.around(`<form class="lobby-card lk-paper">
-        <h1>Join table ${this.code}</h1>
-        <p>A friend has invited you to their table. ${net.account() ? 'T' : 'Pick a name and t'}ake a seat.</p>
+        <h1>Join a friend’s table</h1>
+        <p>They have kept you a place. ${net.account() ? 'T' : 'Pick a name and t'}ake a seat.</p>
         ${this.nameField()}
         <div class="lobby-actions">
           <button type="submit" class="lk-btn primary">Join the table</button>
@@ -480,10 +473,9 @@ const mp = {
         ? `<p>${net.peers.length ? 'Waiting for the host to come back to the table…' : 'Connecting…'}</p>
              <div class="lobby-actions"><button type="button" class="lk-btn" data-mp="leave">Leave the table</button></div>`
         : this.hosting
-          ? `${this.linked && this.seats.filter(s => s.cid).length < 2 ? '<p class="hint">Nobody else is here yet. If your friend has closed the table, ask them for a new link.</p>' : ''}<p class="hint">${net.account() ? 'Invite friends who are here, or send them this link' : 'Send this link to your friends'}. They take a seat as soon as they open it.</p>
+          ? `${this.linked && this.seats.filter(s => s.cid).length < 2 ? '<p class="hint">Nobody else is here yet. If your friend has closed the table, ask them for a new link.</p>' : ''}<p class="hint">${net.account() ? 'Invite friends who are here, or send them the link' : 'Send your friends the link'}. They take a seat as soon as they open it.</p>
              <div data-friends></div>
-             <div class="share"><input readonly value="${esc(this.link())}" aria-label="Link to this table" onfocus="this.select()">
-               <button type="button" class="lk-btn" data-mp="copy">Copy link</button></div>
+             ${bring.ways()}<div class="lobby-actions share">${bring.buttons(false)}</div>
              ${this.rulesHTML()}
              <p class="hint">The game runs in this tab, so keep it open and in front while you play.</p>
              <div class="lobby-actions">
@@ -493,11 +485,11 @@ const mp = {
           : `<p class="hint">${this.started ? 'A round is in progress.' : `Waiting for ${esc(hostSeat ? hostSeat.name : 'the host')} to start the game.`}</p>
              ${this.rulesHTML()}
              <div class="lobby-actions"><button type="button" class="lk-btn" data-mp="leave">Leave the table</button></div>`;
-      html = this.around(`<div class="lobby-card lk-paper"><h1>Table ${this.code}</h1>${body}</div>`);
+      html = this.around(`<div class="lobby-card lk-paper"><h1>${this.hosting ? 'Your table' : 'At the table'}</h1>${body}</div>`);
     } else {
       html = '';
     }
-    if (this.html === html) { net.friends('fill'); return; } // leave it alone while someone is using it
+    if (this.html === html) { net.friends('fill'); bring.fill(); return; } // leave it alone while someone is using it
     this.html = html;
     this.el.innerHTML = html;
     this.el.querySelectorAll('[data-who]').forEach(li => { // somebody new sits down
@@ -505,5 +497,6 @@ const mp = {
     });
     this.sat = new Set(this.seats.map(s => s.cid));
     net.friends('fill');
+    bring.fill();
   },
 };

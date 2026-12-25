@@ -27,7 +27,7 @@ const newgame = {
       const friend = () => form.elements.who.value === 'friend';
       const show = () => {
         const now = typeof lost === 'function' ? lost() : { text: lost };
-        d.querySelector('p').textContent = friend() ? `Open a table and send your ${many ? 'friends' : 'friend'} the link. Your game against the computer is kept for later.${withFriends ? withFriends() : ''}` : now.text || '';
+        d.querySelector('p').textContent = friend() ? `Open a table, then send your ${many ? 'friends' : 'friend'} the link or tell them its word. Your game against the computer is kept for later.${withFriends ? withFriends() : ''}` : now.text || '';
         for (const l of labels) l.classList.toggle('away', friend() && l.dataset.setup === 'computer');
         name.hidden = !friend() || named;
         d.querySelector('[value="yes"]').textContent = friend() ? 'Open a table' : now.yes || 'Start';

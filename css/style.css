@@ -370,13 +370,12 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
 .lobby-card .hint { font-size: .95rem; margin-bottom: 12px; } .lobby-card a { color: inherit; text-underline-offset: 3px; }
 .lb-rules { margin: 0 0 14px; border-top: 1.5px solid var(--line); } .lb-rules .ctl-row { min-height: 50px; }
 .field { display: grid; gap: 6px; font-weight: 700; margin-bottom: 20px; }
-.field input, .share input {
+.field input, .br-ways input {
   font: inherit; font-weight: 400; color: #22304a; background: #fff; min-height: 44px;
   border: 2px solid #4f5b70; border-radius: var(--round); padding: 8px 12px; min-width: 0;
 }
 .lobby-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
-.share { display: flex; gap: 8px; margin-bottom: 14px; }
-.share input { flex: 1; }
+.share { margin-bottom: 18px; }
 .net-note { grid-column: 1 / -1; padding: 10px 14px; border: 2px solid #22304a; font-weight: 700; }
 .in-lobby .net-note { margin-bottom: 12px; }
 

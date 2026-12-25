@@ -29,11 +29,14 @@
   <script src="js/people.js"></script>
   <script src="js/count.js"></script>
   <script defer blocking="render" src="js/home.js"></script>
+  <script defer blocking="render" src="js/faces.js"></script>
 </head>
 <body>
   <header class="lk-bar">
     <h1 class="lk-brand">Table Sense</h1>
     <p class="hm-line">Learn a game by playing it, with a coach beside you.</p>
+    <ul class="fc" id="faces" aria-label="Your friends" hidden></ul>
+    <button type="button" class="lk-btn fc-join" data-join>Join a friend</button>
     <div class="lk-light" id="light"></div>
   </header>
   <main class="hm-screen" id="games"></main>
