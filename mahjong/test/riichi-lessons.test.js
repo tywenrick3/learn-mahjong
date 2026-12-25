@@ -4,7 +4,8 @@ const files = ['js/tiles.js', 'js/hand.js', 'mahjong/js/yaku.js', 'mahjong/js/sc
 const { LESSONS, yaku: Y, scoringList: S, plain } = new Function('module', `${files}; return { LESSONS, yaku, scoringList, plain };`)(undefined);
 let failures = 0, checks = 0;
 const assert = (ok, what) => { checks++; if (!ok) { failures++; console.log('FAIL:', what); } };
-const later = LESSONS.filter(l => l.later), steps = later.flatMap(l => l.steps), find = t => { const s = steps.find(x => x.title === t); if (!s) throw new Error(`no step "${t}"`); return s; };
+const better = LESSONS.findIndex(l => l.begins); // the lessons on playing better have their own test
+const later = LESSONS.slice(0, better).filter(l => l.later), steps = later.flatMap(l => l.steps), find = t => { const s = steps.find(x => x.title === t); if (!s) throw new Error(`no step "${t}"`); return s; };
 const row = (s, label) => { const r = s.rows.find(x => x.label && x.label.startsWith(label)); if (!r) throw new Error(`no row "${label}"`); return r.cards; };
 const taps = s => s.rows.find(r => r.tap).cards, less = (l, t) => { const c = l.slice(); c.splice(c.indexOf(t), 1); return c; };
 const chi = tiles => ({ type: 'chi', tiles, closed: false }), pon = tiles => ({ type: 'pon', tiles, closed: false });
@@ -13,7 +14,7 @@ const win = (hand, tile, more = {}) => Y.score({ hand: [...hand, tile], tile, se
 const ids = w => w ? w.yaku.map(y => y.id) : [];
 const right = s => s.options[s.answer];
 
-assert(later.length === 7 && LESSONS.findIndex(l => l.later) === LESSONS.length - 7, 'seven lessons, after the simple ones');
+assert(later.length === 7 && LESSONS.findIndex(l => l.later) === better - 7, 'seven lessons, after the simple ones');
 { // calls
   let s = find('Chi'); const hand = row(s, 'Part');
   const run = t => [[-2, -1], [-1, 1], [1, 2]].some(d => d.every(k => /[mps]/.test(t[0]) && hand.includes(t[0] + (Number(t[1]) + k))));

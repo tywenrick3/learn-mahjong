@@ -333,11 +333,11 @@ simulate('two humans, two computer players', [H('Ann'), B('Mei'), H('Cy'), B('Ha
     if (s.options) good = good && Boolean(s.options[s.answer] && s.why) && !s.task;
     if (s.task) {
       const all = pickings(s.rows.find(r => r.tap).cards, s.pick), right = all.filter(s.goal);
-      good = good && right.length === 1 && Boolean(s.ok) && all.every(p => s.goal(p) || (typeof s.no === 'function' ? s.no(p) : s.no));
+      good = good && right.length === (s.either || 1) && Boolean(s.ok) && all.every(p => s.goal(p) || (typeof s.no === 'function' ? s.no(p) : s.no));
     }
     if (!good) assert(false, `lesson step "${s.title}" is sound`);
   }
-  assert(steps.length > 20, `${steps.length} lesson steps: something to look at, real tiles, one right answer each, and every miss gets a reply`);
+  assert(steps.length > 20, `${steps.length} lesson steps: something to look at, real tiles, one right answer each (or as many as it says), and every miss gets a reply`);
   const handOf = s => s.rows.filter(r => !r.tap).flatMap(r => r.cards), choices = s => s.rows.find(r => r.tap).cards;
 
   let q = find('One tile away');

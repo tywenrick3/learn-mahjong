@@ -12,7 +12,9 @@
 //   draw(step, say),  shows the step on the stage. say.right(text), say.wrong(text)
 //               (offers another try) and say.hint(text) answer what was done there
 //   ready,      { title, text, links: [[label, address]] } after the last lesson
-//   further     { heading, count, ready } for the later lessons, where a game has its own words for them
+//   further     { heading, count, ready } for the later lessons, where a game has its own words for them.
+//               A later lesson with begins: { heading, count, ready } starts another group of its own
+// learn.html#more opens the first of the later lessons not done yet, and #lesson-16 opens that one
 // })
 
 const learn = {
@@ -21,9 +23,14 @@ const learn = {
     let kept = {};
     try { kept = JSON.parse(localStorage.getItem(game.key)) || {}; } catch (err) { /* start afresh */ }
     const total = game.lessons.length, extra = game.lessons.findIndex(l => l.later), basics = extra < 0 ? total : extra;
+    // The later lessons in their groups, and the one a lesson belongs to
+    const groups = game.lessons.flatMap((l, i) => i === basics || l.begins ? [{ from: i, ...(i === basics ? game.further : l.begins) }] : []).map((g, k, all) => ({ ...g, to: all[k + 1] ? all[k + 1].from : total }));
+    const groupOf = i => groups.find(g => i >= g.from && i < g.to), finished = i => { const g = groupOf(i - 1); return g && g.ready || game.ready; }; // what is said once lesson i is all that is left
     const done = new Set((Array.isArray(kept.done) ? kept.done : []).filter(i => i >= 0 && i < total));
-    let at = Number.isInteger(kept.at) && kept.at >= 0 && kept.at <= total ? kept.at : 0, step = 0, state = {}, rest = kept.rest === true && at === basics, more = game.further || {}; // rest: ready to play, with only the later lessons left
-    if (location.hash === '#more' && basics < total) { rest = false; at = game.lessons.findIndex((l, i) => l.later && !done.has(i)); if (at < 0) at = basics; } // a link straight to the later lessons
+    let at = Number.isInteger(kept.at) && kept.at >= 0 && kept.at <= total ? kept.at : 0, step = 0, state = {}, rest = kept.rest === true && groups.some(g => g.from === at); // rest: a group is finished, and the next has not been started
+    if (location.hash === '#more' && groups.length) { rest = false; at = basics; while (at < groups[0].to && done.has(at)) at++; if (at === groups[0].to) at = basics; }
+    const asked = /^#lesson-(\d+)$/.exec(location.hash);
+    if (asked && game.lessons[asked[1] - 1]) { rest = false; at = asked[1] - 1; }
     const save = () => { try { localStorage.setItem(game.key, JSON.stringify({ at, done: [...done], rest })); } catch (err) { /* off */ } };
 
     const now = () => at < total && !rest && game.lessons[at].steps[step];
@@ -48,7 +55,7 @@ const learn = {
     function panel() {
       const s = now();
       if (!s) {
-        const { title, text, links } = at === total && more.ready || game.ready;
+        const { title, text, links } = finished(at);
         $('panel').innerHTML = `<h2>${title}</h2><p>${text}</p><div class="ln-buttons">${links.map(([label, to], i) => `<a class="lk-btn ${i ? '' : 'primary'}" href="${to}">${label}</a>`).join('')}${rest ? '<button type="button" class="lk-btn" data-go="on">More lessons</button>' : ''}<a class="lk-btn" href="../">Choose another game</a></div>`;
         return;
       }
@@ -58,12 +65,12 @@ const learn = {
         return `<button type="button" data-pick="${i}" ${answered ? 'disabled' : ''} class="${mark === '✓' ? 'right' : ''}"><span>${o}</span>${mark ? `<b role="img" aria-label="${mark === '✓' ? 'Right answer' : 'Your answer'}">${mark}</b>` : ''}</button>`;
       }).join('')}</div>`;
       const word = { right: 'Yes. ', wrong: 'Not quite. ', hint: '' }[state.kind];
-      const last = step === n - 1;
-      $('panel').innerHTML = `<p class="ln-count">${at < basics ? `Lesson ${at + 1} of ${basics}` : `${more.count || 'Extra lesson'} ${at - basics + 1} of ${total - basics}`}, step ${step + 1} of ${n}</p><h2>${s.title}</h2><p>${s.text}</p>${options}
+      const last = step === n - 1, group = groupOf(at);
+      $('panel').innerHTML = `<p class="ln-count">${group ? `${group.count || 'Extra lesson'} ${at - group.from + 1} of ${group.to - group.from}` : `Lesson ${at + 1} of ${basics}`}, step ${step + 1} of ${n}</p><h2>${s.title}</h2><p>${s.text}</p>${options}
         <p class="ln-say" role="status">${state.text !== undefined ? `<strong>${word}</strong>${state.text}` : ''}</p>
         <div class="ln-buttons">${state.kind === 'wrong' && s.task ? '<button type="button" class="lk-btn primary" data-go="again">Try again</button>' : ''}
           ${at || step ? '<button type="button" class="lk-btn" data-go="back">Back</button>' : ''}
-          <button type="button" class="lk-btn ${waiting() ? '' : 'primary'}" data-go="next">${waiting() ? 'Skip' : last ? (at === total - 1 || at === basics - 1 ? 'Finish' : 'Next lesson') : 'Next'}</button>${last && !waiting() && game.lessons[at].link ? `<button type="button" class="lk-btn" data-go="link">${game.lessons[at].link[0]}</button>` : ''}</div>`;
+          <button type="button" class="lk-btn ${waiting() ? '' : 'primary'}" data-go="next">${waiting() ? 'Skip' : last ? (at === total - 1 || groups.some(g => g.from === at + 1) ? 'Finish' : 'Next lesson') : 'Next'}</button>${last && !waiting() && game.lessons[at].link ? `<button type="button" class="lk-btn" data-go="link">${game.lessons[at].link[0]}</button>` : ''}</div>`;
     }
 
     // The number of a lesson, or a tick, and its picture where it has one (js/lesson-art.js)
@@ -75,7 +82,7 @@ const learn = {
     let fresh = null; // the lesson just finished: its picture fills with colour while you look
 
     function list() {
-      $('lessons').innerHTML = game.lessons.map((l, i) => `${i === basics ? `<li class="ln-later">${more.heading || 'When you have played a few games'}</li>` : ''}<li><button type="button" data-lesson="${i}" ${i === at && !rest ? 'aria-current="step"' : ''}>${number(i)}<span>${l.title}</span></button></li>`).join('');
+      $('lessons').innerHTML = game.lessons.map((l, i) => { const g = groups.find(x => x.from === i); return `${g ? `<li class="ln-later">${g.heading || 'When you have played a few games'}</li>` : ''}<li><button type="button" data-lesson="${i}" ${i === at && !rest ? 'aria-current="step"' : ''}>${number(i)}<span>${l.title}</span></button></li>`; }).join('');
       if (fresh === null) return;
       const pic = $('lessons').querySelector(`[data-lesson="${fresh}"] .ln-pic`);
       fresh = null;
@@ -88,7 +95,7 @@ const learn = {
         const last = step === game.lessons[at].steps.length - 1;
         if (typeof counting !== 'undefined') counting.lesson(at + 1, game.lessons[at].title, last);
         if (!last) step++;
-        else { if (!done.has(at)) fresh = at; done.add(at); at++; step = 0; rest = at === basics && at < total; }
+        else { if (!done.has(at)) fresh = at; done.add(at); at++; step = 0; rest = groups.some(g => g.from === at); }
         show();
       },
       link() { const to = game.lessons[at].link[1]; go.next(); location.href = to; }, // this lesson is done

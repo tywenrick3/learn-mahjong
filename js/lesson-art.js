@@ -194,6 +194,16 @@ const lessonArt = (() => {
       [[7, 7], [20, 2], [49, 3], [61, 10], [4, 25], [62, 28]].map(([x, y]) => line(`M${x} ${y}l-2.5 7`, 'light', 2)).join('') + line('M33 6V38Q33 44 28 43', 'ink', 2) + p('M10 25Q12 7 33 7T56 25Q52 20.5 48 25Q44 20.5 40.7 25Q37 20.5 33 25Q29 20.5 25.3 25Q22 20.5 18 25Q14 20.5 10 25Z', 'sun') + p('M25.3 25Q26 12 33 7Q40 12 40.7 25Q37 20.5 33 25Q29 20.5 25.3 25Z', 'gold') + tile(46, 38, 6, 'd1', .62),
       // what a hand pays: each step is twice the last
       p('M-1 42H67V49H-1Z', 'mid') + [[12, 1], [33, 3], [54, 6]].map(([x, n]) => Array.from({ length: n }, (_, i) => box(x - 9, 36.4 - i * 6, 18, 6.6, 3.2, 'ink') + box(x - 7.9, 37.5 - i * 6, 15.8, 4.4, 2.2, 'paper') + dot(x, 39.7 - i * 6, 1.5, 'sun')).join('')).join(''),
+      // which shape is stronger: open on both sides
+      tile(24, 25, 0, 'd1', 1) + tile(42, 25, 0, 'd2', 1) + sweep('M13 36Q3 30 5 18', 5, 18, -80) + sweep('M53 36Q63 30 61 18', 61, 18, -100),
+      // too many pieces: one falls off the edge
+      p('M-1 38H45V49H-1Z', 'mid') + [6, 20, 34].map((x, i) => tile(x, 27, 0, ['d1', 'd2', 'd3'][i], .8)).join('') + tile(55, 30, 28, 'b3', .8) + sweep('M41 8Q55 5 58 14', 58, 14, 80, 'paper'),
+      // call it, or leave it: one on offer
+      tile(17, 26, -8, 'red', 1) + tile(35, 26, 2, 'red', 1) + dot(55, 14, 10.5, 'ink') + dot(55, 14, 9.2, 'gold') + write(55, 19, 14, '?'),
+      // choose what to wait for: two ways on
+      tile(15, 25, 0, 'd1', 1.05) + sweep('M28 21Q38 9 49 10', 49, 10, 5) + sweep('M28 29Q38 41 49 39', 49, 39, -5, 'paper') + tile(59, 11, 0, 'd2', .6) + tile(59, 38, 0, 'd3', .6),
+      // reading their discards: rows of tiles, and one that stands out
+      p('M-1-1H67V49H-1Z', 'mid') + dot(41, 36, 12, 'gold') + [0, 1].map(r => [0, 1, 2, 3].map(c => r && c === 2 ? '' : tile(9 + c * 16, 13 + r * 23, 0, ['d1', 'b3', 'east', 'd2', 'b3', 'd3', '', 'red'][r * 4 + c], .62)).join('')).join('') + tile(41, 36, 0, 'east', .72),
     ],
 
     cribbage: () => [
