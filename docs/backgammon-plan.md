@@ -66,7 +66,7 @@ mover travels from 24 down to 1. After a turn the position is flipped.
    into (harbour for mahjong, mountain lake for backgammon), with Learn and Play
    on each and room for the games to come.
 7. **Done. Doubling cube**, with review of double and take decisions.
-   **Built. Matches** to 3, 5 or 7 points, against the computer or a friend, with one
+   **Done. Matches** to 3, 5 or 7 points, against the computer or a friend, with one
    game without doubling when someone needs a single point. `js/cube.js` turns the
    chances of a game into the chance of winning the match, with the published
    Kazaross-XG2 table, and the coach, the computer and the review all use it for
