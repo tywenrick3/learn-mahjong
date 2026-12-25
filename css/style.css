@@ -586,3 +586,10 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
 /* very large text on a phone: names go under their winds, so that they stay in one piece */
 @media (max-width: 17em) { .seat .plate { flex-direction: column; gap: 2px; padding: 4px 0; text-align: center; } .you-top { flex-wrap: wrap; } }
 .sl-open { display: none !important; } #game-view:has(.compass.rich) .ctl .sl-open { display: flex !important; } /* the scoring list belongs to full riichi */
+
+/* reactions with friends swim just above the name of whoever sent them (js/react.js). On an upright
+   phone your own name is on the strip, so yours comes up from behind your tiles */
+.plate { --duck: swim left 112px; } .seat-right .plate { --duck: swim right 112px; } .seat-top .plate { --duck: swim mid 104px; }
+@media (max-width: 560px) { .plate, .seat-top .plate, .seat-right .plate { --duck: swim mid 92px; } .you .plate { --duck: ledge right 92px; } }
+@media (max-height: 480px) and (min-width: 561px) { .plate { --duck: swim left 76px; } .seat-right .plate { --duck: swim right 76px; } .seat-top .plate { --duck: after left 76px; } }
+@media (max-height: 700px) and (max-width: 560px) { .plate, .seat-top .plate, .seat-right .plate { --duck: swim mid 66px; } .you .plate { --duck: ledge right 80px; } }

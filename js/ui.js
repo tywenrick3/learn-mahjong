@@ -205,7 +205,7 @@ const ui = {
     const w = this.windOf(p);
     const active = engine.current === i && !engine.roundOver;
     return `<div class="seat seat-${this.posOf(i)} ${active ? 'active' : ''}">
-      <div class="plate">
+      <div class="plate" data-duck="${i}">
         <span class="wind" title="${w.name} seat">${w.symbol}<i>${w.key}</i></span>
         <span class="who"><strong>${p.name}${table.on(engine) ? `<span class="r-wind"> ${w.key}</span>` : ''}</strong>${active ? '<span class="sr">playing now</span>' : ''}<span class="pts">${Number(engine.scores[i]).toLocaleString()}</span></span>
       </div>
@@ -330,13 +330,13 @@ const ui = {
         ${this.renderSeat(engine, this.seatAt(1))}
         <div class="you ${engine.current === me && !engine.roundOver ? 'active' : ''}">
           <div class="you-top strip">
-            <div class="plate">
+            <div class="plate" data-duck="${me}">
               <span class="wind" title="${w0.name} seat">${w0.symbol}<i>${w0.key}</i></span>
               <span class="who"><strong>You</strong><span class="pts">${Number(engine.scores[me]).toLocaleString()}</span></span>
             </div>
             ${actions}
           </div>
-          <div class="hand-row strip-over">
+          <div class="hand-row strip-over" data-hand="${me}">
             <div class="hand ${drawn ? '' : ['', 'short', 'open'][handTiles.length % 3]}">${handHTML}</div>
             ${you.melds.length ? `<div class="melds">${you.melds.map(m => this.renderMeld(m)).join('')}</div>` : ''}
           </div>
@@ -344,7 +344,7 @@ const ui = {
         ${engine.roundOver ? this.renderResult(engine) : ''}
       </div>`; });
 
-    reactions.update(this.friends ? { others: mp.seats.filter(s => s.cid && s.cid !== net.id).map(s => ({ cid: s.cid, name: net.called(s.cid, s.name) })), over: engine.gameOver } : null);
+    reactions.update(this.friends ? { me, others: mp.seats.map((s, seat) => ({ ...s, seat })).filter(s => s.cid && s.cid !== net.id).map(s => ({ cid: s.cid, seat: s.seat, name: net.called(s.cid, s.name) })), over: engine.gameOver } : null);
     strip.place(focus);
     this.renderCoach(engine, { canTsumo, list, step, claim });
     strip.update({ mine: !!(myTurn || claim), friend: false, away: false, off: this.help() === 'off', coach: this.help() !== 'off', asked: !!(list ? step : claim && this.asked.step), tell: Boolean(myTurn && !step && this.greet(engine)) });

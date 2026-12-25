@@ -98,3 +98,7 @@
   .hf-year button { padding-bottom: 5px; } .hf-year svg { aspect-ratio: 100 / 84; margin-bottom: 3px; }
   .hf-year span { font-size: .72rem; }
 }
+
+/* reactions with a friend: theirs from behind the line below them, yours from behind your hand (js/react.js) */
+.hf-side { --duck: ledge right 100px; }
+.hf-side[data-duck] > .hf-taken { opacity: 1; } /* a duck may stand in front of some cards; the rest stay as they are */

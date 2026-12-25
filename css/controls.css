@@ -42,7 +42,7 @@ button.ctl-line::after { display: none; } /* it does something, and leads nowher
 .duck { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--round); }
 .rx[hidden] { display: none !important; }
 .lk-paper.rx { padding: 14px 16px 8px; }
-.rx-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rx-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
 .rx button { padding: 0; font: 400 .95rem/1.25 var(--body); color: #22304a; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
 .rx [data-react] { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 4px; min-height: 44px; } .rx [data-react] .duck { width: min(100%, 56px); } .rx [data-react] span { justify-self: center; }
 .rx [aria-disabled] { cursor: default; } .rx [aria-disabled] .duck { opacity: .5; }
@@ -68,3 +68,60 @@ button.ctl-line::after { display: none; } /* it does something, and leads nowher
 @keyframes rx-said { 0%, 100% { opacity: 0; } 4%, 95% { opacity: 1; } }
 @keyframes rx-duck { 0%, 100% { transform: translateY(52px); } 9%, 25%, 41%, 91% { transform: none; } 17%, 33% { transform: translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { .rx-said, .rx-said .duck svg > g { animation: none !important; } }
+
+/* The large ducks beside the players (js/ducks.js has the drawings, js/react.js the places).
+   Each comes up out of the water, does its own thing and goes under again */
+.lk-paper.rx:not(:has(.rx-row)) { padding-block: 4px; } .rx:not(:has(.rx-row)) .rx-hide { margin: 0; } /* the row is on the strip */
+.rx-stage { position: absolute; inset: 0 auto auto 0; }
+.rx-big { position: absolute; z-index: 4; color: var(--on-water, #22304a); pointer-events: none; }
+.rx-cut { clip-path: inset(-40% -30% 0); } .dk { display: block; width: 100%; height: auto; overflow: visible; animation: dk-up 3.4s both; }
+.rx-big.turned .rx-cut { transform: scaleX(-1); }
+.rx-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* where the name is not beside the duck, it comes along; the reaction itself is only said to a screen reader */
+.rx-big.named .rx-word { top: 0; left: 100%; width: auto; height: auto; max-width: 110px; padding: 1px 8px 2px; overflow: hidden; clip-path: none; text-overflow: ellipsis; font: 700 .9rem/1.35 var(--body); color: #22304a; background: #f5eedf; border-radius: var(--round); animation: rx-said 3.4s both; }
+.rx-big.named.turned .rx-word { left: auto; right: 100%; } .rx-big.named .rx-word span { position: absolute; clip-path: inset(50%); }
+/* over the end of a round, in a row, so the names go above */
+.rx-big.high { z-index: 11; } .rx-big.high .rx-word, .rx-big.high.turned .rx-word { inset: auto 0 100%; max-width: 100%; margin: 0 auto 4px; width: fit-content; }
+/* what a player has said or taken, while their duck is in front of it */
+[data-duck] > * { transition: opacity .2s; } [data-ducks~="0"] [data-duck="0"] > :not(:first-child), [data-ducks~="1"] [data-duck="1"] > :not(:first-child), [data-ducks~="2"] [data-duck="2"] > :not(:first-child), [data-ducks~="3"] [data-duck="3"] > :not(:first-child) { opacity: .12; }
+.dk-rings { position: absolute; top: 100%; left: -8%; width: 116%; margin-top: -4%; overflow: visible; animation: rx-said 3.4s both; }
+.dk-rings ellipse { fill: none; stroke: #d3e6e4; stroke-width: 1.6; transform-box: fill-box; transform-origin: center; animation: dk-ring 1.7s .15s 2 both; } .dk-rings .two { animation-delay: .7s; }
+.dk g[class] { transform-box: fill-box; }
+@keyframes dk-up { 0%, 100% { transform: translateY(104%); } 9% { transform: translateY(-3%); } 13%, 91% { transform: none; } }
+@keyframes dk-ring { 0% { transform: scale(.45); opacity: 0; } 25% { opacity: .9; } 100% { transform: scale(1.15); opacity: 0; } }
+@keyframes dk-show { 0%, 14% { opacity: 0; } 20%, 100% { opacity: 1; } }
+.dk-lines { animation: dk-show 3.4s both; }
+
+.rx-hello .dk-wing { transform-origin: 90% 95%; animation: dk-wave .5s .4s 5 ease-in-out both; }
+@keyframes dk-wave { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(20deg); } }
+.rx-ouch .dk-body { transform-origin: 50% 100%; animation: dk-flinch 3.4s both; }
+@keyframes dk-flinch { 0%, 11% { transform: none; } 14% { transform: translateX(-6px) rotate(-13deg); } 18% { transform: translateX(3px) rotate(5deg); } 22% { transform: translateX(-3px) rotate(-6deg); } 27%, 100% { transform: rotate(-2deg); } }
+.rx-ouch .dk-feather { animation: dk-fall 2.4s .45s both; } .rx-ouch .dk-feather.two { animation-delay: .65s; }
+@keyframes dk-fall { 0% { transform: translate(14px, 14px); opacity: 0; } 14% { transform: translate(0, -7px) rotate(-20deg); opacity: 1; } 40% { transform: translate(-6px, 3px) rotate(25deg); } 66% { transform: translate(2px, 14px) rotate(-15deg); opacity: 1; } 100% { transform: translate(-3px, 30px) rotate(20deg); opacity: 0; } }
+.rx-oops .dk { animation-name: dk-tip; }
+.rx-oops .dk-body { transform-origin: 50% 100%; animation: dk-bob .7s .5s 4 ease-in-out; }
+.rx-oops .dk-foot { transform-origin: 90% 95%; animation: dk-kick .34s .5s 7 ease-in-out; } .rx-oops .dk-foot.two { transform-origin: 10% 95%; animation-delay: .67s; }
+.rx-oops .dk-drops { transform-origin: 50% 100%; animation: dk-splash 1s .2s both; }
+@keyframes dk-tip { 0%, 100% { transform: translateY(104%); } 6% { transform: translateY(-12%) rotate(-24deg); } 13%, 91% { transform: none; } }
+@keyframes dk-bob { 50% { transform: translateY(2.5px) rotate(4deg); } }
+@keyframes dk-kick { 50% { transform: rotate(24deg); } }
+@keyframes dk-splash { 0% { transform: translateY(8px) scale(.5); opacity: 0; } 35% { transform: translateY(-24px) scale(1.15); opacity: 1; } 100% { transform: translateY(8px); opacity: 0; } }
+.rx-think .dk-head { transform-origin: 40% 100%; animation: dk-ponder 2.6s .4s ease-in-out both; }
+.rx-think .dk-dot { transform-origin: center; animation: dk-pop 2.8s .5s both; } .rx-think .dk-dot.two { animation-delay: .85s; } .rx-think .dk-dot.three { animation-delay: 1.2s; }
+@keyframes dk-ponder { 0%, 100% { transform: none; } 30%, 45% { transform: rotate(-9deg); } 70%, 85% { transform: rotate(7deg); } }
+@keyframes dk-pop { 0% { transform: scale(0); } 12% { transform: scale(1.35); } 20%, 100% { transform: none; } }
+.rx-game .dk-left { transform-origin: 40% 100%; animation: dk-bow 1.2s .5s 2 ease-in-out both; } .rx-game .dk-right { transform-origin: 60% 100%; animation: dk-bow-back 1.2s .5s 2 ease-in-out both; }
+.rx-game .dk-flower { transform-origin: center; animation: dk-pop 2.6s .45s both; }
+@keyframes dk-bow { 45%, 60% { transform: rotate(5deg); } }
+@keyframes dk-bow-back { 45%, 60% { transform: rotate(-5deg); } }
+.rx-wow .dk-body { transform-origin: 50% 100%; animation: dk-jump 3.4s both; }
+@keyframes dk-jump { 0%, 11% { transform: none; } 16% { transform: translateY(-5px) scaleY(1.07); } 22% { transform: scaleY(.95); } 27% { transform: translateY(-2.5px); } 32%, 100% { transform: none; } }
+.rx-haha .dk-body { transform-origin: 50% 100%; animation: dk-shake .26s .4s 9 ease-in-out; }
+.rx-haha .dk-head { transform-origin: 60% 100%; animation: dk-rock 1.17s .4s 2 ease-in-out; }
+.rx-haha .dk-jaw { transform-origin: 0 0; animation: dk-jaw .26s .4s 9 ease-in-out; }
+.rx-haha .dk-tear { animation: dk-tear .9s .7s 2 both; }
+@keyframes dk-shake { 50% { transform: translateY(2px); } }
+@keyframes dk-rock { 50% { transform: rotate(-12deg); } }
+@keyframes dk-jaw { 50% { transform: rotate(16deg); } }
+@keyframes dk-tear { 0% { transform: none; opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(-7px, 15px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rx-big *, .rx-big .dk g[class] { animation: none !important; } .dk-rings .two { opacity: .4; } }

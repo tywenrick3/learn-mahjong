@@ -123,3 +123,6 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
   .bg-side { grid-column: 2; }
 }
 @media (max-height: 840px) and (min-width: 601px) { .bg-main { padding-top: 0; } }
+
+/* reactions with a friend come up from behind the top of the board, theirs with the name (js/react.js) */
+.lane.p0 { --duck: ledge right 112px; } .lane.p1 { --duck: ledge left 112px named; }

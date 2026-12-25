@@ -43,4 +43,13 @@
   .has-strip .strip.talking.mine .prompt:not(:has(.lk-btn)) { visibility: hidden; height: 0; }
   .has-strip .strip .also { display: none; } .has-strip .strip .brief { display: inline; }
   .strip #coach .said { display: block; } .strip #coach .said .lk-btn { margin-top: 8px; } .strip #coach-more { display: none; }
+
+  /* choosing a duck, where they come up beside the players: a row of them in place of the words */
+  .strip > .rx-row { display: none; }
+  .strip.ducking > .rx-row { flex: 1 1 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: -3px 36px -4px -4px; }
+  .strip.ducking > :not(.rx-row, .strip-shut) { display: none !important; }
+  .strip.ducking .strip-shut { display: grid; top: 11px; }
+  .strip > .rx-row [data-react] { display: grid; justify-items: center; min-height: 51px; align-content: center; padding: 0; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+  .strip > .rx-row .duck { width: min(100%, 50px); } .strip > .rx-row [aria-disabled] .duck { opacity: .5; }
+  .strip > .rx-row span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }

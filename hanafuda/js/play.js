@@ -53,13 +53,13 @@ const hanafuda = {
     if (this.held !== null && !v.hands[me].includes(this.held)) this.held = null;
     const fits = pick || (this.held !== null ? hana.matches(v.field, this.held) : []);
     const taken = seat => ['b', 'a', 'r', 'p'].map(k => [k, v.taken[seat].filter(c => hana.kind(c) === k)]).filter(([, l]) => l.length).map(([k, l]) => `<div class="${k}">${l.map(c => draw.card(c)).join('')}</div>`).join('');
-    const side = (seat, name) => `<div class="hf-side"><div class="hf-who">${name}<b>${v.scores[seat]}</b>${v.koi[seat] ? '<small>said koi-koi</small>' : v.best[seat] ? `<small>${points(v.best[seat])} so far</small>` : seat === v.dealer ? '<small>went first</small>' : '<small>&nbsp;</small>'}${seat === them ? `<div class="hf-back" data-place="them">${v.hands[them].map(() => draw.card(null)).join('')}</div>` : ''}</div><div class="hf-taken" data-place="taken${seat}">${taken(seat)}</div></div>`;
+    const side = (seat, name) => `<div class="hf-side" data-duck="${seat}"><div class="hf-who">${name}<b>${v.scores[seat]}</b>${v.koi[seat] ? '<small>said koi-koi</small>' : v.best[seat] ? `<small>${points(v.best[seat])} so far</small>` : seat === v.dealer ? '<small>went first</small>' : '<small>&nbsp;</small>'}${seat === them ? `<div class="hf-back" data-place="them">${v.hands[them].map(() => draw.card(null)).join('')}</div>` : ''}</div><div class="hf-taken" data-place="taken${seat}">${taken(seat)}</div></div>`;
     const canPlay = v.phase === 'play' && mine, shows = v.phase === 'dealt' && hana.dealt(v.hands[me]), won = shows ? shows.cards : [];
     return `${side(them, ui.label())}
-      <div class="hf-mid"><div class="hf-deck ${v.left > 8 ? 'deep' : ''}" data-place="deck">${v.left ? draw.card(null) : ''}<div>${v.left} left</div><div class="hf-round">Round ${v.round} of ${v.rounds}, ${draw.MONTHS[v.round - 1]}</div></div>
+      <div class="hf-mid" data-dock="${them}"><div class="hf-deck ${v.left > 8 ? 'deep' : ''}" data-place="deck">${v.left ? draw.card(null) : ''}<div>${v.left} left</div><div class="hf-round">Round ${v.round} of ${v.rounds}, ${draw.MONTHS[v.round - 1]}</div></div>
         <div class="hf-field">${v.field.map(c => draw.card(c, { tap: fits.includes(c), more: `${fits.includes(c) ? 'match' : ''} ${ui.told.includes(c) ? 'told' : ''}` })).join('')}</div></div>
       ${side(me, 'You')}
-      <div class="row mid hf-hand" data-place="me">${v.hands[me].map(c => draw.card(c, { tap: true, off: mine && !canPlay && !won.includes(c), more: `${this.held === c ? 'up' : ''} ${ui.told.includes(c) || won.includes(c) ? 'told' : ''}` })).join('')}</div>`;
+      <div class="row mid hf-hand" data-place="me" data-hand="${me}">${v.hands[me].map(c => draw.card(c, { tap: true, off: mine && !canPlay && !won.includes(c), more: `${this.held === c ? 'up' : ''} ${ui.told.includes(c) || won.includes(c) ? 'told' : ''}` })).join('')}</div>`;
   },
   drawEnd(v, ui) {
     // as tall as the table was, so that the page does not jump

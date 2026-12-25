@@ -670,7 +670,7 @@ const ui = {
   off() { return !this.table && !this.hold && $('help').value === 'off'; },
   renderCoach() {
     $('coach').hidden = this.off() && !(this.advice && this.advice.news);
-    reactions.update(!this.table || this.hold ? null : { others: [{ cid: friends.other().cid, name: friends.name() }], over: this.game.phase === 'over' });
+    reactions.update(!this.table || this.hold ? null : { me: 0, others: [{ cid: friends.other().cid, seat: 1, name: friends.name() }], over: this.game.phase === 'over' });
     if (this.table || this.hold) { $('coach').innerHTML = friends.panel(); return; }
     if (this.off()) { $('coach').innerHTML = $('coach').hidden ? '' : `<h2>${this.advice.title}</h2><p>${this.advice.text}</p>`; return; }
     const g = this.game, done = g.phase === 'over', a = this.advice;

@@ -12,7 +12,7 @@ const draw = (() => {
   // Cards that move closer together when there are many. Two rows if the screen is narrow
   function hand(cards, seat, one) {
     const half = cards.length > 12 ? Math.ceil(cards.length / 2) : cards.length, row = l => `<div class="dk-row">${l.map(c => `<div class="dk-slot">${one(c)}</div>`).join('')}</div>`;
-    return `<div class="dk-hand ${cards.length > 12 ? 'many' : ''}" data-place="seat${seat}">${row(cards.slice(0, half))}${half < cards.length ? row(cards.slice(half)) : ''}</div>`;
+    return `<div class="dk-hand ${cards.length > 12 ? 'many' : ''}" data-place="seat${seat}" data-duck="${seat}" data-hand="${seat}">${row(cards.slice(0, half))}${half < cards.length ? row(cards.slice(half)) : ''}</div>`;
   }
   const pip = s => `<svg class="dk-suit" viewBox="-14 -14 28 28" role="img" aria-label="${SUIT_NAMES[s]}"><path d="${SUITS[s]}" fill="${hue(s * 13)}"/></svg>`;
   // The deck, with the trump card showing from under it

@@ -111,7 +111,7 @@ const board = (() => {
   function draw(t) {
     const pos = t.position, hole = `M18 24H${barX - BARW / 2 - 2}V656H18ZM${barX + BARW / 2 + 2} 24H954V656H${barX + BARW / 2 + 2}ZM962 24H1010V656H962Z`;
     // a wooden frame around the water, with its front edge just below the picture's own box
-    let s = `<rect x="4" y="10" width="1012" height="684" rx="8" style="fill:var(--edge)"/><path d="M10 0H1010Q1016 0 1016 6V674Q1016 680 1010 680H10Q4 680 4 674V6Q4 0 10 0Z" style="fill:var(--wood)"/><path d="${hole}" style="fill:var(--deep1)"/><path d="${hole.replaceAll('656', '30')}" style="fill:var(--below)"/>`;
+    let s = `<rect x="4" y="10" width="1012" height="684" rx="8" style="fill:var(--edge)"/><path d="M10 0H1010Q1016 0 1016 6V674Q1016 680 1010 680H10Q4 680 4 674V6Q4 0 10 0Z" style="fill:var(--wood)" data-dock="0 1"/><path d="${hole}" style="fill:var(--deep1)"/><path d="${hole.replaceAll('656', '30')}" style="fill:var(--below)"/>`;
     for (let p = 1; p <= 24; p++) {
       const up = p > 12, x = pointX(p);
       s += `<path d="M7 0H${PW - 7}L${PW / 2} ${PH}Z" transform="translate(${x} ${up ? TOP : H - TOP})${up ? '' : ' scale(1 -1)'}" style="fill:var(--p${p % 2 + 1})"/>

@@ -75,7 +75,7 @@ const game = {
     };
     const others = v.hands.map((h, i) => (me + i) % n).slice(1).map(seat => {
       const many = v.hands[seat].length, out = v.out.includes(seat), side = v.teams && durak.together(v, seat, me) ? 'partner' : '', does = v.phase === 'over' ? (v.fool === seat && !v.teams ? 'the fool' : '') : out ? '' : seat === v.attacker ? 'attacks' : seat === v.defender ? (v.phase === 'taking' ? 'takes' : 'defends') : '';
-      return `<div class="dk-seat ${out ? 'out' : ''}"><div class="dk-them" data-place="seat${seat}">${theirs(seat)}</div><p><b>${n > 2 ? who(v, seat) : ui.label()}</b> ${out && n > 2 ? 'Out' : many === 1 ? '1 card' : `${many} cards`}</p>${n > 2 ? `<p class="dk-does">${[side, does].filter(Boolean).join(', ')}</p>` : ''}</div>`;
+      return `<div data-duck="${seat}" class="dk-seat ${out ? 'out' : ''}"><div class="dk-them" data-place="seat${seat}" data-hand="${seat}">${theirs(seat)}</div><p><b>${n > 2 ? who(v, seat) : ui.label()}</b> ${out && n > 2 ? 'Out' : many === 1 ? '1 card' : `${many} cards`}</p>${n > 2 ? `<p class="dk-does">${[side, does].filter(Boolean).join(', ')}</p>` : ''}</div>`;
     });
     return `<div class="dk-top ${n > 2 ? 'several' : ''}">${others.join('')}</div>
       <div class="dk-mid">${draw.deck(v.left, v.trump)}${draw.attack(v.table)}${draw.gone(v.gone)}</div>

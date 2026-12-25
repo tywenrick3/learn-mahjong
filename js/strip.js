@@ -19,6 +19,7 @@ const strip = (() => {
   const ask = button('lk-btn strip-ask', ''), label = document.createElement('span'), shut = button('strip-shut', '');
   ask.append(heron.badge, label);
   const ducks = () => (typeof reactions === 'undefined' ? null : reactions), quick = () => Boolean(ducks() && ducks().on()); // with friends (react.js)
+  const slim = () => quick() && !knocked; // only the ducks are needed here: they take the place of the words, and the strip stays as high as it was
   ask.setAttribute('aria-controls', 'coach');
   shut.setAttribute('aria-label', 'Close the coach');
   shut.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>';
@@ -38,11 +39,14 @@ const strip = (() => {
 
   // Put the coach where it belongs. The table may just have been redrawn, and the strip with it.
   function place(focus = document.activeElement) {
-    const row = $('.strip'), used = phone.matches && !now.away && row;
-    if (used) { if (coach.parentElement !== row) { row.append(coach, shut, ask); if (ducks()) { coach.after(ducks().tray); ask.prepend(ducks().badge); } } }
-    else if (coach.previousSibling !== home) { home.after(coach); if (ducks()) coach.after(ducks().tray); ask.remove(); shut.remove(); }
+    const row = $('.strip'), used = phone.matches && !now.away && row, d = ducks(), few = used && slim();
+    if (used && !few) { if (coach.parentElement !== row) { row.append(coach); if (d) coach.after(d.tray); } }
+    else if (coach.previousSibling !== home) { home.after(coach); if (d) coach.after(d.tray); }
+    if (used) { if (ask.parentElement !== row) { row.append(shut, ask); if (d) ask.prepend(d.badge); } }
+    else if (ask.isConnected) { ask.remove(); shut.remove(); }
+    if (few) { if (d.row.parentElement !== row) row.append(d.row); } else if (d && d.row.parentElement !== d.tray) d.tray.prepend(d.row);
     document.body.classList.toggle('has-strip', !!used);
-    if (focus && focus !== document.activeElement && focus.isConnected && (focus === ask || focus === shut || coach.contains(focus) || (ducks() && ducks().tray.contains(focus)))) focus.focus({ preventScroll: true });
+    if (focus && focus !== document.activeElement && focus.isConnected && (focus === ask || focus === shut || coach.contains(focus) || (d && (d.tray.contains(focus) || d.row.contains(focus))))) focus.focus({ preventScroll: true });
     return used;
   }
 
@@ -67,7 +71,8 @@ const strip = (() => {
     if (!row) { slid = 0; return; }
     const b = question(), said = comment();
     if (open && said) read = words(said);
-    row.classList.toggle('talking', !!open);
+    row.classList.toggle('talking', !!open && !slim());
+    row.classList.toggle('ducking', !!open && slim());
     row.classList.toggle('mine', !!now.mine);
     label.textContent = said && !open ? `${said.matches('.verdict') ? `${said.textContent} ` : ''}Comment`
       : b && open && b.dataset.do === 'askCube' || b && open && further(b) ? b.textContent.trim()
@@ -76,13 +81,13 @@ const strip = (() => {
     if (quick()) label.textContent = ducks().resting ? 'Sent' : 'React';
     ask.hidden = (coach.hidden && !quick()) || (open && !b);
     ask.setAttribute('aria-expanded', !!open);
-    if (now.mine || open) requestAnimationFrame(slide); // never while a card is in the air
+    if (now.mine && !(open && slim()) || open && !slim()) requestAnimationFrame(slide); // never while a card is in the air
   }
 
   // Slide the page so that what is above the strip clears it, and back when it can
   function slide() {
     const row = $('.strip');
-    if (!row || !row.contains(coach)) return;
+    if (!row || !row.contains(ask) || (slim() && !now.mine)) return; // the row of ducks is no taller than the strip
     const most = document.documentElement.scrollHeight - document.documentElement.clientHeight; // the page is shorter once the strip has closed
     const above = $('.strip-over') || row.previousElementSibling, top = above.getBoundingClientRect().bottom;
     const over = Math.ceil(top + row.offsetHeight - document.documentElement.clientHeight), by = over > 0 ? over : slid && Math.abs(scrollY - Math.min(left, most)) < 3 ? -Math.min(slid, -over) : 0;

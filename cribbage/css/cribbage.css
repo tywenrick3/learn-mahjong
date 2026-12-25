@@ -100,3 +100,7 @@
 .hs-story .row.hand { --card: min(54px, calc((100vw - 64px) / 5)); --gap: 6px; flex-wrap: nowrap; } .hs-story .row.hand .card:last-child { margin-left: 8px; }
 @media (min-width: 1040px) { .hs-story .row.hand { --card: 47px; } }
 .hs-story .cb-board { width: min(100%, 360px); margin: 0; } .hs-story .cb-board .hole { r: 4px; } .hs-story .cb-board .pin { r: 9.5px; } .hs-story .cb-board .peg { stroke-width: 3; } .hs-story .cb-board .peg path { transform: scale(.82); } .hs-story .cb-board .front { stroke-width: 4; } .hs-story .cb-board .front .pin { r: 11.5px; } .hs-story .cb-board .front path { transform: none; }
+
+/* reactions with a friend come up from behind the peg board, each on the side of its name (js/react.js) */
+.cb-who { --duck: ledge left 108px; } .cb-who span + span { --duck: ledge right 108px; }
+@media (max-height: 480px) and (min-width: 561px) { .cb-who span { --duck: swim left 84px; } .cb-who span + span { --duck: swim right 84px; } }

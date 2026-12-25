@@ -26,6 +26,7 @@ const sfx = (() => {
     cardturn: { game: 'cards', name: 'Turn over a card', options: one('Paper, then the table', 'over', 3) },
     cardtake: { game: 'cards', name: 'Take cards', options: one('Card on a table, twice', 'two', 3) },
     peg: { game: 'cards', name: 'Move a peg', options: one('Wooden tap', 'wood', 4) },
+    duck: { game: 'friends', name: 'Reactions', options: { hello: { name: 'Hello', clips: 2 }, ouch: { name: 'Ouch', clips: 2 }, oops: { name: 'Oops', clips: 2 }, think: { name: 'Thinking', clips: 2 }, game: { name: 'Good game', clips: 1 }, wow: { name: 'Wow', clips: 2 }, haha: { name: 'Laughing', clips: 2 } } },
     win: { name: 'You win', options: one('Wooden bars', 'bars', 1) },
     lose: { name: 'You lose', options: one('Wooden bars', 'bars', 1) },
   };
@@ -123,6 +124,17 @@ const sfx = (() => {
     thrown = null;
   }
 
+  // Sounds that only some tables need (the ducks): from now on they are kept ready too
+  function prepare(action) {
+    for (const [pick, o] of Object.entries(ACTIONS[action].options)) {
+      if (everything.some(([a, p]) => a === action && p === pick)) continue;
+      everything.push([action, pick]);
+      if (!prefs.on) continue;
+      for (let i = 0; i < o.clips; i++) file(fileFor(action, pick, i)).catch(() => {});
+      load(action, pick).catch(() => {});
+    }
+  }
+
   // The Sound box: turning it on plays a sample, so you know that it works
   function box(el, sample) {
     el.checked = prefs.on;
@@ -133,7 +145,7 @@ const sfx = (() => {
     });
   }
 
-  return { box, ACTIONS, SUGGESTED, prefs, save, wake, load, play, lasts, hush, fileFor };
+  return { box, ACTIONS, SUGGESTED, prefs, save, wake, load, prepare, play, lasts, hush, fileFor };
 })();
 
 if (typeof module !== 'undefined') module.exports = sfx;
