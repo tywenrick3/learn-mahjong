@@ -117,7 +117,7 @@ const ui = {
     if (action.type === 'discard' && table.aiming) action.riichi = true;
     if (table.on(this.state || {}) ? action !== 'pass' : action.type === 'discard') this.said = this.review(action);
     else if (action === 'next') this.said = null;
-    if (this.remote) { this.remote(action); if (action.type === 'discard') { lake.stir(); counting.joined(mp.code); } return true; }
+    if (this.remote) { table.aiming = false; this.remote(action); if (action.type === 'discard') { lake.stir(); counting.joined(mp.code); } return true; }
     const ok = this.engine ? this.engine.act(this.seat, action) : false;
     if (!ok) this.said = before;
     else if (action.type === 'discard') lake.stir();
@@ -302,7 +302,7 @@ const ui = {
     } else if (myTurn) {
       actions = `<div class="prompt"><span class="prompt-text">Your turn. <span class="also">Tap a tile to discard it, or flick it away.</span><span class="brief">Discard a tile.</span></span></div>`;
     } else if (c) {
-      const deciding = Object.keys(c.offers).filter(q => !(q in c.answers)).map(q => engine.players[q].name);
+      const deciding = rich ? ['Somebody'] : Object.keys(c.offers).filter(q => !(q in c.answers)).map(q => engine.players[q].name);
       actions = `<div class="prompt waiting"><span class="prompt-text">${deciding.join(' and ')} ${deciding.length > 1 ? 'are' : 'is'} deciding whether to take that discard…</span></div>`;
     } else if (!engine.roundOver) {
       actions = `<div class="prompt waiting"><span class="prompt-text">${engine.players[engine.current].name} is playing…</span></div>`;

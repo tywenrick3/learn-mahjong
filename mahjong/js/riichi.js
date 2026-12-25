@@ -419,7 +419,7 @@ const riichiRules = (() => {
       return { ...v, rules: 'riichi', winds: this.winds, red: this.red, wind: this.wind, next: this.next, bet: this.players.map((p, i) => Boolean(p.riichi) && this.declaring !== i), repeats: this.repeats, sticks: this.sticks, dora: this.dora(), signs: this.dead.signs.slice(0, this.dead.shown), kans: this.kans(),
         winners: this.winners, drawn: this.drawn, changes: this.changes, spare: this.spare, afterKan: this.afterKan, options: this.options(this.current),
         players: this.players.map((p, i) => ({ ...v.players[i], thrown: [...p.thrown], passed: [...p.passed], riichi: p.riichi, turned: p.turned, ippatsu: p.ippatsu, missed: p.missed,
-          waits: over || p.hand.length % 3 !== 1 ? [] : this.waitsOf(p), furiten: !over && p.hand.length % 3 === 1 && this.furiten(p) })) };
+          waits: over || p.hand.length % 3 !== 1 ? [] : this.waitsOf(p), furiten: !over && p.hand.length % 3 === 1 && Boolean(this.furiten(p)) })) };
     }
 
     // ---- computer players ----

@@ -11,6 +11,42 @@ const table = {
   along: v => (v.wind * 4 + v.dealer + 1 - (v.roundOver ? 0 : v.wallLeft / 70)) / v.rounds,
   dora: (v, t) => t && v.dora.includes(plain(t)) ? ['dora'] : [],
 
+  // ---- with friends ----
+  // What one seat may see of the table: v is a copy, made to be sent. Nothing may be left in it that
+  // tells what the others hold: not their tiles, what they wait for, nor who could take a discard
+  shown(v, seat) {
+    const open = q => q === seat || (v.roundOver && (v.winners.some(w => w.idx === q) || Boolean(v.drawn && v.drawn.near.includes(q))));
+    v.players.forEach((p, q) => {
+      if (!open(q)) p.hand = p.hand.map(() => null);
+      if (q !== seat) Object.assign(p, { waits: [], furiten: false, missed: '' });
+    });
+    if (v.current !== seat) { v.options = { tsumo: false, noPattern: false, riichi: [], kan: [], barred: [] }; v.drawnTile = null; }
+    if (v.claim) {
+      const { tile, from, rob, offers, answers } = v.claim;
+      v.claim = { tile, from, rob, offers: seat in offers ? { [seat]: offers[seat] } : {}, answers: seat in answers ? { [seat]: answers[seat] } : {} };
+    }
+    return v;
+  },
+  // The table came from another browser, and most of it is written into the page: is every part of it what
+  // it should be? The parts the simple game has too are checked in js/lobby.js
+  sound(v, me) {
+    const whole = (n, from = 0, to = 1e7) => Number.isInteger(n) && n >= from && n <= to, seat = i => whole(i, 0, 3), flag = b => typeof b === 'boolean', word = s => typeof s === 'string' && s.length < 80;
+    const list = (l, ok, most) => Array.isArray(l) && l.length <= most && l.every(ok), tiles = (l, most = 14) => list(l, isTileId, most), four = (l, ok) => list(l, ok, 4) && l.length === 4;
+    const pattern = y => word(y.name) && word(y.ja) && whole(y.han, 0, 60), offer = o => flag(o.ron) && flag(o.pon) && flag(o.kan) && list(o.chi, c => tiles(c, 2) && c.length === 2, 6);
+    const win = w => seat(w.idx) && isTileId(w.tile) && (w.type === 'tsumo' ? w.from === null : w.type === 'ron' && seat(w.from)) && list(w.yaku, pattern, 20) && list(w.bonus, pattern, 3) && tiles(w.under, 5)
+      && list(w.fuList, f => word(f[0]) && whole(f[1], 0, 99), 12) && whole(w.han, 0, 99) && whole(w.fu, 0, 200) && whole(w.points) && whole(w.sticks, 0, 999) && word(w.limit) && (w.fed === null || seat(w.fed)) && tiles(v.players[w.idx].hand);
+    const meld = m => ['chi', 'pon', 'kan'].includes(m.type) && tiles(m.tiles, 4) && m.tiles.length === (m.type === 'kan' ? 4 : 3) && whole(m.taken, -1, 3) && flag(m.closed);
+    return four(v.players, p => list(p.melds, meld, 4) && list(p.hand, () => true, 14) && whole(p.riichi, 0, 2) && whole(p.turned, -1, 60) && flag(p.furiten) && ['', 'pass', 'pattern'].includes(p.missed) && tiles(p.waits, 13) && tiles(p.thrown, 60) && list(p.passed, isTileId, 200))
+      && [1, 2].includes(v.winds) && v.rounds === v.winds * 4 && whole(v.wind, 0, v.winds - 1) && seat(v.dealer) && whole(v.repeats, 0, 9999) && whole(v.sticks, 0, 9999) && whole(v.wallLeft, 0, 136) && whole(v.roundNum, 1, 1e5)
+      && ['draw', 'discard', 'claim', 'over'].includes(v.phase) && flag(v.roundOver) && (v.phase === 'over') === v.roundOver && flag(v.gameOver)
+      && tiles(v.dora, 5) && v.dora.length > 0 && tiles(v.signs, 5) && four(v.bet, flag) && four(v.changes, n => whole(n, -1e7))
+      && flag(v.options.tsumo) && flag(v.options.noPattern) && tiles(v.options.riichi) && tiles(v.options.kan) && tiles(v.options.barred)
+      && (!v.claim || !(me in v.claim.offers) || offer(v.claim.offers[me])) && (!v.claim || [null, 'added', 'closed'].includes(v.claim.rob))
+      && list(v.winners, win, 3) && (!v.winner || win(v.winner)) && Boolean(v.winner) === v.winners.length > 0
+      && (!v.drawn || list(v.drawn.near, i => seat(i) && tiles(v.players[i].hand), 4)) && (!v.roundOver || v.winners.length > 0 || Boolean(v.drawn))
+      && (!v.next || (seat(v.next[0]) && seat(v.next[1]) && whole(v.next[2], 0, 9999))) && (!v.spare || (whole(v.spare.n, 1, 9999) && list(v.spare.to, seat, 4) && v.spare.to.length > 0));
+  },
+
   // ---- the middle ----
   compass(v) {
     const sticks = v.players.map((p, i) => v.bet[i] ? `<i class="stick stick-${ui.posOf(i)}"></i>` : '').join('');

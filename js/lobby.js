@@ -32,7 +32,11 @@ const kept = {
   keepName(name) { this.write(() => localStorage, 'ts-name', name); try { localStorage.setItem('mj-name', name); } catch (err) { /* off */ } },
 };
 
+// The rules of a table: { full (full riichi), winds (its length), red (red fives) }. A friend's browser may have sent them
+const cleanRules = r => ({ full: Boolean(r && r.full === true), winds: r && r.winds === 2 ? 2 : 1, red: !(r && r.red === false) });
+
 const mp = {
+  rules: null,      // of the table you share, once known
   mode: 'menu',     // 'menu' (nothing yet) | 'join' | 'lobby' | 'playing' | 'solo'
   code: null,
   seats: [],        // [{ name, cid, away }], cid null = computer player
@@ -57,6 +61,7 @@ const mp = {
         e.preventDefault();
         if (this.mode === 'join') this.join();
       });
+      this.el.addEventListener('change', e => { if (e.target.dataset.rule) this.setRule(e.target); });
       const { code, saved } = net.table('ts-mahjong-table');
       if (saved) { this.code = code; this.join(cleanName(saved.name) || 'Player'); return; } // back after a reload, or from another page
       if (code) {
@@ -132,16 +137,18 @@ const mp = {
     // The other game may have been left half way: then you carry on with that one
     const waiting = () => { const { full } = this.chosen(); return full === now ? null : full ? kept.riichi() : kept.solo(); };
     const lost = () => { const other = waiting(); return other ? { text: `You left ${other.rules === 'riichi' ? 'a game of full riichi' : 'a simple game'} in ${where(other)}.`, yes: 'Carry on' } : { text: begun && this.chosen().full === now ? `You are in ${where(v)}. This game will be lost.` : '' }; };
-    const got = await newgame.ask({ many: true, name: kept.name(), named: Boolean(net.account && net.account()), lost, withFriends: () => this.chosen().full ? ' With friends you play the simple game for now.' : '' });
+    const got = await newgame.ask({ many: true, name: kept.name(), named: Boolean(net.account && net.account()), lost, withFriends: () => ' You choose the rules there.' });
     if (!got) return;
     if (!got.friend) { const back = Boolean(waiting()); kept.keepPrefs(this.chosen()); return this.solo(!back); }
+    const rules = this.chosen(); // they go to the table with you, and what you play alone stays as it was
     this.choices();
     if (got.name) kept.keepName(cleanName(got.name) || 'Player');
     ui.putAway(); // your own game is kept for later
-    this.create();
+    this.create(rules);
   },
 
-  create() {
+  create(rules = kept.prefs()) {
+    this.rules = cleanRules(rules);
     this.linked = false;
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     this.code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => letters[b % letters.length]).join('');
@@ -153,7 +160,7 @@ const mp = {
     this.name = name;
     const table = kept.table();
     const was = table && table.code === this.code ? table.host : null;
-    if (!table || table.code !== this.code) kept.keepTable({ code: this.code, name });
+    if (!table || table.code !== this.code) kept.keepTable({ code: this.code, name, rules: this.rules });
     this.mode = 'lobby';
     this.seats = [];
     this.started = false;
@@ -213,7 +220,7 @@ const mp = {
     const hostHere = net.peers.includes(net.host);
     if (hostHere && this.needHello) {
       this.needHello = false;
-      net.send(net.host, { type: 'hello', name: this.name });
+      net.send(net.host, { type: 'hello', name: this.name, riichi: true });
     }
     this.closed = this.closed && !hostHere;
     this.setNote(this.closed ? 'The host closed the table, so this game has ended.' : hostHere ? this.awayNote() : 'The host is away. The game waits until they come back.');
@@ -225,9 +232,11 @@ const mp = {
   becomeHost() {
     this.hosting = true;
     const table = kept.table();
-    if (table && table.code === this.code && table.game && MahjongEngine.usable(table.game) && Array.isArray(table.seats) && table.seats.length === 4) {
+    this.rules = cleanRules(table && table.code === this.code && table.rules || this.rules);
+    if (table && table.code === this.code && table.game && (table.game.rules === 'riichi' ? RiichiEngine : MahjongEngine).usable(table.game) && Array.isArray(table.seats) && table.seats.length === 4) {
       // back at our own table: everyone keeps their seat, and the computer minds the empty ones
       this.seats = table.seats.map((s, i) => ({ name: cleanName(s.name) || 'Player', cid: i ? s.cid : net.id, away: Boolean(i && s.cid && !net.peers.includes(s.cid)) }));
+      this.rules = cleanRules({ full: table.game.rules === 'riichi', winds: table.game.winds, red: table.game.red });
       net.send(null, { type: 'who' });
       this.run(table.game);
       return;
@@ -261,8 +270,20 @@ const mp = {
     net.send(null, {
       type: 'lobby',
       started: this.started,
+      rules: this.rules,
       seats: this.seats.map(s => ({ name: s.name, cid: s.cid, away: s.away })),
     });
+  },
+
+  // The host chooses, until the game starts
+  setRule(el) {
+    if (!this.hosting || this.started) return;
+    this.rules = cleanRules({ ...this.rules, [el.dataset.rule]: { full: el.value === 'full', winds: Number(el.value), red: el.checked }[el.dataset.rule] });
+    kept.keepTable({ ...kept.table(), rules: this.rules });
+    this.tellLobby();
+    this.render();
+    const now = this.el.querySelector(`[data-rule="${el.dataset.rule}"]`);
+    if (now) now.focus({ preventScroll: true });
   },
 
   start() {
@@ -274,13 +295,15 @@ const mp = {
     this.started = true;
     this.mode = 'playing';
     this.tellLobby();
+    this.seats.forEach(s => this.tellOld(s));
     net.friends('over');
     this.showTable(true);
     ui.startGame({
       rounds: ROUNDS,
+      riichi: this.rules.full ? { winds: this.rules.winds, red: this.rules.red } : null,
       saved,
       keep: engine => { kept.keepTable({ code: this.code, name: this.name, seats: this.seats, game: engine }); this.count(engine, 'friend', this.code); },
-      seats: this.seats.map(s => ({ name: s.name, human: !!s.cid && !s.away })),
+      seats: this.seats.map(s => ({ name: s.name, human: this.plays(s) })),
       claimTimeoutMs: CLAIM_SECONDS * 1000,
       readyMs: READY_SECONDS * 1000,
       onState: view => this.eachGuest((cid, i) => net.send(cid, { type: 'state', view: this.viewFor(view, i) })),
@@ -291,6 +314,10 @@ const mp = {
     });
   },
 
+  tellOld(s) { if (s.cid && s.old && this.rules.full) net.send(s.cid, { type: 'log', text: 'This page is too old for full riichi. Reload it to play.' }); },
+  // The computer plays for whoever is away, or has a page too old for full riichi, until they are back
+  plays(s) { return Boolean(s.cid && !s.away && !(s.old && this.rules.full)); },
+
   // Every other person currently sitting at the table.
   eachGuest(fn) {
     this.seats.forEach((s, i) => { if (s.cid && s.cid !== net.id && !s.away) fn(s.cid, i); });
@@ -300,6 +327,7 @@ const mp = {
   // called sets, and the winner's hand once the round is over.
   viewFor(view, seat) {
     const v = JSON.parse(JSON.stringify(view));
+    if (v.rules === 'riichi') return table.shown(v, seat);
     v.players.forEach((p, q) => {
       const shown = q === seat || (v.roundOver && v.winner && v.winner.idx === q);
       if (!shown) p.hand = p.hand.map(() => null);
@@ -321,22 +349,31 @@ const mp = {
       s.cid = from;
       s.away = false;
       s.name = cleanName(data.name) || 'Guest';
+      s.old = data.riichi !== true; // their page is from before friends could play full riichi
       this.tellLobby();
-      if (this.started) ui.engine.setHuman(i, true, s.name); // this also sends everyone the table
+      if (this.started) { this.tellOld(s); ui.engine.setHuman(i, this.plays(s), s.name); } // this also sends everyone the table
       this.render();
     } else if (data.type === 'act' && this.started) {
       const i = this.seats.findIndex(s => s.cid === from && !s.away);
-      const a = data.action;
-      const ok = typeof a === 'string' || (a && a.type === 'discard' && typeof a.tile === 'string');
-      if (i > 0 && ok) ui.engine.act(i, a);
+      const a = this.cleanAct(data.action);
+      if (i > 0 && a) ui.engine.act(i, a);
     }
+  },
+
+  // A move from another browser, with nothing in it but what a move has. Whether it is allowed is for the engine
+  cleanAct(a) {
+    if (typeof a === 'string') return ['tsumo', 'ron', 'pon', 'kan', 'pass', 'next'].includes(a) ? a : null;
+    if (!a || typeof a !== 'object') return null;
+    if (a.type === 'chi') return Array.isArray(a.tiles) && a.tiles.length === 2 && a.tiles.every(isTileId) ? { type: 'chi', tiles: [...a.tiles] } : null;
+    if (!isTileId(a.tile)) return null;
+    return a.type === 'discard' ? { type: 'discard', tile: a.tile, riichi: a.riichi === true } : a.type === 'kan' ? { type: 'kan', tile: a.tile } : null;
   },
 
   // ---- guest side ----
   guestMessage(from, data) {
     if (from !== net.host) return; // only the host tells us about the table
     if (data.type === 'who') {
-      net.send(net.host, { type: 'hello', name: this.name });
+      net.send(net.host, { type: 'hello', name: this.name, riichi: true });
     } else if (data.type === 'closed') {
       this.closed = true;
       this.setNote('The host closed the table, so this game has ended.');
@@ -345,6 +382,7 @@ const mp = {
     } else if (data.type === 'lobby' && Array.isArray(data.seats)) {
       this.seats = data.seats.slice(0, 4).map(s => ({ name: cleanName(s.name) || 'Player', cid: s.cid, away: !!s.away }));
       this.started = !!data.started;
+      this.rules = cleanRules(data.rules);
       const mine = this.seats.findIndex(s => s.cid === net.id);
       if (mine >= 0) kept.keepTable({ code: this.code, name: this.name, host: from }); // the game is theirs to keep
       if (this.started && mine >= 0) {
@@ -370,18 +408,18 @@ const mp = {
   // The table picture comes from another browser: check it before drawing it.
   validView(v) {
     try {
-      const tiles = arr => Array.isArray(arr) && arr.every(isTileId);
+      if (v && v.rules !== undefined && !(v.rules === 'riichi' && table.sound(v, ui.seat))) return false; // what full riichi adds
+      const seat = i => [0, 1, 2, 3].includes(i), tiles = arr => Array.isArray(arr) && arr.length < 60 && arr.every(isTileId);
       const hidden = arr => Array.isArray(arr) && arr.every(t => t === null || isTileId(t)); // other hands arrive blanked
       const tileOrNull = t => t === null || t === undefined || isTileId(t);
-      // Shared tables play the simple game. What full riichi adds is not checked here, so such a table is refused
-      return v && v.rules === undefined && Array.isArray(v.players) && v.players.length === 4 &&
+      return v && Array.isArray(v.players) && v.players.length === 4 &&
         v.players.every(p => hidden(p.hand) && tiles(p.discards) && 'ESWN'.includes(p.seatWind) && p.seatWind.length === 1 &&
           Array.isArray(p.melds) && p.melds.every(m => tiles(m.tiles))) &&
-        Array.isArray(v.scores) && v.scores.length === 4 &&
-        [0, 1, 2, 3].includes(v.current) && tileOrNull(v.drawnTile) &&
-        (!v.lastDiscard || isTileId(v.lastDiscard.tile)) &&
-        (!v.claim || (isTileId(v.claim.tile) && v.claim.offers && v.claim.answers && [0, 1, 2, 3].includes(v.claim.from))) &&
-        (!v.winner || ([0, 1, 2, 3].includes(v.winner.idx) && tileOrNull(v.winner.tile) && Array.isArray(v.winner.yaku)));
+        tiles(v.players[ui.seat].hand) && Array.isArray(v.scores) && v.scores.length === 4 && v.scores.every(Number.isFinite) &&
+        seat(v.current) && tileOrNull(v.drawnTile) &&
+        (!v.lastDiscard || (isTileId(v.lastDiscard.tile) && seat(v.lastDiscard.from))) &&
+        (!v.claim || (isTileId(v.claim.tile) && [v.claim.offers, v.claim.answers].every(o => o && typeof o === 'object') && seat(v.claim.from))) &&
+        (!v.winner || (seat(v.winner.idx) && tileOrNull(v.winner.tile) && (v.winner.type !== 'ron' || seat(v.winner.from)) && Array.isArray(v.winner.yaku)));
     } catch (err) { return false; }
   },
 
@@ -412,6 +450,16 @@ const mp = {
     return `<div class="lb-table">${card}${seats && `<ul class="lb-seats" aria-label="Seats">${seats}</ul>`}</div>`;
   },
 
+  // What you will play: the host chooses, and everyone else reads it
+  rulesHTML() {
+    const r = cleanRules(this.rules), old = this.hosting && r.full ? this.seats.filter(s => s.cid && s.old && s.cid !== net.id).map(s => esc(s.name)) : [];
+    const learn = r.full ? ' <a href="learn.html#more" target="_blank" rel="noopener">Lessons on full riichi</a>' : '';
+    if (!this.hosting) return `<p class="hint">You will play ${r.full ? `full riichi, ${r.winds * 4} rounds or more, ${r.red ? 'with' : 'without'} red fives` : `the simple game, ${ROUNDS} rounds`}.${learn}</p>`;
+    const row = (label, rule, options, now) => `<label class="ctl-row">${label} <select data-rule="${rule}">${options.map(([v, t]) => `<option value="${v}"${v === now ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    return `<div class="lb-rules">${row('Rules', 'full', [['simple', 'Simple'], ['full', 'Full riichi']], r.full ? 'full' : 'simple')}${r.full ? row('Length', 'winds', [[1, '4 rounds or more'], [2, '8 rounds or more']], r.winds)
+      + `<label class="ctl-row">Red fives <input type="checkbox" data-rule="red"${r.red ? ' checked' : ''}></label>` : ''}</div>${learn ? `<p class="hint">${learn}</p>` : ''}${old.length ? `<p class="hint"><strong>Ask ${old.join(' and ')} to reload the page first.</strong> Theirs is too old for full riichi.</p>` : ''}`;
+  },
+
   render() {
     if (!this.el) return;
     let html;
@@ -435,12 +483,14 @@ const mp = {
              <div data-friends></div>
              <div class="share"><input readonly value="${esc(this.link())}" aria-label="Link to this table" onfocus="this.select()">
                <button type="button" class="lk-btn" data-mp="copy">Copy link</button></div>
+             ${this.rulesHTML()}
              <p class="hint">The game runs in this tab, so keep it open and in front while you play.</p>
              <div class="lobby-actions">
                <button type="button" class="lk-btn primary" data-mp="start">Start the game</button>
                <button type="button" class="lk-btn" data-mp="leave">Close the table</button>
              </div>`
           : `<p class="hint">${this.started ? 'A round is in progress.' : `Waiting for ${esc(hostSeat ? hostSeat.name : 'the host')} to start the game.`}</p>
+             ${this.rulesHTML()}
              <div class="lobby-actions"><button type="button" class="lk-btn" data-mp="leave">Leave the table</button></div>`;
       html = this.around(`<div class="lobby-card lk-paper"><h1>Table ${this.code}</h1>${body}</div>`);
     } else {

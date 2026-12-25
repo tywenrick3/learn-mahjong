@@ -367,7 +367,8 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
 @keyframes lb-sit { from { opacity: 0; } } @keyframes lb-tile { from { transform: translateY(-14px); opacity: 0; } }
 .lobby-card h1 { font: 700 2rem/1.15 var(--head); margin-bottom: 8px; }
 .lobby-card p { margin-bottom: 18px; }
-.lobby-card .hint { font-size: .95rem; margin-bottom: 12px; }
+.lobby-card .hint { font-size: .95rem; margin-bottom: 12px; } .lobby-card a { color: inherit; text-underline-offset: 3px; }
+.lb-rules { margin: 0 0 14px; border-top: 1.5px solid var(--line); } .lb-rules .ctl-row { min-height: 50px; }
 .field { display: grid; gap: 6px; font-weight: 700; margin-bottom: 20px; }
 .field input, .share input {
   font: inherit; font-weight: 400; color: #22304a; background: #fff; min-height: 44px;
