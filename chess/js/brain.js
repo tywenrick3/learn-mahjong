@@ -3,7 +3,6 @@
 
 const brain = {
   FULL: { nodes: 220000, lines: 3 },   // what the coach goes by
-  QUICK: { nodes: 5000, lines: 4 },    // for a computer player that does not see far
   worker: null,
   waiting: new Map(),
   looks: new Map(),
@@ -25,7 +24,7 @@ const brain = {
       this.worker = null;
     };
   },
-  // v needs only from and moves. Options are FULL or QUICK.
+  // v needs only from and moves. Options are FULL, or what a level looks at (coach.js).
   look(v, options = this.FULL) {
     const key = `${options.nodes} ${v.from} ${v.moves.join(' ')}`;
     if (!this.looks.has(key)) {

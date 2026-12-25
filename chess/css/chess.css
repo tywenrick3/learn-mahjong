@@ -101,3 +101,8 @@
 .hs-story .ch-mini text { display: none; }
 .hs-story .ch-lone { flex: none; width: 42px; } .hs-story .row:has(.ch-lone:nth-child(5)) { flex-wrap: nowrap; } .hs-story .row:has(:nth-child(5)) .ch-lone { flex: 0 1 58px; min-width: 0; } .hs-story .ch-lone svg { display: block; width: 100%; }
 @media (max-height: 560px) and (max-width: 600px) { .ch-who > span:not(.ch-taken) { display: none; } }
+
+/* what the chosen level is like, under the choice */
+.ch-level { flex-wrap: wrap; row-gap: 0; padding-top: 5px; }
+.ch-level select { flex: 0 1 min(206px, 65%) !important; }
+.ch-level small { flex: 0 0 100%; padding: 3px 0 9px; font-size: .92rem; line-height: 1.35; }

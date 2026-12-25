@@ -13,7 +13,7 @@ const chessGame = {
 
   coach: {
     async choose(v) {
-      const level = $('level').value, look = level === 'first' ? null : await brain.look(v, level === 'strong' ? brain.FULL : brain.QUICK).catch(() => null);
+      const level = $('level').value, look = level === 'first' ? null : await brain.look(v, coach.LEVELS[level].look || brain.FULL).catch(() => null);
       return coach.choose(v, level, look);
     },
   },
@@ -192,3 +192,6 @@ document.addEventListener('pointerdown', () => { sfx.wake().then(() => Promise.a
 carry(chessGame.hand);
 draw.arrows(s => { chessGame.spot = s; });
 shell.start(chessGame);
+const note = () => { $('levelNote').textContent = coach.LEVELS[$('level').value].note; };
+$('level').addEventListener('change', note);
+note();

@@ -172,7 +172,18 @@ const coach = (() => {
 
   // sight: what the level misses. alone: how often it plays the beginner's move rather than the search's.
   // slack: how much worse than the best its other choices may be, in hundredths of a pawn
-  const LEVELS = { first: { sight: 0, alone: 1 }, easy: { sight: .45, alone: .93, slack: 80 }, steady: { sight: .6, alone: .75, slack: 60 }, hard: { sight: .85, alone: .35, slack: 40 }, strong: { alone: 0, slack: 12 } };
+  // look: how far it looks, see search.js; without one it looks as far as the coach does
+  // note: what the page says about it. The numbers were measured against Maia, see docs/chess-plan.md
+  const NEAR = { nodes: 5000, lines: 4 }, rated = n => `Plays like someone rated about ${n} in rapid games on Lichess.`;
+  const LEVELS = {
+    first: { sight: 0, alone: 1, note: 'For your very first games. It misses a lot.' },
+    easy: { sight: .45, alone: .93, slack: 80, look: NEAR, note: 'For beginners. It still misses things.' },
+    steady: { sight: .6, alone: .75, slack: 60, look: NEAR, note: rated(1250) },
+    hard: { sight: .85, alone: .35, slack: 40, look: NEAR, note: rated(1550) },
+    harder: { alone: 0, slack: 12, look: NEAR, note: rated(1850) },
+    expert: { alone: 0, slack: 12, look: { nodes: 15000, lines: 3 }, note: rated(2150) },
+    strong: { alone: 0, slack: 12, note: 'Stronger than most club players. It rarely gives anything away.' },
+  };
   function choose(v, level = 'first', look = null, random = Math.random) {
     const l = LEVELS[level] || LEVELS.first;
     if (!look || !look.best.length || random() < l.alone) { const m = novice(v, l.sight, random); return m && { type: 'move', m }; }
