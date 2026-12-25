@@ -123,6 +123,22 @@ const lessonArt = (() => {
       plank + p('M8 9H41V42H8Z', 'back') + net(11, 8, 9, { left: 8, bottom: 42 }) + line('M8 0V42H66', 'ink', 2) + stones(5.7, [[8, 9], [19, 9], [30, 9], [41, 20], [41, 31], [41, 42], [41, 9]]),
       // the end of the game: whose is whose
       box(0, 0, 33, 48, 0, 'dark') + box(33, 0, 33, 48, 0, 'wood') + line('M5 4V48M16 4V48M50 4V48M61 4V48M0 4H66M0 14H66M0 24H66M0 34H66M0 44H66', 'edge', 1) + stones(5.2, [4, 14, 24, 34, 44].map(y => [27.5, y]), [4, 14, 24, 34, 44].map(y => [38.5, y])) + [14, 24, 34].map(y => box(8, y - 2.5, 5, 5, .5, 'ink') + box(52, y - 3.5, 7, 7, 1, 'ink') + box(53, y - 2.5, 5, 5, .5, 'paper')).join(''),
+      // chasing a stone: white runs down the steps to the edge
+      plank + net(11, 0, 2) + stones(5.2, [[11, 13], [22, 2], [33, 2], [22, 24], [44, 13], [33, 35], [55, 24]], [[22, 13], [33, 13], [33, 24], [44, 24], [44, 35]]) + dot(55, 35, 4, 'sun'),
+      // catching without touching: the net
+      plank + net(13, 7, 11) + stones(6.3, [[20, 24], [33, 11], [46, 11], [20, 37], [46, 37]], [[33, 24]]) + line('M46 28A9 9 0 1 0 46.1 28Z', 'sun', 2.4),
+      // eyes that are not real: one whole, one crossed out
+      plank + net(11, 0, 2) + stones(5.2, [[0, 13], [11, 13], [22, 13], [0, 24], [22, 24], [22, 35], [11, 35], [0, 35], [33, 13], [44, 35], [55, 35], [55, 24], [55, 13]], [[44, 13]]) + dot(11, 24, 3, 'sun') + line('M29 20L37 28M37 20L29 28', 'sun', 2.8) + checker(44, 24, 5.2),
+      // shapes that live and die: the point that holds five together
+      plank + net(11, 0, 2) + stones(5.2, [[22, 2], [33, 2], [44, 2], [11, 13], [22, 13], [44, 13], [55, 13], [11, 24], [55, 24], [11, 35], [22, 35], [44, 35], [55, 35], [22, 46], [33, 46], [44, 46]]) + [[33, 13], [22, 24], [44, 24], [33, 35]].map(([x, y]) => dot(x, y, 2, 'edge')).join('') + dot(33, 24, 4, 'sun'),
+      // races: two groups side by side, counted down
+      plank + net(12, 9, 0) + stones(5.7, [12, 24, 36].map(y => [33, y]), [12, 24, 36].map(y => [21, y])) + [12, 24, 36].map(y => dot(9, y, 2.8, 'ink') + dot(45, y, 2.8, 'sun')).join(''),
+      // the first ten moves: a wide board with little on it
+      plank + net(8, 1, 0) + stones(3.9, [[33, 24], [49, 32], [25, 8]], [[17, 16], [17, 32]]) + line('M25 1.5A6.5 6.5 0 1 0 25.1 1.5Z', 'sun', 2),
+      // which move matters most: three points, one the biggest
+      plank + net(12, 9, 0) + stones(5.7, [[9, 36], [21, 36]], [[9, 12], [57, 36]]) + dot(21, 12, 2.4, 'sun') + dot(33, 36, 2.4, 'sun') + dot(45, 18, 8.5, 'sun') + dot(45, 18, 4.6, 'gold'),
+      // is it really over: the gap in the wall
+      box(0, 0, 30, 48, 0, 'dark') + box(30, 0, 36, 48, 0, 'wood') + net(11, 8, 2) + stones(5.2, [[30, 2], [30, 13], [30, 35], [30, 46]], [2, 13, 24, 35, 46].map(y => [41, y])) + line('M30 18.5A5.5 5.5 0 1 0 30.1 18.5Z', 'sun', 2.4),
     ],
 
     mahjong: () => [

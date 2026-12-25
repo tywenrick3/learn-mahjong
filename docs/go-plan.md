@@ -26,7 +26,7 @@ Not known yet: other phones, Firefox; how the 5.6 MB network does on the positio
 - `go/js/kata.js` and `kata-worker.js`: KataGo, 200 visits a question, answers remembered.
 - `go/js/coach.js`: nudge, answer, comments after a move, and the levels. "First games" is the simple beginner; Easy and Steady swap 70% and 35% of KataGo's moves for the beginner's.
 - The board, counting, taking moves back, "Show who holds what", and a friend's table through the shared shell.
-- Learn: 8 lessons, 29 steps (`go/js/lessons.js`, played by `stage.js`). `go/test/lessons.test.js` proves the answers with the rules; KataGo agreed on the border lesson.
+- Learn: 16 lessons, 62 steps (`go/js/lessons.js`, played by `stage.js`), eight of them for after the first games. `go/test/lessons.test.js` proves the answers with the rules; `go/test/lesson-choices.test.mjs` asks KataGo about the ones that are a matter of judgement.
 - Without shared memory the game still works against the beginner, without a coach.
 - KataGo slows to a crawl in a background tab, because browsers hold those back. Test it in front.
 - History (`go/history.html`): 10 short pieces, with the sources listed at the foot. The board drawing makes its pictures.
