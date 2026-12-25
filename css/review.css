@@ -145,6 +145,28 @@ a.rv-done { display: none; }
   .rv-crib :is(.cb-spot .cb-stack, .cb-pile) { --card: 40px; } .rv-crib .rv-two button { min-height: 68px; }
 }
 
+/* hanafuda: small cards stand for a choice, and what the last turn moved has a ring */
+.hf-tag { display: inline-flex; gap: 3px; vertical-align: middle; } .hf-tag .card { --card: 28px; border-width: 1px; border-radius: 2px; } .rv-hf .hf-tag svg { display: block; width: 100%; height: 100%; }
+.rv-hf #table .card.just { outline: 3px solid var(--on-water); outline-offset: 0; z-index: 1; } .rv-hf .hf-taken .card.just { outline-width: 2px; }
+.rv-hf .hf-look button.card { cursor: default; } .rv-hf .hf-look button.card:not(.up):hover { transform: none; }
+.rv-hf .rv-bars + p { margin-top: 0; } .rv-hf .rv-worst .cost { white-space: nowrap; }
+@media (min-width: 981px) and (min-height: 481px) { .rv-hf #graph { height: clamp(64px, 100svh - 690px, 170px); } } /* the buttons stay on the screen */
+@media (max-width: 980px) and (min-height: 481px) {
+  .rv-hf #table { --card: 60px; padding: 8px 14px 12px; }
+  .rv-hf .hf-side { min-height: 58px; } .rv-hf .hf-taken { --card: 34px; min-height: 56px; } .rv-hf .hf-mid { margin: 4px 0; padding: 8px 0; }
+  .rv-hf .hf-field { --card: 52px; }
+}
+@media (max-width: 600px) and (min-height: 481px) {
+  .rv-hf #table { --card: min(40px, calc((100vw - 28px - 7 * 4px) / 8)); padding: 4px 14px 8px; } .rv-hf .hf-back { display: none; } /* it says nothing */
+  .rv-hf .hf-side { min-height: 42px; } .rv-hf .hf-taken { --card: 23px; min-height: 40px; }
+  .rv-hf .hf-mid { grid-template-columns: 34px minmax(0, 1fr); margin: 2px 0; padding: 5px 0; gap: 8px; }
+  .rv-hf .hf-deck { display: block; line-height: 1.2; } .rv-hf .hf-deck .card { margin: 0 auto 4px; } .rv-hf .hf-round { display: none; } /* the words below the table say which it is */
+  .rv-hf .hf-field { --card: min(36px, calc((100vw - 70px - 7 * 6px) / 8)); gap: 8px 6px; }
+  .rv-hf .hf-hand { padding-top: 14px; min-height: calc(var(--card) * 1.6 + 14px); } .rv-hf .hf-hand .card.up { transform: translateY(-9px); }
+  .rv-hf .hf-end { min-height: 278px; } .rv-hf .rv-two .hf-tag .card { --card: 22px; }
+}
+@media (max-width: 420px) { body:not(.rv-empty):has(.rv-hf) .lk-brand { font-size: 1.2rem; } }
+
 /* the marks beside the names of moves, and the card about a whole game (js/gamecard.js) */
 .gc-mark { flex: none; width: 24px; height: 24px; } .rv-top .gc-mark { display: inline-block; vertical-align: -4px; margin-right: 8px; }
 .gc-card { margin: -20px -20px 18px; border-bottom: 2px solid var(--line); } .gc-card figcaption { padding: 14px 20px 18px; } .gc-card h2 { margin: 0 0 4px; }

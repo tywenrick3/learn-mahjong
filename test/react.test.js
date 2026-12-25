@@ -141,7 +141,7 @@ for (const g of ['mahjong', 'backgammon', 'cribbage', 'hanafuda', 'go', 'chess',
 }
 // Every game says where its players are, and where the ducks come up
 const marked = { mahjong: ['js/ui.js', 'js/ui.js', 'css/style.css'], backgammon: ['backgammon/index.html', 'backgammon/js/board.js', 'backgammon/css/board.css'], cribbage: ['cribbage/js/talk.js', 'cribbage/js/draw.js', 'cribbage/css/cribbage.css'],
-  hanafuda: ['hanafuda/js/play.js', 'hanafuda/js/play.js', 'hanafuda/css/hanafuda.css'], go: ['go/js/play.js', 'go/js/draw.js'], chess: ['chess/js/play.js', 'chess/js/play.js'], durak: ['durak/js/play.js', 'durak/js/draw.js', 'durak/css/durak.css'] };
+  hanafuda: ['hanafuda/js/talk.js', 'hanafuda/js/talk.js', 'hanafuda/css/hanafuda.css'], go: ['go/js/play.js', 'go/js/draw.js'], chess: ['chess/js/play.js', 'chess/js/play.js'], durak: ['durak/js/play.js', 'durak/js/draw.js', 'durak/css/durak.css'] };
 for (const [g, [who, dock, css]] of Object.entries(marked)) assert(/data-duck="/.test(read(who)) && /data-(dock|hand)\b/.test(read(dock)) && (!css || /--duck: (ledge|swim)/.test(read(css))), `${g} has a place for them`);
 console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

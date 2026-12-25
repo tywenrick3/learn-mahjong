@@ -13,7 +13,7 @@ pays(H.RIBBONS.filter(c => !H.BLUES.includes(c)).slice(1, 6), 1, 'five ribbons')
   const four = [4, 5, 6, 7, 8, 12, 16, 20], pairs = [0, 1, 4, 5, 8, 9, 12, 13], other = [24, 28, 32, 36, 40, 44, 45, 25];
   assert(H.dealt(four).kind === 'month' && H.dealt(four).cards.join() === '4,5,6,7' && H.dealt([...pairs].reverse()).kind === 'pairs' && H.dealt(other) === null, 'all four of a month, or four pairs, and nothing else');
   assert(H.dealt([0, 1, 2, 3, 4, 5, 8, 9]).kind === 'month' && H.dealt([0, 1, 2, 4, 5, 6, 8, 9]) === null && H.dealt(pairs.slice(0, 6)) === null && H.dealt(Array(8).fill(null)) === null, 'four alike and two pairs is one hand, threes are none, and only a full hand counts');
-  const nothing = () => {}, table = (hands, { round = 1, rounds = 6 } = {}) => Object.assign(H.start(Math.random, 0, { rounds }), { hands, round, phase: 'dealt', result: null });
+  const nothing = () => {}, table = (hands, { round = 1, rounds = 6 } = {}) => Object.assign(H.start(Math.random, 0, { rounds }), { hands, round, phase: 'dealt', result: null, log: undefined }); // made up, so there is nothing to look back at
   for (const [seat, hands] of [[0, [four, other]], [1, [other, pairs]], [null, [[0, 1, 2, 3, 24, 28, 32, 36], [4, 5, 8, 9, 12, 13, 16, 17]]]]) for (const round of [1, 6]) {
     const s = table(hands, { round }), said = [];
     assert(H.waiting(s).join() === (seat === null ? '0,1' : `${seat}`), 'whoever holds it shows it');

@@ -1,6 +1,6 @@
 # Hanafuda: truer and deeper
 
-A plan from 2026-12-24. Step 1 went live on 2026-12-24.
+A plan from 2026-12-24. Step 1 went live on 2026-12-24, step 2 on 2026-12-25.
 
 ## Where it stands
 
@@ -75,6 +75,8 @@ How often these matter, from 2,860 games the computer played against itself (17,
 - Checked at phone, tablet and desktop widths. The longer names must not widen the list on a phone.
 
 ## Step 2: looking back at a game
+
+**Done.** Built 2026-12-25. As planned, with a list of every time you had a set and stopped or played on. The coach's grades were checked against 12 times the thinking: none of the choices it called best was a mistake, in 474 choices.
 
 The same page as cribbage has: the ridge, every turn, the costly choices and another try at them.
 

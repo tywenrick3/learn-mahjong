@@ -53,10 +53,11 @@ const hana = (() => {
     Object.assign(s, { phase: 'play', hands: [sort(d.slice(0, 8)), sort(d.slice(8, 16))], field: d.slice(16, 24), deck: d.slice(24), taken: [[], []],
       turn: s.dealer, pending: null, koi: [0, 0], best: [0, 0], result: null, ready: [false, false] });
     if (s.hands.some(dealt)) s.phase = 'dealt'; // whoever holds it shows it, and nobody plays
+    if (s.log) s.log.push({ dealer: s.dealer, hands: s.hands.map(h => [...h]), field: [...s.field], deck: [...s.deck], acts: [] });
     s.round++;
   }
   function start(random, dealer = random() < .5 ? 0 : 1, { rounds = ROUNDS, viewing = true } = {}) {
-    const s = { scores: [0, 0], dealer, round: 0, rounds: LENGTHS.includes(rounds) ? rounds : ROUNDS, viewing: Boolean(viewing), winner: null };
+    const s = { scores: [0, 0], dealer, round: 0, rounds: LENGTHS.includes(rounds) ? rounds : ROUNDS, viewing: Boolean(viewing), winner: null, log: [] }; // log: every round, for looking back at the game
     deal(s, random);
     return s;
   }
@@ -109,8 +110,20 @@ const hana = (() => {
     emit({ type: 'end', seat, points });
   }
 
+  // How a choice is written in the log, and read back: a card with what it takes, what a turned card
+  // takes, or a word. Whose choice it was follows from the round
+  const brief = (s, a) => a.type === 'play' ? (matches(s.field, a.card).length === 2 ? [a.card, a.take] : [a.card]) : a.type === 'pick' ? a.take : a.type;
+  const full = x => Array.isArray(x) ? { type: 'play', card: x[0], take: x[1] } : typeof x === 'number' ? { type: 'pick', take: x } : { type: x };
+
   function act(s, seat, a, emit, random = Math.random) {
     if (!a || typeof a !== 'object') return false;
+    const now = a.type !== 'ready' && s.log && s.log[s.log.length - 1]; // a game begun before games were kept has no log
+    if (now) now.acts.push(brief(s, a));
+    const done = perform(s, seat, a, emit, random);
+    if (now && !done) now.acts.pop();
+    return done;
+  }
+  function perform(s, seat, a, emit, random) {
     if (a.type === 'play' && s.phase === 'play' && s.turn === seat && s.hands[seat].includes(a.card)) {
       const options = matches(s.field, a.card);
       if (options.length === 2 && !options.includes(a.take)) return false;
@@ -154,8 +167,15 @@ const hana = (() => {
   const waiting = s => s.phase === 'over' ? [] : s.phase === 'round' ? [0, 1].filter(i => !s.ready[i]) : s.phase === 'dealt' ? [0, 1].filter(i => dealt(s.hands[i])) : [s.turn];
 
   function view(s, seat) {
-    const { deck, hands, ...rest } = s, open = s.phase === 'round' || s.phase === 'over';
-    return JSON.parse(JSON.stringify({ ...rest, me: seat, hands: hands.map((h, i) => i === seat || open ? h : h.map(() => null)), left: deck.length, waiting: waiting(s) }));
+    const { deck, hands, log, ...rest } = s, open = s.phase === 'round' || s.phase === 'over';
+    return JSON.parse(JSON.stringify({ ...rest, me: seat, hands: hands.map((h, i) => i === seat || open ? h : h.map(() => null)), left: deck.length, waiting: waiting(s), ...(s.phase === 'over' && log && { log }) }));
+  }
+  // Is this a list of rounds, as kept in the log?
+  function logged(log) {
+    const card = c => Number.isInteger(c) && c >= 0 && c < 48, cards = (l, n) => Array.isArray(l) && l.length === n && l.every(card);
+    const choice = x => card(x) || ['stop', 'koi', 'show'].includes(x) || (Array.isArray(x) && (x.length === 1 || x.length === 2) && x.every(card));
+    return Array.isArray(log) && LENGTHS.includes(log.length) && log.every(r => r && (r.dealer === 0 || r.dealer === 1) && Array.isArray(r.hands) && r.hands.length === 2 && r.hands.every(h => cards(h, 8))
+      && cards(r.field, 8) && cards(r.deck, 24) && new Set([...r.hands.flat(), ...r.field, ...r.deck]).size === 48 && Array.isArray(r.acts) && r.acts.length > 0 && r.acts.length < 60 && r.acts.every(choice));
   }
   function check(v) {
     const card = c => Number.isInteger(c) && c >= 0 && c < 48, seat = x => x === 0 || x === 1, num = x => Number.isInteger(x) && x >= 0 && x < 5000;
@@ -165,13 +185,13 @@ const hana = (() => {
       return LENGTHS.includes(v.rounds) && (v.viewing === undefined || typeof v.viewing === 'boolean') && ['dealt', 'play', 'pick', 'call', 'round', 'over'].includes(v.phase) && [v.me, v.dealer, v.turn].every(seat) && [v.round, v.rounds, v.left].every(num)
         && two(v.scores, num) && two(v.koi, num) && two(v.best, num) && two(v.hands, h => cards(h, true)) && cards(v.hands[v.me]) && cards(v.field) && two(v.taken, t => cards(t))
         && two(v.ready, x => typeof x === 'boolean') && (v.winner === null || seat(v.winner)) && Array.isArray(v.waiting) && v.waiting.every(seat)
-        && (v.phase !== 'pick' || (v.pending && card(v.pending.card) && cards(v.pending.options))) && (!['round', 'over'].includes(v.phase) || v.result)
+        && (v.phase !== 'pick' || (v.pending && card(v.pending.card) && cards(v.pending.options))) && (!['round', 'over'].includes(v.phase) || v.result) && (v.log === undefined || logged(v.log))
         && (!v.result || ((v.result.seat === null || seat(v.result.seat)) && num(v.result.points) && num(v.result.base) && Array.isArray(v.result.items) && v.result.items.length < 12
           && v.result.items.every(won) && (v.result.dealt === undefined || two(v.result.dealt, i => i === null || won(i)))));
     } catch (err) { return false; }
   }
 
-  return { ROUNDS, LENGTHS, DEALT, month, kind, viewing, dealt, sets, total, payout, matches, start, act, view, waiting, check, ALL, BRIGHTS, DRY, ANIMALS, RIBBONS, PLAINS, TRIO, POEMS, BLUES, RAIN, CUP, MOON, CURTAIN,
+  return { ROUNDS, LENGTHS, DEALT, month, kind, viewing, dealt, sets, total, payout, matches, start, act, full, view, waiting, check, logged, ALL, BRIGHTS, DRY, ANIMALS, RIBBONS, PLAINS, TRIO, POEMS, BLUES, RAIN, CUP, MOON, CURTAIN,
     over: s => s.phase === 'over', winner: s => s.winner };
 })();
 

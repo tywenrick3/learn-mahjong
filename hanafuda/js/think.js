@@ -187,7 +187,22 @@ const think = (() => {
     return [...list, ...out].map(({ a, sum, pts, n }) => ({ a, score: n ? sum / n : 1, points: n ? pts / n : 0 })).sort((x, y) => y.score - x.score || y.points - x.points);
   }
 
-  return { rate, choices, chance, DEALS, table: { quick, lay, after, pack, plays_on } };
+  // The chance of winning for someone who sees both hands, but not the order of the deck. A review draws
+  // it (analysis.js). s is the whole table. A player with a choice to make makes the better one
+  function outlook(s, me, ways = 150) {
+    const lead = s.scores[me] - s.scores[1 - me], rounds = s.rounds - s.round, random = generator(77);
+    if (s.phase === 'over' || s.phase === 'round') return chance(lead, rounds);
+    const base = pack(s), rest = [...s.deck], list = s.phase === 'play' ? [null] : choices({ ...s, me: s.turn }), sums = list.map(() => 0);
+    for (let d = 0; d < ways; d++) {
+      for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+      base.deck = rest;
+      const seed = Math.floor(random() * 2147483645) + 1;
+      list.forEach((a, k) => { const t = copy(base), p = a ? make(t, s.turn, a, s, generator(seed)) : finish(t, generator(seed)); sums[k] += chance(lead + (me ? -p : p), rounds); });
+    }
+    return (s.turn === me ? Math.max(...sums) : Math.min(...sums)) / ways;
+  }
+
+  return { rate, choices, chance, outlook, DEALS, table: { quick, lay, after, pack, plays_on } };
 })();
 
 if (typeof module !== 'undefined') module.exports = think;
