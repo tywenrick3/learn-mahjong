@@ -16,16 +16,19 @@
   const clean = name => [...String(name || '').replace(/[<>&"'`]/g, '').trim()].slice(0, 16).join('') || 'Friend';
   const whole = n => Number.isSafeInteger(n) && n >= 0;
   const flickOf = f => f && [f.x, f.y].every(v => Number.isFinite(v) && Math.abs(v) < 20000) ? { x: Math.round(f.x), y: Math.round(f.y) } : null;
+  const alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const PATIENCE = 4000; // how long to wait for the keeper's dice before asking for the table again
 
   class Table {
     // net: js/net.js, already given a code. keep(packed): save it for a reload.
-    // cubed: a new table plays with the doubling cube. Only whoever opens it decides that.
-    constructor({ net, name, view, random = Math.random, keep = () => {}, saved = null, cubed = false }) {
+    // cubed: a new table plays with the doubling cube. match: the points a match goes to, or 0
+    // for single games. Only whoever opens the table decides these.
+    constructor({ net, name, view, random = Math.random, keep = () => {}, saved = null, cubed = false, match = 0 }) {
       Object.assign(this, { net, view, random, keep });
       this.name = clean(name);
       this.cubed = Boolean(cubed);
-      this.t = saved && Table.read(saved, random); // { id, n, seats, cubed, game, opening, again, score }
+      this.match = Game.newMatch(match) ? match : 0;
+      this.t = saved && Table.read(saved, random); // { id, n, seats, cubed, match, game, opening, again, score }
       this.knock = null;    // someone who asks for the place of a player who dropped out: { cid, name }
       this.knocking = false; // we are the one asking
       this.full = false;    // both places are taken by other people
@@ -65,7 +68,7 @@
 
     roster() {
       this.down = false;
-      if (!this.t && this.net.isHost()) this.set({ id: this.newId(), n: 0, seats: [{ cid: this.net.id, name: this.name }, null], cubed: this.cubed, game: null, opening: false, again: [false, false], score: [0, 0] });
+      if (!this.t && this.net.isHost()) this.set({ id: this.newId(), n: 0, seats: [{ cid: this.net.id, name: this.name }, null], cubed: this.cubed, match: this.match, game: null, opening: false, again: [false, false], score: [0, 0] });
       if (this.knock && (!this.net.peers.includes(this.knock.cid) || (this.here(0) && this.here(1)))) this.answer(false);
       const left = this.net.peers.length < this.peers;
       this.peers = this.net.peers.length;
@@ -82,8 +85,8 @@
     save() { this.keep(this.pack()); }
 
     pack() {
-      const { id, n, seats, cubed, game, opening, again, score } = this.t;
-      return { id, n, seats, cubed, opening, again, score, game: game && game.pack() };
+      const { id, n, seats, cubed, match, game, opening, again, score } = this.t;
+      return { id, n, seats, cubed, ...(match && { match }), opening, again, score, game: game && game.pack() };
     }
 
     // The other browser's table: check all of it before using it.
@@ -93,10 +96,11 @@
       const game = d.game ? Game.unpack(d.game, { random }) : null;
       if ((d.game && !game) || !seats.some(Boolean)) return null;
       const cubed = d.cubed === true;
-      if (game && game.cubed !== cubed) return null;
+      const match = Game.newMatch(d.match) ? d.match : 0;
+      if (game && (game.cubed !== cubed || (game.match ? game.match.to : 0) !== match)) return null;
       const score = [0, 1].map(i => (Array.isArray(d.score) && whole(d.score[i]) ? d.score[i] : 0));
       const again = [0, 1].map(i => Boolean(Array.isArray(d.again) && d.again[i]));
-      return { id: d.id, n: d.n, seats, cubed, game, opening: Boolean(d.opening), again, score };
+      return { id: d.id, n: d.n, seats, cubed, match, game, opening: Boolean(d.opening), again, score };
     }
 
     // May this table replace ours? It must carry on from the game we have: our
@@ -106,11 +110,12 @@
       const mine = this.t, me = this.me;
       if (!mine || !mine.game || me < 0) return true; // nothing of ours to guard
       const seat = (table, cid) => table.seats.findIndex(s => s && s.cid === cid), was = seat(mine, from), is = seat(t, from), my = seat(t, this.net.id);
-      if (t.cubed !== mine.cubed) return false; // what we play for was settled when the table was opened
+      if (t.cubed !== mine.cubed || t.match !== mine.match) return false; // what we play for was settled when the table was opened
       if (!t.game || is < 0 || (was >= 0 && is !== was) || (my >= 0 && my !== me)) return false; // nobody changes sides (my < 0: our place was given away)
       if (t.id !== mine.id) { // a rematch: we asked for it, against the same person, and nothing of ours has been played
-        return mine.game.phase === 'over' && mine.again[me] && my === me && was >= 0 && this.untouched(t);
+        return mine.game.phase === 'over' && mine.again[me] && my === me && was >= 0 && alike(t.game.match, this.nextMatch()) && this.untouched(t);
       }
+      if (!alike(t.game.match, mine.game.match)) return false;
       if (t.n > mine.n + 1000 || (t.opening && !mine.opening)) return false;
       const a = mine.game.pack(), b = t.game.pack(), eq = (x, y) => String(x) === String(y), dice = x => x.slice(0, 2);
       if (!eq(a.opening, b.opening) || a.turns.some((turn, i) => !b.turns[i] || !eq(turn, b.turns[i]))) return false;
@@ -146,8 +151,11 @@
       return !added || (!answered && sameTurn && !mine && g.phase === 'roll' && theirs[last + 1][1] === null);
     }
 
-    // What a finished game adds to the winner's score
-    prize(game) { return game.cubed ? game.points() : 1; }
+    // What a finished game adds to the winner's score: in a match, nothing until the match is won
+    prize(game) { return game.match ? Number(game.matchWon()) : game.cubed ? game.points() : 1; }
+
+    // The match the next game belongs to: the one under way, or a new one
+    nextMatch() { const { match, game } = this.t; return (game && game.nextMatch()) || Game.newMatch(match); }
 
     take(t) {
       if (this.t && this.t.game && t.game) { // the score is ours to keep, not the sender's to say
@@ -237,7 +245,7 @@
 
     // ---- playing ----
     deal() {
-      Object.assign(this.t, { id: this.newId(), n: 0, game: new Game({ random: this.random, cubed: this.t.cubed }), opening: true, again: [false, false] });
+      Object.assign(this.t, { id: this.newId(), n: 0, game: new Game({ random: this.random, cubed: this.t.cubed, match: this.nextMatch() }), opening: true, again: [false, false] });
       this.save();
       this.view.jump();
     }

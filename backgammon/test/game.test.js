@@ -252,5 +252,27 @@ assert(!forged(d => { d.doubles[0].player = 1 - d.doubles[0].player; }) && !forg
 const sent = change => { const d = clone(tookIt.pack()); change(d); return BackgammonGame.unpack(d); };
 assert(!sent(d => { d.doubles.push([999, true]); }) && !sent(d => { d.doubles = [null]; }) && !sent(d => { d.doubles[0][1] = 'yes'; }) && !sent(d => { d.doubles = {}; }), 'and so is one sent by a friend');
 
+// --- A match ---
+const inMatch = (to, score, crawford = false, cubed = true) => new BackgammonGame({ random: seeded(9), cubed, match: { to, score, crawford } });
+const over = (g, winner, value, stake = 0) => { g.phase = 'over'; g.result = { winner, value }; g.doubles = Array.from({ length: stake }, (_, i) => ({ at: i, player: 0, taken: true })); return g; };
+assert(eq(new BackgammonGame({ match: BackgammonGame.newMatch(5) }).match, { to: 5, score: [0, 0], crawford: false }) && BackgammonGame.newMatch(4) === null && BackgammonGame.newMatch(0) === null, 'a match goes to 3, 5 or 7');
+assert(eq(over(inMatch(5, [1, 2]), 0, 2, 0).nextMatch(), { to: 5, score: [3, 2], crawford: false }), 'a gammon adds two points');
+assert(eq(over(inMatch(5, [0, 2]), 0, 2, 1).nextMatch(), { to: 5, score: [4, 2], crawford: true }), 'the first game after someone needs one point is without doubling');
+assert(eq(over(inMatch(5, [4, 2], true), 1, 1).nextMatch(), { to: 5, score: [4, 3], crawford: false }) && eq(over(inMatch(5, [4, 3]), 1, 1).nextMatch(), { to: 5, score: [4, 4], crawford: false }), 'and only that one');
+const end = over(inMatch(5, [3, 2]), 0, 2, 1);
+assert(end.matchWon() && eq(end.tally(), [5, 2]) && end.nextMatch() === null, 'extra points at the end are not counted');
+assert(!inMatch(5, [4, 2], true).canTurn(0) && !inMatch(5, [4, 2], true).canTurn(1), 'nobody can double in the game without doubling');
+assert(!inMatch(5, [4, 2]).canTurn(0) && inMatch(5, [4, 2]).canTurn(1) && !inMatch(5, [1, 0]).canTurn(0, 4) && inMatch(5, [1, 0]).canTurn(1, 4), 'nor when winning the game already wins the match');
+for (const bad of [{ to: 4, score: [0, 0], crawford: false }, { to: 5, score: [5, 0], crawford: false }, { to: 5, score: [4, 0], crawford: false }, { to: 5, score: [3, 0], crawford: true }, { to: 5, score: [4, 4], crawford: true }, { to: 5, score: [1], crawford: false }, { to: 5, score: [1, -1], crawford: false }, { to: 5, score: [1, 1] }]) {
+  const d = clone(inMatch(5, [1, 1])); d.match = bad;
+  const p = clone(inMatch(5, [1, 1]).pack()); p.match = bad;
+  assert(!BackgammonGame.fromJSON(d) && !BackgammonGame.unpack(p), `a match that cannot be is refused: ${JSON.stringify(bad)}`);
+}
+{ const g = inMatch(7, [2, 5]), r = seeded(4);
+  while (g.phase !== 'over') { if (g.canDouble() && r() < .2) { g.double(); g.answer(true); } playTurn(g, r); }
+  assert(eq(BackgammonGame.fromJSON(clone(g)), g) && eq(BackgammonGame.unpack(clone(g.pack())), g) && eq(g.pack().match, g.match), 'a game of a match is saved, sent and restored');
+  const m = g.matchAt(g.record.length - 1); assert(m.stake === g.stake && m.away[0] === g.away(g.turn), 'and each turn knows the score'); }
+assert(!('match' in off.toJSON()) && !('match' in off.pack()), 'a single game is saved as before');
+
 console.log(failures ? `\n${failures} FAILED` : '\nALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

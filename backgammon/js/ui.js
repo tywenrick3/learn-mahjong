@@ -40,8 +40,10 @@ const ui = {
     $('level').value = prefs.level === 'strong' ? 'strong' : 'easy';
     $('help').value = lake.help(prefs);
     $('cube').checked = prefs.cube === true;
-    const keep = () => store.set('ts-bg-prefs', { level: $('level').value, coach: $('help').value, cube: $('cube').checked });
-    for (const id of ['cube', 'level']) $(id).addEventListener('change', keep);
+    $('match').value = [3, 5, 7].includes(prefs.match) ? prefs.match : 0;
+    this.pair($('match'), $('cube'));
+    const keep = () => store.set('ts-bg-prefs', { level: $('level').value, coach: $('help').value, cube: $('cube').checked, match: Number($('match').value) });
+    for (const id of ['match', 'cube', 'level']) $(id).addEventListener('change', keep);
     $('help').addEventListener('change', () => { keep(); this.nudged = this.hint = null; if (this.advice && !this.advice.news) this.advice = null; this.render(); });
     sfx.box($('sound'), 'place');
     const toBoard = e => { const r = $('over').getBoundingClientRect(), k = 1020 / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }; };
@@ -79,13 +81,21 @@ const ui = {
     const saved = store.get('ts-bg-game');
     const game = saved && BackgammonGame.fromJSON(saved);
     if (game && (again || game.phase !== 'over')) this.open(game, store.get('ts-bg-opening') === true && !game.record.length && !game.steps.length);
+    else if (game && game.nextMatch()) { this.game = game; this.nextGame(); } // between two games of a match
     else this.newGame();
   },
 
-  // New game beside the board: who you play, and with the cube or without, on one card
+  // A match is played with the cube as a rule, so choosing one ticks it. It can be unticked again
+  pair(match, cube) {
+    let was = match.value;
+    match.addEventListener('change', () => { if (was === '0' && match.value !== '0') cube.checked = true; was = match.value; });
+  },
+
+  // New game beside the board: who you play, how long, and with the cube or without, on one card
   async startOver() {
     const g = this.game, left = [pipCount(g.board(0)), opponentPipCount(g.board(0))], on = g.phase !== 'over' && (g.record.length || g.steps.length);
-    const got = await newgame.ask({ name: store.get('ts-name'), named: Boolean(net.account && net.account()), lost: on ? `You have ${left[0]} still to travel and the computer has ${left[1]}. This game will be lost.` : '' });
+    const got = await newgame.ask({ name: store.get('ts-name'), named: Boolean(net.account && net.account()), lost: on ? `You have ${left[0]} still to travel and the computer has ${left[1]}. ${g.match ? `The match will be lost. ${this.scoreText(g, g.match.score)}` : 'This game will be lost.'}`
+      : g.nextMatch() ? `The match is not over, and it will be lost. ${this.scoreText(g, g.tally())}` : '' });
     if (!got) return;
     if (!got.friend) return this.newGame();
     friends.invite(); // the card that opens a table, already filled in
@@ -96,10 +106,25 @@ const ui = {
   newGame() {
     const cubed = $('cube').checked, first = cubed && this.game && !this.game.cubed;
     counting.fresh();
-    this.open(new BackgammonGame({ cubed }), true);
+    this.open(new BackgammonGame({ cubed, match: BackgammonGame.newMatch(Number($('match').value)) }), true);
     if (!first) return;
-    this.advice = { news: true, title: 'The doubling cube', text: 'The cube beside the board shows what the game is worth. Before you roll, you can offer to double. The other side plays on for twice as much, or gives up the game. Whoever takes a double keeps the cube, and only they can double next.' };
+    this.advice = { news: true, title: 'The doubling cube', text: 'The cube beside the board shows what the game is worth. Before you roll, you can offer to double. The other side plays on for twice as much, or gives up the game. Whoever takes a double keeps the cube, and only they can double next.' + (this.game.match ? ` ${this.matchText(this.game)}` : '') };
     this.render();
+  },
+
+  // The next game of the match
+  nextGame() {
+    const { cubed } = this.game, match = this.game.nextMatch();
+    if (!match) return;
+    counting.fresh();
+    this.open(new BackgammonGame({ cubed, match }), true);
+  },
+
+  // The match in words. score: by player
+  scoreText(g, score) { return `You have ${points(score[this.me])} and ${this.them()} ${this.table ? 'has ' : ''}${score[1 - this.me]}.`; },
+  matchText(g) {
+    const { to, score, crawford } = g.match;
+    return `${score[0] + score[1] ? `${this.scoreText(g, score)} The first to ${to} wins the match.` : `The first to ${to} points wins the match.`}${crawford && g.cubed ? ` ${score[this.me] === to - 1 ? 'You need' : `${this.them(true)} needs`} just one more, so this game is played without doubling. After it, doubling is allowed again.` : ''}`;
   },
 
   open(game, fresh) {
@@ -111,6 +136,7 @@ const ui = {
     $('drag-layer').innerHTML = '';
     Object.assign(this, { game, selected: null, hint: null, nudged: null, asking: false, last: [], advice: null, thinking: null, passed: false, opening: Boolean(fresh), rolling: false });
     if (fresh) this.advice = { title: 'Who goes first?', text: 'You each roll one die, and the higher number starts. Pick up the dark die and throw it, or press Roll.' };
+    if (fresh && game.match) this.advice = { news: true, title: game.match.crawford && game.cubed ? 'A game without doubling' : this.advice.title, text: `${this.matchText(game)} ${this.advice.text}` };
     this.save();
     this.render();
     this.next();
@@ -138,10 +164,13 @@ const ui = {
     else if (g.phase === 'move') this.study();
   },
 
+  // Every way to play the roll, best first: at this score, if there is a match
+  analyze(g) { const match = g.matchFor(g.turn); return engine.analyze(g.start, g.dice).then(moves => cube.forMatch(moves, match)); },
+
   // Have the engine look at the person's roll while they think.
   study() {
     const g = this.game;
-    const work = this.thinking = engine.analyze(g.start, g.dice);
+    const work = this.thinking = this.analyze(g);
     work.catch(() => {}); // handled where it is used
   },
 
@@ -180,7 +209,7 @@ const ui = {
   // Where the cube lies, for the drawing
   cubeAt() {
     const g = this.game, side = who => (who === null ? 0 : who === this.me ? 1 : -1);
-    if (!g.cubed) return null;
+    if (!g.cubed || (g.match && g.match.crawford)) return null;
     const offered = g.phase === 'offer';
     return { stake: g.stake, offered, side: side(offered ? 1 - g.turn : g.holder), ask: this.canDouble() };
   },
@@ -208,8 +237,8 @@ const ui = {
   // What the engine makes of the offer the player on turn has made, or could make:
   // everything the coach needs to talk about it
   async weighCube() {
-    const g = this.game, { position, stake } = g, holder = g.holder !== null, answer = await engine.evaluate(position);
-    return { j: cube.judge(answer, position, holder ? cube.MINE : cube.MIDDLE), odds: answer.probabilities, position, stake, holder, them: 'the computer' };
+    const g = this.game, { position, stake } = g, holder = g.holder !== null, match = g.matchFor(g.turn), answer = await engine.evaluate(position);
+    return { j: cube.judge(answer, position, holder ? cube.MINE : cube.MIDDLE, match), odds: answer.probabilities, position, stake, holder, match, them: 'the computer' };
   },
 
   // The computer's own judgement. Relaxed misjudges by up to about a third of the stake either way
@@ -251,7 +280,7 @@ const ui = {
     const was = this.cubeAt();
     g.answer(take);
     const c = about && $('help').value === 'comments' && coach.judged('double', cube.cost(about.j, 'double'), about);
-    if (take) this.advice = { news: true, title: 'The computer takes it', text: `You are now playing for ${points(g.stake)}. The computer has the cube, so only the computer can double next.${c ? ` <strong>${c.title}.</strong>${c.grade === 'best' || c.grade === 'fine' ? '' : ` ${c.text}`}` : ''}`, symbol: c && SYMBOL[c.grade] };
+    if (take) this.advice = { news: true, title: 'The computer takes it', text: `You are now playing for ${points(g.stake)}. ${g.canTurn(1) ? 'The computer has the cube, so only the computer can double next.' : 'There will be no more doubling in this game.'}${c ? ` <strong>${c.title}.</strong>${c.grade === 'best' || c.grade === 'fine' ? '' : ` ${c.text}`}` : ''}`, symbol: c && SYMBOL[c.grade] };
     else { if (c) this.advice = { title: c.title, text: c.text, symbol: SYMBOL[c.grade] }; this.ended(); }
     this.turnCube(was);
   },
@@ -400,7 +429,7 @@ const ui = {
     this.asking = true;
     this.renderCoach();
     let moves = null;
-    try { moves = await (this.thinking || engine.analyze(g.start, g.dice)); } catch (err) { this.thinking = null; }
+    try { moves = await (this.thinking || this.analyze(g)); } catch (err) { this.thinking = null; }
     if (run !== this.run) return;
     this.asking = false;
     if (turns !== g.record.length || $('help').value === 'off') return;
@@ -438,7 +467,7 @@ const ui = {
         const was = this.cubeAt();
         g.double();
         this.last = [];
-        this.advice = { news: true, title: 'The computer doubles', text: `Take it, and you play on for ${points(g.stake * 2)}. The cube becomes yours, so only you can double next. Give up, and you lose ${points(g.stake)} now. As a guide, take it if you would still win about one game in four from here.` };
+        this.advice = { news: true, title: 'The computer doubles', text: `Take it, and you play on for ${points(g.stake * 2)}. ${g.canTurn(0, g.stake * 2) ? 'The cube becomes yours, so only you can double next. ' : ''}Give up, and you lose ${points(g.stake)} now. As a guide, take it if you would still win about one game in four from here.${g.match ? ' The match score can change that.' : ''}` };
         this.turnCube(was);
         return; // your answer carries on from here
       }
@@ -446,7 +475,7 @@ const ui = {
     const rolled = g.phase === 'roll' && g.roll();
     this.save();
     let steps = g.steps.length ? null : [];
-    const work = steps && g.options().length ? engine.analyze(g.start, g.dice) : null;
+    const work = steps && g.options().length ? this.analyze(g) : null;
     if (work) work.catch(() => {}); // handled below
     if (rolled && !await this.throwDice(g.dice.map(n => ({ n, mine: false })))) return;
     this.render();
@@ -565,7 +594,7 @@ const ui = {
     if (this.table) net.friends('result', this.table.t.id, [[friends.other().cid, this.game.result.winner === this.me ? 'me' : 'them']]);
     if (!this.table) counting.ended('solo');
     else if (!net.isHost()) counting.stayed(friends.code);
-    if (this.game.cubed && !this.table) { // points add up from game to game
+    if (this.game.cubed && !this.game.match && !this.table) { // points add up from game to game
       const score = this.score();
       score[this.game.result.winner] += this.game.points();
       store.set('ts-bg-score', score);
@@ -633,7 +662,15 @@ const ui = {
       lane.querySelector('b').textContent = n;
     });
     $('race').querySelector('.p1 .who').textContent = this.table ? this.them() : this.hold ? 'Your friend' : 'Computer';
+    this.renderScore();
     $('lead').textContent = this.hold || this.game.phase === 'over' ? '' : you === them ? 'Level race' : you < them ? `You lead by ${them - you}` : `${this.them(true)} leads by ${you - them}`;
+  },
+
+  // In a match, how many points each side has
+  renderScore() {
+    const { match } = this.game, s = match && !this.hold && this.game.tally();
+    $('race').classList.toggle('scored', Boolean(s));
+    [this.me, 1 - this.me].forEach((who, i) => { const el = $('race').children[i].querySelector('.pts'); el.textContent = s ? `${s[who]} of ${match.to}` : ''; el.title = s ? 'Points in the match' : ''; });
   },
 
   // Who is on the other side
@@ -706,10 +743,13 @@ const ui = {
       : r.value === 1 ? (won ? 'You took all your checkers off first.' : `${Them} took all their checkers off first.`)
       : r.value === 2 ? `${won ? Them : 'You'} had not taken any checkers off yet, so the win counts double.`
       : `${won ? Them : 'You'} had taken none off and still had one on the bar or in ${won ? 'your' : `${them}’s`} home, so the win counts triple.`;
-    const cubed = this.game.cubed, s = this.table ? [this.me, 1 - this.me].map(i => this.table.t.score[i]) : this.score(), tally = cubed ? ` So far: you ${s[0]}, ${them} ${s[1]}.` : '';
+    const cubed = this.game.cubed || this.game.match, s = this.table ? [this.me, 1 - this.me].map(i => this.table.t.score[i]) : this.score(), tally = cubed && !this.game.match ? ` So far: you ${s[0]}, ${them} ${s[1]}.` : '';
     const worth = cubed ? `${r.value > 1 ? ',' : ''} ${points(this.game.points())}` : '';
-    const again = this.table ? friends.again() : { note: '', button: '<button type="button" class="lk-btn primary" data-do="newGame">Play again</button>' };
-    const html = `<div class="lk-paper" role="dialog" aria-label="Game over">${closing.draw('backgammon', won ? 'win' : 'lose')}<h2>${won ? `You win${how}` : `${Them} wins${how}`}${worth}</h2><p>${why}${tally}</p>${again.note}
+    const { match } = this.game, ended = this.game.matchWon(), m = match && this.game.tally(), stands = m && `${m[this.me]} to ${m[1 - this.me]}`;
+    const title = ended ? `${won ? 'You win' : `${Them} wins`} the match, ${won ? stands : `${m[1 - this.me]} to ${m[this.me]}`}` : `${won ? `You win${how}` : `${Them} wins${how}`}${worth}`;
+    const rest = !match ? '' : ended ? ` This game was worth ${points(this.game.points())}.` : ` ${this.scoreText(this.game, m)} The first to ${match.to} wins the match.`;
+    const again = this.table ? friends.again() : { note: '', button: match && !ended ? '<button type="button" class="lk-btn primary" data-do="nextGame">Next game</button>' : '<button type="button" class="lk-btn primary" data-do="newGame">Play again</button>' };
+    const html = `<div class="lk-paper" role="dialog" aria-label="Game over">${closing.draw('backgammon', won ? 'win' : 'lose')}<h2>${title}</h2><p>${why}${tally}${rest}</p>${again.note}
       <div class="bg-buttons">${again.button}<a class="lk-btn" href="review.html" ${this.table ? 'target="_blank"' : ''}>Review this game</a></div></div>`;
     if (this.resultHtml !== html || !$('result').firstChild) $('result').innerHTML = this.resultHtml = html; // left alone while nothing changes
   },

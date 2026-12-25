@@ -46,8 +46,8 @@
         </div>
         <div class="bg-foot">
           <div class="bg-race" id="race" title="How far each side's checkers still have to travel, counted in points">
-            <div class="lane p0" data-duck="0"><span class="who">You</span><span class="track"><i></i></span><b></b></div>
-            <div class="lane p1" data-duck="1"><span class="who">Computer</span><span class="track"><i></i></span><b></b></div>
+            <div class="lane p0" data-duck="0"><span class="who">You</span><span class="pts"></span><span class="track"><i></i></span><b></b></div>
+            <div class="lane p1" data-duck="1"><span class="who">Computer</span><span class="pts"></span><span class="track"><i></i></span><b></b></div>
           </div>
           <div class="bg-turn strip">
           <div class="bg-now"><p class="bg-status" id="status" role="status"></p><p id="lead"></p></div>
@@ -65,6 +65,7 @@
         <button type="button" class="lk-btn friends" data-do="leaveTable">Leave the table</button>
         <!-- for the card that New game opens -->
         <div hidden>
+          <label class="ctl-row" data-setup>Length <select id="match"><option value="0">One game</option><option value="3">To 3 points</option><option value="5">To 5 points</option><option value="7">To 7 points</option></select></label>
           <label class="ctl-row" data-setup>Doubling cube <input type="checkbox" id="cube"></label>
         </div>
         <div class="ctl-list">

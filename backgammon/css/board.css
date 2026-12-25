@@ -31,6 +31,9 @@ body { background: var(--page); color: var(--text); font: 400 1rem/1.5 var(--bod
 .lane { display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 2.2em; gap: 10px; align-items: center; line-height: 1.5; }
 .lane .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lane b { text-align: right; font-weight: 400; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.lane .pts { display: none; }
+.scored .lane { grid-template-columns: 5.6em 3.2em minmax(0, 1fr) 2.2em; } /* a match: points won so far */
+.scored .pts { display: block; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .track { position: relative; height: 18px; margin-right: 6px; border-right: 6px solid var(--near); }
 .track::before { content: ''; position: absolute; left: 0; right: 0; top: 8px; border-top: 2px dashed currentColor; opacity: .4; }
 .track i { position: absolute; top: 0; left: calc((100% - 18px) * var(--at, 0)); width: 18px; height: 18px; border-radius: 50%; border: 2px solid; transition: left .5s ease-out; }
@@ -66,6 +69,7 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
 #invite p { margin: 6px 0 14px; }
 #invite label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 14px; }
 #invite input:not([type=checkbox]) { width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; font-weight: 400; color: #22304a; background: #fff; border: 2px solid #4f5b70; border-radius: var(--round); }
+#invite select { min-height: 44px; font: inherit; }
 #invite .bg-buttons { margin-top: 12px; }
 #invite .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; }
 
@@ -103,7 +107,7 @@ body:not(.with-friend) .friends, .inviting .friends, .with-friend .solo { displa
   .bg-stage { grid-row: 1 / 3; position: sticky; top: 0; background: var(--bands); color: var(--on-water); }
   .bg-foot { grid-template-columns: minmax(0, 1fr); padding: 4px 0 10px; min-height: 0; }
   .bg-now { min-height: 2.6em; } .bg-status { font-size: 1rem; line-height: 1.3; }
-  .lane { line-height: 1.3; grid-template-columns: 4.8em minmax(0, 1fr) 1.8em; gap: 6px; }
+  .lane { line-height: 1.3; grid-template-columns: 4.8em minmax(0, 1fr) 1.8em; gap: 6px; } .scored .lane { grid-template-columns: 4.8em 2.9em minmax(0, 1fr) 1.8em; }
   :is([data-light=dusk], [data-light=night]) .track { border-right-color: var(--p2); } /* here the shore stands on the page, which is as dark as it */
   .bg-actions { grid-column: 1; } .bg-actions .lk-btn { flex: 1; padding: 8px 12px; }
   .bg-side { grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }

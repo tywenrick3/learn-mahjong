@@ -22,10 +22,10 @@ class Relay {
       pass({ to, data }) { for (const [pid, n] of relay.nets) if (pid !== id && (to === null || to === pid)) n.h.onMessage(id, data); } };
   }
 }
-function person(relay, id, name, random, saved = null, cubed = false) {
+function person(relay, id, name, random, saved = null, cubed = false, match = 0) {
   const p = { id, name, random, jumps: 0, shown: [], saved, net: relay.net(id) };
   p.sit = () => {
-    p.table = new Table({ net: p.net, name, random, cubed, saved: p.saved, keep: t => { p.saved = JSON.parse(JSON.stringify(t)); },
+    p.table = new Table({ net: p.net, name, random, cubed, match, saved: p.saved, keep: t => { p.saved = JSON.parse(JSON.stringify(t)); },
       view: { jump: () => p.jumps++, refresh() {}, show: async (act, mine) => { p.shown.push([act.what, mine]); } } });
     p.net.h = p.table.handlers();
     p.net.up();
@@ -106,11 +106,11 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
 
   // --- "Play again" pressed by both at once, or the new game missed while away ---
   { const stuck = [];
-    for (const how of ['both at once', 'the other way round', 'away for the deal', 'away for the opening throw', 'away for a whole turn', 'reloaded after a whole turn']) for (const cubed of [false, true]) for (const seed of [31, 32, 33, 34, 35, 36]) {
-      const r = seeded(seed), relay = new Relay(), a = person(relay, 'A', 'Ann', r, null, cubed), b = person(relay, 'B', 'Ben', r);
+    for (const how of ['both at once', 'the other way round', 'away for the deal', 'away for the opening throw', 'away for a whole turn', 'reloaded after a whole turn']) for (const [cubed, match] of [[false, 0], [true, 0], [true, 3]]) for (const seed of [31, 32, 33, 34, 35, 36]) {
+      const r = seeded(seed), relay = new Relay(), a = person(relay, 'A', 'Ann', r, null, cubed, match), b = person(relay, 'B', 'Ben', r);
       a.sit(); b.sit(); await settle();
       for (let i = 0; i < 6000 && a.table.t.game.phase !== 'over'; i++) { for (const p of [a, b]) step(p, r); await settle(); }
-      const last = a.table.t.id, total = a.table.t.score.join();
+      const last = a.table.t.id, total = a.table.t.score.join(), next = JSON.stringify(match ? a.table.nextMatch() : null);
       if (how === 'both at once') { a.table.again(); b.table.again(); await settle(); }
       else if (how === 'the other way round') { b.table.again(); a.table.again(); await settle(); }
       else {
@@ -120,10 +120,32 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
         if (how.startsWith('reloaded')) b.reload(); else { b.net.box = []; b.net.up(); }
         await settle();
       }
-      if (a.table.t.id === last || !equal(a, b) || a.table.t.score.join() !== total) stuck.push(`${how}${cubed ? ' with the cube' : ''} ${seed}`);
+      if (a.table.t.id === last || !equal(a, b) || a.table.t.score.join() !== total || JSON.stringify(a.table.t.game.match) !== next) stuck.push(`${how}${cubed ? ' with the cube' : ''} ${seed}`);
       a.table.stop(); b.table.stop();
     }
     assert(!stuck.length, `a rematch starts for both, whoever presses first or drops out ${stuck.length ? `(${stuck.length} stuck: ${stuck.filter((x, i) => i % 6 === 0).join(', ')})` : ''}`); }
+
+  // --- a whole match, and a friend who says the score is something else ---
+  { let wrong = 0, games = 0, lied = 0;
+    for (const seed of [41, 42, 43]) {
+      const r = seeded(seed), relay = new Relay(), a = person(relay, 'A', 'Ann', r, null, true, 5), b = person(relay, 'B', 'Ben', r);
+      a.sit(); b.sit(); await settle();
+      for (let more = true; more;) {
+        for (let i = 0; i < 6000 && a.table.t.game.phase !== 'over'; i++) { for (const p of [a, b]) step(p, r); await settle(); }
+        games++;
+        const g = a.table.t.game, kept = JSON.stringify(a.table.pack()), t = JSON.parse(kept);
+        if (!equal(a, b) || a.table.t.score.reduce((x, y) => x + y) !== Number(g.matchWon())) wrong++;
+        t.n++; t.game.match.score = t.game.match.score.map(n => (n + 1) % 4); t.game.match.crawford = false;
+        b.net.send(null, { type: 'bg', do: 'table', table: t }); await settle();
+        if (JSON.stringify(a.table.pack()) !== kept) lied++;
+        more = !g.matchWon();
+        const last = g.tally();
+        a.table.again(); b.table.again(); await settle();
+        if (a.table.t.game.match.score.join() !== (more ? last : [0, 0]).join() || !equal(a, b)) wrong++;
+      }
+      a.table.stop(); b.table.stop();
+    }
+    assert(!wrong && !lied, `three matches of ${games} games add up on both sides, and a false score is refused (${wrong} wrong, ${lied} let in)`); }
 
   // --- nor can the other side press it for us, or play our turn in it ---
   { const r = seeded(12), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r);

@@ -70,6 +70,12 @@ function play() {
   assert(ds.every(d => !d || (d.cost >= 0 && d.replyCost >= 0 && (d.choice === 'double' || !d.reply))) && ds.some(d => d && d.choice === 'wait'), 'and so is every chance to double that was passed over');
   assert(made.every(d => analysis.ownChoice(d, d.player).choice === 'double' && analysis.ownChoice(d, 1 - d.player).choice === d.reply) && analysis.ownChoice(ds.find(d => d && d.choice === 'wait'), 1 - ds.find(d => d && d.choice === 'wait').player) === null, 'each side answers for its own choice');
   assert(!(await analysis.weighDoubles(play(), evaluate, 'Sam')).length, 'a game without the cube has none');
+  { // the same in a match: judged by the score, and not at all in the game without doubling
+    const { cube } = require('../js/cube.js'), m = new BackgammonGame({ random, cubed: true, match: { to: 5, score: [4, 2], crawford: true } });
+    while (m.phase !== 'over') { if (m.phase === 'roll') m.roll(); for (let o; (o = m.options()).length;) m.play(o[0].from, o[0].to); m.finish(); }
+    const seen = [], back = await analysis.weighAll(m.record, [async (p, d, i) => { seen.push(i); return cube.forMatch(await analyze(p, d), m.matchAt(i)); }]), ts = analysis.turns(m.record, back, i => m.matchAt(i));
+    assert(!(await analysis.weighDoubles(m, evaluate, 'Sam')).length && seen.length === m.record.length && ts.every(t => Number.isFinite(t.luck) && t.cost >= 0), 'a match game is weighed by the score, with no doubles where none were allowed');
+  }
 
   const line = (dice, moves, won) => analysis.headline({ dice, play: moves }, won, 'Sam');
   assert(line(-.8, 1.8, true) === 'You outplayed Sam, even with the dice against you', 'won against the dice');

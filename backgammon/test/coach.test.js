@@ -202,6 +202,12 @@ const raceAhead = Q({ 6: 5, 5: 5, 4: 3, 19: -5, 18: -5, 17: -5 });
 assert(coach.offer(about(.74, 0, raceAhead)).title === 'Yes, double' && /pure race, and you are \d+ steps ahead.*still take it/.test(coach.offer(about(.74, 0, raceAhead)).text), 'doubling: ahead in a race');
 assert(/give up, and then you win 1 point/.test(coach.offer(about(.9, 0, raceAhead)).text) && coach.answer(about(.9, 0, raceAhead)).title === 'Give this one up', 'doubling: far ahead');
 assert(coach.offer(about(.55, 0, raceAhead)).title === 'No, not yet' && coach.offer(about(.4, 0, raceAhead)).title === 'No, not now' && coach.answer(about(.55, 0, raceAhead)).title === 'Take it', 'doubling: too early');
+{ const inMatch = (win, away, stake = 1) => { const match = { away, stake, crawford: false }, a = about(win, 0, raceAhead); return { ...a, stake, match, j: cube.judge({ phase: 'race', probabilities: a.odds }, raceAhead, cube.MIDDLE, match) }; };
+  const free = coach.offer(inMatch(.4, [2, 1])), take = coach.answer(inMatch(.7, [5, 5])), drop = coach.answer(inMatch(.55, [2, 1])), wait = coach.offer(inMatch(.55, [2, 5]));
+  assert(free.title === 'Yes, double' && /costs you nothing/.test(free.text) && /chances in 100 of winning the match/.test(free.text), 'in a match: nothing to lose by doubling');
+  assert(take.title === 'Take it' && /winning the match/.test(take.text) && /cube also becomes yours/.test(take.text) && !/cube also/.test(coach.answer(inMatch(.6, [4, 2])).text), 'in a match: take it, and the cube only when it is of use');
+  assert(drop.title === 'Give this one up' && wait.title === 'No, not yet' && /winning the match/.test(wait.text), 'in a match: give up, or wait');
+  for (const c of [free, take, drop, wait]) if (/undefined|NaN|  /.test(c.text)) assert(false, c.text); }
 assert(coach.offer(about(.85, .6, raceAhead)).title === 'No, play on', 'doubling: so far ahead that a gammon is worth more');
 const fenced = Q({ 24: 1, 7: 2, 6: 2, 5: 3, 4: 3, 13: 2, 2: 2, 0: -1, 1: -1, 19: -6, 17: -4, 12: -3 });
 assert(/^They have a checker on the bar, and you hold four/.test(coach.standing(fenced, true)) && /^You have a checker on the bar, and they hold four/.test(coach.standing(R.flip(fenced), false)), 'doubling: the same fact from both sides of the board');

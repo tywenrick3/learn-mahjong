@@ -405,10 +405,23 @@ const coach = (() => {
     return helps && Math.abs(lead) >= 8 ? `You are ${by} in the race.` : '';
   }
 
-  // Should the player on turn double? j: from cube.js. odds: their chances. holder: true if the
+  // What the choice does to the match, when there is one. Chances of winning it, out of 100
+  const inHundred = p => Math.round(p * 100);
+  const compared = (what, a, other, b) => inHundred(a) === inHundred(b) ? 'For the match, there is almost nothing between the two choices.' : `${what} gives you about ${inHundred(a)} chances in 100 of winning the match, and ${other} about ${inHundred(b)}.`;
+  // Can the player who takes this double ever use the cube? Not once winning the game wins them the match
+  const cubeUseful = (match, stake) => !match || stake * 2 < match.away[1];
+
+  // Should the player on turn double? In a match, match is the score as they see it. j: from cube.js. odds: their chances. holder: true if the
   // cube is already theirs. them: what to call the other side. Returns { title, text }.
-  function offer({ j, odds, position, stake, holder, them }) {
+  function offer({ j, odds, position, stake, holder, them, match }) {
     const win = `You win ${games(odds.win)} from here.`, why = standing(position, odds.win >= .5), join = (...s) => s.filter(Boolean).join(' '), Them = them[0].toUpperCase() + them.slice(1);
+    if (match && j.double) {
+      const free = match.away[1] <= stake, reply = j.take ? '' : `${Them} would do better to give up.`;
+      return { title: 'Yes, double', text: join(win, free ? `${Them} will win the match by winning this game, whatever it is worth, so doubling costs you nothing.` : why, reply, compared('Doubling', Math.min(j.match.taken, j.match.dropped), 'waiting', j.match.hold)) };
+    }
+    if (match && j.take) {
+      return { title: odds.win < .5 ? 'No, not now' : 'No, not yet', text: join(win, why, stake * 2 >= match.away[1] && stake < match.away[1] ? `If you double and lose, ${them} wins the match.` : '', compared('Waiting', j.match.hold, 'doubling', j.match.taken)) };
+    }
     if (j.double) {
       return j.take ? { title: 'Yes, double', text: join(win, why, `${Them} should still take it, so expect to play on for ${points(stake * 2)}. Wait, and one good roll may put you so far ahead that they would give up instead.`) }
         : { title: 'Yes, double', text: join(win, why, `${Them} would do better to give up, and then you win ${points(stake)} at once.`) };
@@ -421,9 +434,14 @@ const coach = (() => {
   }
 
   // Should the player who was offered a double take it? odds and position as the player who doubled sees them.
-  function answer({ j, odds, position, stake }) {
+  function answer({ j, odds, position, stake, match }) {
     const win = `You still win ${games(1 - odds.win)} from here.`, why = standing(R.flip(position), odds.win < .5), join = (...s) => s.filter(Boolean).join(' ');
     const gammons = odds.win_gammon >= .2 ? `You would also lose a gammon in ${games(odds.win_gammon)}, and those count double.` : '';
+    if (match) {
+      const on = compared('Playing on', 1 - j.match.taken, 'giving up', 1 - j.match.dropped);
+      if (inHundred(j.match.taken) === inHundred(j.match.dropped)) return { title: 'Either will do', text: join(win, why, on) };
+      return j.take ? { title: 'Take it', text: join(win, why, on, cubeUseful(match, stake) ? 'The cube also becomes yours.' : '') } : { title: 'Give this one up', text: join(win.replace(' still', ''), why, gammons, on) };
+    }
     return j.take ? { title: 'Take it', text: join(win, why, `Giving up loses ${points(stake)} for certain. Playing on for ${points(stake * 2)} loses less than that on average, and the cube becomes yours.`) }
       : { title: 'Give this one up', text: join(win.replace(' still', ''), why, gammons, `Playing on for ${points(stake * 2)} would lose more on average than the ${points(stake)} you give up now.`) };
   }

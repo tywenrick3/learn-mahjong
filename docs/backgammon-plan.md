@@ -65,7 +65,13 @@ mover travels from 24 down to 1. After a turn the position is flipped.
    mahjong itself: one Still Lake landscape where each game is a place you step
    into (harbour for mahjong, mountain lake for backgammon), with Learn and Play
    on each and room for the games to come.
-7. **Doubling cube**, with review of double and take decisions.
+7. **Done. Doubling cube**, with review of double and take decisions.
+   **Built. Matches** to 3, 5 or 7 points, against the computer or a friend, with one
+   game without doubling when someone needs a single point. `js/cube.js` turns the
+   chances of a game into the chance of winning the match, with the published
+   Kazaross-XG2 table, and the coach, the computer and the review all use it for
+   doubles and for moves. In a simplified game where only the cube choices differ,
+   the side that knew the score won 51.4% of matches to 3, 52.5% to 5 and 53.1% to 7.
 8. **Later: playing strangers.** Matchmaking needs the server to roll the dice
    and check every move, so nobody can cheat, plus accounts, ratings and an
    answer to people who quit. The relay is capped at 50 tables (`MAX_ROOMS`).

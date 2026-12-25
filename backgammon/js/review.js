@@ -120,8 +120,11 @@ const review = {
 
   them(first) { return safe(this.item.friend || (first ? 'The computer' : 'the computer')); },
 
+  // In a match every turn is judged by the score
+  scoreAt(game) { return game.match ? i => game.matchAt(i) : null; },
+
   count() {
-    this.turns = analysis.turns(this.game.record, this.weighed);
+    this.turns = analysis.turns(this.game.record, this.weighed, this.scoreAt(this.game));
     for (let i = this.names.length; i < this.turns.length; i++) this.names.push(names.one(this.game.record[i], this.turns[i]));
   },
   // The answers kept from last time, if they are all there. Older ones did not look at the next best move
@@ -129,7 +132,7 @@ const review = {
 
   // Put every turn to the engine, unless that was done before
   async study() {
-    const item = this.item, record = this.game.record, had = this.kept(item, record);
+    const { item, game } = this, { record } = game, had = this.kept(item, record);
     this.failed = false;
     if (had) {
       this.weighed = had;
@@ -141,9 +144,9 @@ const review = {
       () => Object.assign(Object.create(engine), { worker: null, waiting: new Map(), nextId: 0 }));
     const stop = () => helpers.forEach(h => { if (h.worker) h.worker.terminate(); });
     try {
-      const done = await analysis.weighAll(record, helpers.map(h => (p, d) => {
+      const done = await analysis.weighAll(record, helpers.map(h => (p, d, i) => {
         if (this.item !== item) throw new Error('another game was opened');
-        return h.analyze(p, d);
+        return h.analyze(p, d).then(moves => cube.forMatch(moves, game.match && game.matchAt(i)));
       }), sofar => {
         if (this.item !== item) return;
         const had = this.turns.length;
@@ -240,7 +243,7 @@ const review = {
       if (same(tried, t.position)) Object.assign(a, { cost: 0, grade: 'best' });
       else if (same(tried, r.after)) Object.assign(a, { cost: t.cost, grade: t.grade, odds: t.played });
       else {
-        if (!this.known.has(i)) this.known.set(i, await engine.analyze(r.before, r.dice));
+        if (!this.known.has(i)) this.known.set(i, cube.forMatch(await engine.analyze(r.before, r.dice), this.game.match && this.game.matchAt(i)));
         const moves = this.known.get(i), found = moves.find(m => same(m.position, tried));
         a.cost = Math.max(0, moves[0].equity - found.equity);
         a.odds = found.probabilities;
@@ -281,7 +284,7 @@ const review = {
 
   // The cube as it lay before turn i, or in the middle of the double made there
   cubeAt(i, offered) {
-    if (!this.game.cubed) return null;
+    if (!this.game.cubed || (this.game.match && this.game.match.crawford)) return null;
     const { stake, holder, offer } = this.game.cubeBefore(i), side = who => (who === null ? 0 : who === this.me ? 1 : -1);
     if (offered && offer) return { stake, offered: true, side: side(1 - offer.player) };
     return offer && offer.taken && !offered ? { stake: stake * 2, side: side(1 - offer.player) } : { stake, side: side(holder) };
@@ -323,12 +326,20 @@ const review = {
       : mine ? `You offered to double, and ${them} ${offer.taken ? 'took it' : 'gave up'}.` : `${this.them(true)} offered to double, and you ${offer.taken ? 'took it' : 'gave up'}.`;
   },
 
+  // How this game left the match it was part of
+  matchLine() {
+    const { match } = this.game;
+    if (!match) return '';
+    const s = this.game.tally(), [mine, theirs] = [s[this.me], s[1 - this.me]], them = this.them();
+    return this.game.matchWon() ? ` That decided the match, ${mine} to ${theirs}.` : ` The match stood at ${mine} for you and ${theirs} for ${them}, playing to ${match.to}.`;
+  },
+
   drawFoot() {
     const steps = () => card.steps(this.at, 'turn', this.before() && (this.stop(this.at) && !this.cubing ? 'Back to the double' : true), this.after() && (this.after()[1] ? 'Next: a double' : true));
     if (this.cubing) { $('status').textContent = this.doubleLine(); $('actions').innerHTML = steps(); return; }
     const { record, result } = this.game, { at, attempt: a, shown } = this, t = record[at], won = result.winner === this.me;
     const who = at === null ? '' : this.mine(at) ? 'You' : this.them(true), rolled = at === null ? '' : `${who} rolled ${t.dice.join('-')}`;
-    $('status').textContent = at === null ? `${won ? 'You' : this.them(true)} won${['', '', ' a gammon', ' a backgammon'][result.value]}${this.game.cubed ? `${result.value > 1 ? ',' : ''} ${coach.points(this.game.points())}` : ''} in ${record.length} turns.`
+    $('status').textContent = at === null ? `${won ? 'You' : this.them(true)} won${['', '', ' a gammon', ' a backgammon'][result.value]}${this.game.cubed ? `${result.value > 1 ? ',' : ''} ${coach.points(this.game.points())}` : ''} in ${record.length} turns.${this.matchLine()}`
       : a && a.done ? this.verdict(a)
       : shown === 'best' ? `${rolled}. The better move was ${move(this.best(at), t.before)}.`
       : `${rolled} and ${t.steps.length ? `played ${move(this.steps(t), this.view(t, 'before'))}` : 'could not move'}.${a && !shown && !this.seen.has(at) ? ' Can you find a better move?' : ''}`;
@@ -414,7 +425,7 @@ const review = {
     const right = names.proudest(this.names, this.turns, this.me), hardest = [...worst].sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0], all = who => gamecard.tally(this.names, i => this.turns[i].player === who), none = who => this.turns.filter((t, i) => t.player === who && !this.names[i]).length;
     return gamecard.summary({ facts: this.facts(), headline: early ? `${won ? this.them(true) : 'You'} gave up too soon` : analysis.headline(s, won, them), them: this.item.friend ? them : 'Computer',
       about: `<div class="rv-bars"><span class="ends"><span>Helped ${this.item.friend ? them : 'computer'}</span><span>Helped you</span></span><span></span>${row('Dice', s.dice)}${row('Moves', s.play)}</div>
-        <p class="rv-note">The bars count points${this.game.stake > 1 ? ' before any doubling' : ''}: a plain win is worth 1, and a gammon 2.</p>`,
+        <p class="rv-note">The bars count points${this.game.stake > 1 ? ' before any doubling' : ''}: ${this.game.match ? 'a plain win is worth 1, and gammons count for what they do at this match score.' : 'a plain win is worth 1, and a gammon 2.'}</p>`,
       right: right !== undefined && { turn: right, mark: mark(right), text: text(right), cost: gamecard.NAMES[this.names[right]] },
       hardest: hardest !== undefined && trial(hardest), more: worst.filter(i => i !== hardest).map(trial),
       ...(this.game.cubed && this.doubles.length ? { none: 'You made no mistakes with your checkers.', also: `<h3>Doubling</h3>${slips.length ? doubling : '<p>You made no clear mistakes with the cube.</p>'}` } : {}),
@@ -424,7 +435,7 @@ const review = {
   // What the card about the whole game says
   facts() {
     const { me, item, turns, game } = this;
-    const before = this.games.filter(g => g.when < item.when).flatMap(g => { const old = BackgammonGame.fromJSON(g.game), had = old && this.kept(g, old.record), a = had && names.accuracy(analysis.turns(old.record, had), g.me || 0); return a ? [a] : []; }).slice(0, 10);
+    const before = this.games.filter(g => g.when < item.when).flatMap(g => { const old = BackgammonGame.fromJSON(g.game), had = old && this.kept(g, old.record), a = had && names.accuracy(analysis.turns(old.record, had, this.scoreAt(old)), g.me || 0); return a ? [a] : []; }).slice(0, 10);
     return gamecard.facts({ game: 'Backgammon', bird: names.bird(this.names, turns, me, game.result), list: this.names.filter((n, i) => this.mine(i)), accuracy: names.accuracy(turns, me), before, won: game.result.winner === me, moves: turns.length, word: 'turn', them: this.them(true) });
   },
   share() { gamecard.picture(this.facts()).catch(() => { $('status').textContent = 'The picture could not be made on this device.'; }); },

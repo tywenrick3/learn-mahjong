@@ -28,14 +28,14 @@ const friends = {
   invite() { this.linked = false; ui.backdrop(); this.show('invite'); },
 
   // Take a place: a new table, the one in the link, or the one from before a reload
-  sit(name, saved = null, cubed = false) {
+  sit(name, saved = null, cubed = false, match = 0) {
     if (this.table) this.table.stop();
     const keep = packed => {
       net.keep('ts-bg-table', { code: this.code, name, table: packed });
       const g = table && table.t && table.t.game;
       if (g && net.isHost() && (g.record.length || g.steps.length)) counting[g.phase === 'over' ? 'ended' : 'begun']('friend', this.code); // one of the two counts for both
     };
-    const table = this.table = new Table({ net, name, saved, keep, cubed, view: {
+    const table = this.table = new Table({ net, name, saved, keep, cubed, match, view: {
       jump: () => { if (!table.playing) { this.refresh(); return; } this.show(null); ui.jump(table); },
       show: (act, mine, before) => ui.showAct(act, mine, before),
       refresh: () => this.refresh(),
@@ -79,7 +79,7 @@ const friends = {
     const cancel = label => `<button type="button" class="lk-btn" data-do="leaveTable">${label}</button>`;
     let html = '';
     if (card === 'invite') html = `<h2>Play a friend</h2><p>Open a table and send your friend the link. Your game against the computer is kept for later.</p>
-      <form>${name}<label class="tick"><input type="checkbox" id="friend-cube"> Play for points, with the doubling cube</label><div class="bg-buttons"><button class="lk-btn primary">Open a table</button>${cancel('Cancel')}</div></form>`;
+      <form>${name}<label class="tick">Length <select id="friend-match">${$('match').innerHTML}</select></label><label class="tick"><input type="checkbox" id="friend-cube"> Play with the doubling cube</label><div class="bg-buttons"><button class="lk-btn primary">Open a table</button>${cancel('Cancel')}</div></form>`;
     if (card === 'join') html = `<h2>A friend has invited you</h2><p>${net.account() ? 'T' : 'Pick a name and t'}ake your place at the board.</p>
       <form>${name}<div class="bg-buttons"><button class="lk-btn primary">Join the game</button>${cancel('Play the computer')}</div></form>`;
     if (card === 'wait') html = t.full ? `<h2>This table is full</h2><p>Two people are already playing here. Ask your friend for a new link, or open a table of your own.</p><div class="bg-buttons">${cancel('Play the computer')}</div>`
@@ -96,18 +96,18 @@ const friends = {
     net.friends('fill');
     const input = $('friend-name'), form = el.querySelector('form'), copy = el.querySelector('[data-copy]');
     if (input) { input.value = this.myName(); input.focus({ preventScroll: true }); }
-    if ($('friend-cube')) $('friend-cube').checked = $('cube').checked; // as you play the computer
+    if ($('friend-cube')) { $('friend-cube').checked = $('cube').checked; $('friend-match').value = $('match').value; ui.pair($('friend-match'), $('friend-cube')); } // as you play the computer
     if (form) form.addEventListener('submit', e => {
       e.preventDefault();
       const mine = input ? input.value.trim() || 'Player' : net.account().name;
       if (input) store.set('ts-name', mine);
-      const cubed = card === 'invite' && $('friend-cube').checked;
+      const cubed = card === 'invite' && $('friend-cube').checked, match = card === 'invite' ? Number($('friend-match').value) : 0;
       if (card === 'invite') {
         const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
         this.code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => letters[b % letters.length]).join('');
         history.replaceState(null, '', `?room=${this.code}`);
       }
-      this.sit(mine, null, cubed);
+      this.sit(mine, null, cubed, match);
     });
     if (copy) copy.addEventListener('click', async () => {
       const box = el.querySelector('input');
@@ -127,16 +127,17 @@ const friends = {
     const knock = t.knock ? `<p><strong>${t.knock.name} would like to take ${them}’s place.</strong> If ${them} opened the link again on another device, this may be them.</p>
       <div class="bg-buttons"><button type="button" class="lk-btn primary" data-do="letIn">Let them in</button><button type="button" class="lk-btn" data-do="turnAway">No</button></div>` : '';
     const g = t.t.game, asked = g.phase === 'offer' && g.turn !== t.me && !ui.hold
-      ? `<p><strong>${them} offers to double.</strong> Take it, and you play on for ${coach.points(g.stake * 2)}. The cube becomes yours, so only you can double next. Give up, and you lose ${coach.points(g.stake)} now.</p>` : '';
-    const score = mine + theirs ? `${t.t.cubed ? 'Points' : 'Games won'}: you ${mine}, ${them} ${theirs}.` : 'First game.';
-    const rule = t.t.cubed && !asked ? ' You are playing with the doubling cube. It shows what this game is worth, and you can offer to double before you roll.' : '';
+      ? `<p><strong>${them} offers to double.</strong> Take it, and you play on for ${coach.points(g.stake * 2)}. ${g.canTurn(t.me, g.stake * 2) ? 'The cube becomes yours, so only you can double next. ' : ''}Give up, and you lose ${coach.points(g.stake)} now.</p>` : '';
+    const matches = mine + theirs ? ` Matches won: you ${mine}, ${them} ${theirs}.` : '';
+    const score = g.match ? ui.matchText(g) + matches : mine + theirs ? `${t.t.cubed ? 'Points' : 'Games won'}: you ${mine}, ${them} ${theirs}.` : 'First game.';
+    const rule = t.t.cubed && !asked && !(g.match && g.match.crawford) ? ' You are playing with the doubling cube. It shows what this game is worth, and you can offer to double before you roll.' : '';
     return `<h2>Playing ${them}</h2>${net.friends('face', this.other().cid)}${knock || place}${asked}<p>${score}${rule} There is no coach when you play a friend.</p>`;
   },
 
   again() {
-    const t = this.table, [mine, theirs] = [t.t.again[t.me], t.t.again[1 - t.me]];
-    return { note: mine ? `<p>Waiting for ${this.name()} to say yes…</p>` : theirs ? `<p><strong>${this.name()} wants to play again.</strong></p>` : '',
-      button: `${mine ? '' : '<button type="button" class="lk-btn primary" data-do="playAgain">Play again</button>'}${net.friends('after', [this.other().cid])}${reactions.thanks()}` };
+    const t = this.table, [mine, theirs] = [t.t.again[t.me], t.t.again[1 - t.me]], more = Boolean(t.t.game.nextMatch());
+    return { note: mine ? `<p>Waiting for ${this.name()}${more ? '' : ' to say yes'}…</p>` : theirs ? `<p><strong>${this.name()} ${more ? 'is ready for the next game' : 'wants to play again'}.</strong></p>` : '',
+      button: `${mine ? '' : `<button type="button" class="lk-btn primary" data-do="playAgain">${more ? 'Next game' : 'Play again'}</button>`}${net.friends('after', [this.other().cid])}${reactions.thanks()}` };
   },
 };
 

@@ -13,7 +13,8 @@ const analysis = (() => {
   const same = (a, b) => a.join() === b.join();
   const short = n => Math.round(n * 1e4) / 1e4;
 
-  const chances = m => ({ equity: short(m.equity), win: short(m.probabilities.win), gammon: short(m.probabilities.win_gammon), risk: short(m.probabilities.lose_gammon) });
+  const chances = m => ({ equity: short(m.equity), win: short(m.probabilities.win), gammon: short(m.probabilities.win_gammon), risk: short(m.probabilities.lose_gammon),
+    ...(m.probabilities.win_backgammon && { triple: short(m.probabilities.win_backgammon) }), ...(m.probabilities.lose_backgammon && { disaster: short(m.probabilities.lose_backgammon) }) });
 
   // One turn of the record against the engine's list of moves, best first
   function weigh(turn, moves) {
@@ -30,7 +31,7 @@ const analysis = (() => {
     await Promise.all(asks.map(async ask => {
       while (next < record.length) {
         const i = next++;
-        out[i] = weigh(record[i], await ask(record[i].before, record[i].dice));
+        out[i] = weigh(record[i], await ask(record[i].before, record[i].dice, i));
         onTurn(out);
       }
     }));
@@ -38,12 +39,16 @@ const analysis = (() => {
   }
 
   // Luck, cost and grade for each turn, as far as the answers go without a gap.
-  // Numbers belong to the player who moved.
-  function turns(record, weighed) {
+  // Numbers belong to the player who moved. In a match, matchAt tells the score at each turn: the same
+  // chances are worth something else to the other player, or once the stake has been doubled.
+  const EVEN = { win: .5, gammon: .14, risk: .14 };
+  const seenBack = ({ win, gammon, risk, triple = 0, disaster = 0 }) => ({ win: 1 - win, win_gammon: risk, lose_gammon: gammon, win_backgammon: disaster, lose_backgammon: triple });
+  function turns(record, weighed, matchAt = null) {
     const out = [];
     for (let i = 0; i < record.length && weighed[i]; i++) {
       const w = weighed[i], last = weighed[i - 1];
       const before = last ? { equity: -last.played.equity, win: 1 - last.played.win } : { equity: 0, win: .5 };
+      if (matchAt) before.equity = cubes.equity(seenBack(last ? last.played : EVEN), matchAt(i));
       const cost = Math.max(0, w.best.equity - w.played.equity);
       out.push({ ...w, player: record[i].player, before, luck: w.best.equity - before.equity, cost,
         grade: w.choices < 2 ? 'forced' : same(w.position, record[i].after) ? 'best' : C.gradeOf(cost) });
@@ -57,10 +62,10 @@ const analysis = (() => {
     const { record } = game, out = [];
     for (let i = 1; game.cubed && i <= record.length; i++) {
       const { stake, holder, offer } = game.cubeBefore(i), player = 1 - record[i - 1].player;
-      if ((i === record.length && !offer) || holder === 1 - player || stake >= 64) continue;
-      const position = R.flip(record[i - 1].after), answer = await ask(position), own = holder !== null;
-      const j = cubes.judge(answer, position, own ? cubes.MINE : cubes.MIDDLE), choice = offer ? 'double' : 'wait', reply = offer && (offer.taken ? 'take' : 'drop');
-      out[i] = { player, choice, cost: cubes.cost(j, choice), reply, replyCost: reply ? cubes.cost(j, reply) : 0, about: { j, odds: answer.probabilities, position, stake, holder: own, them } };
+      if ((i === record.length && !offer) || holder === 1 - player || !game.canTurn(player, stake)) continue;
+      const position = R.flip(record[i - 1].after), answer = await ask(position), own = holder !== null, match = game.matchFor(player, stake);
+      const j = cubes.judge(answer, position, own ? cubes.MINE : cubes.MIDDLE, match), choice = offer ? 'double' : 'wait', reply = offer && (offer.taken ? 'take' : 'drop');
+      out[i] = { player, choice, cost: cubes.cost(j, choice), reply, replyCost: reply ? cubes.cost(j, reply) : 0, about: { j, odds: answer.probabilities, position, stake, holder: own, them, match } };
     }
     return out;
   }

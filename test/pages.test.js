@@ -1,5 +1,5 @@
 // What search engines and link previews are told about each page.
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 let failed = 0;
 const assert = (ok, what) => { if (!ok) { failed++; console.log('FAIL: ' + what); } };
@@ -21,5 +21,9 @@ const listed = [...read('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map(m =
 assert(pages.every(f => listed.includes(f.replace(/index\.html$/, ''))), 'every page is in the sitemap');
 assert(listed.every(u => fs.existsSync(path.join(root, u.endsWith('/') || !u ? `${u}index.html` : u))), 'and nothing else');
 assert(/robots\.txt sitemap\.xml/.test(read('deploy.sh')), 'both are published');
+// a mistake in a file that only a browser loads would stop the whole page
+for (const d of ['js', ...GAMES.map(g => `${g}/js`)]) for (const f of fs.readdirSync(path.join(root, d)).filter(f => f.endsWith('.js'))) {
+  try { new vm.Script(read(`${d}/${f}`).replace(/^(import|export) .*$/gm, '').replace(/import\.meta/g, 'meta'), { filename: f }); } catch (err) { assert(false, `${d}/${f} can be read: ${err.message}`); }
+}
 console.log(failed ? `${failed} FAILED` : 'ALL TESTS PASSED');
 process.exit(failed ? 1 : 0);
