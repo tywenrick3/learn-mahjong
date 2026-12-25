@@ -211,6 +211,16 @@ const lessonArt = (() => {
       `<g stroke-dasharray="3 4">${line('M-2 6H40', 'sun', 2.2)}</g>` + card(9, 45, 0, '9', 'c', .8) + card(23, 38, 0, '10', 'h', .8) + card(37, 31, 0, '4', 's', .8) + card(54, 21, 0, '8', 'd', .95) + write(14, 21, 14, '31'),
       // your first game
       climb(card(16, 38, -12, 'J', 'h', .5) + card(28, 40, 10, '5', 's', .5)),
+      // what to lead: a small card goes out first
+      back(12, 38, -12, .8) + back(24, 36, -2, .8) + card(44, 24, 9, '4', 's', 1.15) + sweep('M15 17Q18 7 28 9', 28, 9, 12),
+      // traps: they pair it, and the third one is waiting
+      card(15, 25, -10, '3', 'd', 1) + card(33, 23, 0, '3', 'c', 1) + dot(52, 25, 17, 'sun') + card(51, 25, 10, '3', 'h', 1),
+      // which two to throw: four stay, two go
+      [6, 17, 28, 39].map((x, i) => back(x, 30, -9 + i * 6, .82)).join('') + sweep('M42 12Q50 5 58 12', 58, 12, 45) + card(50, 33, 6, 'K', 'c', .78) + card(59, 35, 16, '3', 'd', .78),
+      // counting without missing any: every pair joined
+      line('M15 14L51 14M15 14L51 34M15 34L51 14M15 34L51 34', 'sun', 2.4) + card(13, 13, 0, '4', 'c', .72) + card(13, 36, 0, '4', 'd', .72) + card(53, 13, 0, '5', 'h', .72) + card(53, 36, 0, '5', 's', .72),
+      // playing to the score: the last holes
+      box(-4, 15, 74, 22, 2, 'ink') + box(-4, 16.3, 74, 19.4, 1, 'gold') + [5, 14, 23, 32, 41].map(x => dot(x, 21, 1.6, 'ink') + dot(x, 31, 1.6, 'ink')).join('') + box(49, 12, 2.4, 28, 0, 'ink') + dot(59, 26, 6, 'ink') + dot(59, 26, 4.4, 'sun') + line('M32 21L34 4', 'ink', 5) + line('M32 21L34 4', 'sun', 2.8) + line('M41 31L43 14', 'ink', 5) + line('M41 31L43 14', 'paper', 2.8),
     ],
 
     hanafuda: () => [
