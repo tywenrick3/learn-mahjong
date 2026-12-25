@@ -42,9 +42,10 @@ const counting = (() => {
 
   const friend = () => document.body && document.body.classList.contains('with-friend') && !document.body.classList.contains('inviting');
   const from = read('ts-from') || undefined;
-  function send(what, how = friend() ? 'friend' : 'solo') {
+  // room: the table of a game with friends. full: the game is full riichi
+  function send(what, how = friend() ? 'friend' : 'solo', room, full) {
     if (off()) return;
-    fetch('/api/note', { method: 'POST', keepalive: true, body: JSON.stringify({ what, who, game, how, page, from }) }).catch(() => {}); // it does not matter if one is lost
+    fetch('/api/note', { method: 'POST', keepalive: true, body: JSON.stringify({ what, who, game, how, page, from, room, full }) }).catch(() => {}); // it does not matter if one is lost
   }
 
   // Still here: once a minute, while the page is in view and has been touched lately
@@ -55,8 +56,9 @@ const counting = (() => {
 
   let open = {};
   try { open = JSON.parse(read('ts-open-games')) || {}; } catch (err) { /* start again */ }
-  const keep = (how, id) => { const k = `${game}-${how}`; if (id === undefined) delete open[k]; else open[k] = id; write('ts-open-games', JSON.stringify(open)); };
-  const same = (how, id) => open[`${game}-${how}`] === id;
+  const name = (how, full) => `${game}-${how}${full && how === 'solo' ? '-full' : ''}`; // a simple game and one of full riichi can both be waiting
+  const keep = (how, id, full) => { const k = name(how, full); if (id === undefined) delete open[k]; else open[k] = id; write('ts-open-games', JSON.stringify(open)); };
+  const same = (how, id, full) => open[name(how, full)] === id;
   const invited = { get code() { try { return sessionStorage.getItem('ts-invited') || ''; } catch (err) { return ''; } }, set code(c) { try { sessionStorage.setItem('ts-invited', c); } catch (err) { /* off */ } } };
   const byLink = () => { if (friend() && room() && invited.code === room()) { invited.code = `${room()} began`; send('invite-begin', 'friend'); } };
   let lessons = {};
@@ -73,10 +75,10 @@ const counting = (() => {
       write('ts-counted-lessons', JSON.stringify(lessons));
     },
     // id tells one table of friends from another
-    begun(how, id = 'on') {
-      if (same(how, id)) return;
-      keep(how, id);
-      send('begin', how);
+    begun(how, id = 'on', full) {
+      if (same(how, id, full)) return;
+      keep(how, id, full);
+      send('begin', how, how === 'friend' ? id : undefined, full);
       byLink();
     },
     // The host's page counts a game of friends for everyone. A guest's own page only says that
@@ -90,7 +92,7 @@ const counting = (() => {
     stayed(id) { if (same('friend', id)) { keep('friend'); send('stay', 'friend'); } },
     // somebody opened the link to a friend's table
     invited() { if (invited.code.split(' ')[0] !== room()) { invited.code = room(); send('invite', 'friend'); } },
-    ended(how, id = 'on') { if (same(how, id)) { keep(how); send('end', how); } },
+    ended(how, id = 'on', full) { if (same(how, id, full)) { keep(how, undefined, full); send('end', how, how === 'friend' ? id : undefined, full); } },
     // a game was finished here, whoever you are: for the games you play most, if you have an account
     played() {
       if (typeof people === 'undefined' || !people.me || !game) return;
@@ -99,6 +101,6 @@ const counting = (() => {
       write('ts-played', JSON.stringify([...l, { when: Date.now(), game }].slice(-200)));
     },
     // a new game against the computer, before the first move
-    fresh() { if (`${game}-solo` in open) keep('solo'); },
+    fresh(full) { if (name('solo', full) in open) keep('solo', undefined, full); },
   };
 })();

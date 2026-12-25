@@ -65,5 +65,13 @@ const row = (what, v) => ({ what, body: JSON.stringify(v) }), sent = () => asked
   ok('ts-chess-finished' in S && sync.joined(me), 'signing out leaves your own games');
   sync.left(true);
   ok(Object.keys(S).join() === 'ts-light', 'or clears them');
+
+  begin({ 'ts-chess-finished': Array.from({ length: 20 }, (_, i) => ({ when: i + 1 })), 'ts-learn-go': { at: 2, done: [0, 1], rest: false }, 'ts-learn-durak': { at: 3, done: [], rest: false }, 'ts-learn-hanafuda': { at: 0, done: [], rest: false }, 'ts-played': [{ when: 1, game: 'mahjong' }, { when: 2, game: 'chess' }] });
+  const held = Object.fromEntries(sync.holds({ chess: 34, mahjong: 11, hanafuda: 6, cribbage: 'x' }).map(g => [g.game, g]));
+  ok(held.chess.finished === 35 && held.chess.review === 20 && held.mahjong.finished === 12 && held.hanafuda.finished === 6, 'every game you finished is on your page, on any device, with those not sent yet');
+  ok(held.go.lessons === 2 && held.go.of === 8 && held.durak.at === 3 && !held.durak.lessons && !held.cribbage && !held.backgammon, 'and lessons done or on the way, but nothing you have only looked at');
+  ok(sync.holds({ chess: 4 }).find(g => g.game === 'chess').finished === 20, 'games kept from before they were counted count too');
+  const many = f => (require('fs').readFileSync(`${__dirname}/../${f}/js/lessons.js`, 'utf8').match(/^ *\{ title:.*steps: \[/gm) || []).length;
+  ok(['mahjong', 'backgammon', 'cribbage', 'hanafuda', 'go', 'chess', 'durak'].every(f => { S = {}; put({ [`ts-learn-${f}`]: { at: 1, done: [0], rest: false } }); return sync.holds()[0].of === many(f); }), 'the number of lessons in each game is right');
   console.log(bad ? `${bad} FAILED` : 'ALL TESTS PASSED');
 })();

@@ -125,11 +125,12 @@ const mp = {
     const { full, winds, red } = kept.prefs(), saved = fresh === true ? null : full ? kept.riichi(done === true) : kept.solo(done === true);
     ui.startGame({ rounds: ROUNDS, riichi: full ? { winds, red } : null, saved, keep: engine => { if (full) kept.keepRiichi(engine); else kept.keepSolo(engine); this.count(engine, 'solo'); } });
   },
-  // For the owner's page: a game begins with your first discard
+  // For the owner's page: a game begins with the first discard, which is yours, even if somebody calls it away
   count(engine, how, id) {
-    if (engine.gameOver) counting.ended(how, id);
-    else if (engine.players[0].discards.length) counting.begun(how, id);
-    else if (how === 'solo' && engine.roundNum === 1) counting.fresh();
+    const full = (typeof RiichiEngine !== 'undefined' && engine instanceof RiichiEngine) || undefined;
+    if (engine.gameOver) counting.ended(how, id, full);
+    else if (engine.players.some(p => p.discards.length || p.melds.length)) counting.begun(how, id, full);
+    else if (how === 'solo' && engine.roundNum === 1) counting.fresh(full);
   },
   async newGame() {
     const v = ui.state, begun = v && !v.gameOver && (v.roundNum > 1 || v.players[0].discards.length);

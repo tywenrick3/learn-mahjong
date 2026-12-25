@@ -6,7 +6,8 @@ browser is known only by a random number it made up, and only a hash of that is 
 names, no internet addresses. Someone new who came by a link we posted (?from=a-name), or
 by a link to a friend's table, is remembered as having come that way.
 
-Nobody on the Pi's own home connection is counted: that is the owner, and our tests.
+Nobody on the Pi's own home connection is counted: that is the owner, and our tests. Nor is the
+owner anywhere else, while signed in. A game at our own table counts if a visitor plays at it.
 
 Everything lives in one folder outside the site, by default ~/.tablesense:
   stats.db   the counts          key   the secret in the owner's link
@@ -154,6 +155,8 @@ class Stats:
                     self.db.execute(f"UPDATE came SET {'began' if what in ('begin', 'join') else 'ended'} = 1 WHERE who = ?", (who,))
             if what not in ('here', 'join', 'stay'):  # the host has counted the game
                 self.add(today, page if what == 'open' else what, game, how if what != 'open' else '')
+                if what in ('begin', 'end') and game == 'mahjong' and m.get('full') is True:
+                    self.add(today, f'full-{what}', game, how)  # and among those, full riichi
             self.save(now)
         return True
 

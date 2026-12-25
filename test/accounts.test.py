@@ -124,7 +124,7 @@ with tempfile.TemporaryDirectory() as d:
     ok(why(do, f1, 'ask', 'fay') == 'yourself' and why(do, f1, 'block', 'fay') == 'yourself', 'nor with yourself')
     now[0] += 700
     a.sync(f1, 0, [{'what': 'played', 'body': {'when': i + 1, 'game': 'go' if i % 3 else 'chess', 'x': 1}} for i in range(9)] + [{'what': 'played', 'body': {'when': 50, 'game': 'tennis'}}, G(1), G(2, 'bg-finished')])
-    ok(a.company(f1)['favourites'] == [{'game': 'go', 'n': 6}, {'game': 'chess', 'n': 3}, {'game': 'backgammon', 'n': 1}] and not any(r['what'] == 'played' for r in a.sync(f1, 0, [])['rows']), 'the games played most')
+    ok(a.company(f1)['favourites'] == [{'game': 'go', 'n': 6}, {'game': 'chess', 'n': 3}, {'game': 'backgammon', 'n': 1}] and a.company(f1)['finished'] == {'go': 6, 'chess': 3, 'backgammon': 1} and 'finished' not in str(a.company(f1)['friends']) and not any(r['what'] == 'played' for r in a.sync(f1, 0, [])['rows']), 'the games played most')
     with a.db:
         for i in range(210): a.db.execute("INSERT INTO people (id, mail, username, handle, name, picture, since) VALUES (?, ?, ?, ?, 'N', 'boat', '')", (5000 + i, f'm{i}', f'many{i}', f'many{i}'))
         a.db.executemany('INSERT INTO asks (person, whom, day) VALUES (?, ?, ?)', [(5000 + i, f3, a.today()) for i in range(100)])

@@ -35,16 +35,18 @@
   const month = when => new Date(`${when}-15T12:00`).toLocaleDateString('en', { month: 'long', year: 'numeric' });
   // What this browser holds, which is the same as the account once it has been joined
   function games() {
-    const here = sync.holds(), n = (k, one, many) => (k ? [`${k} ${k === 1 ? one : many}`] : []);
+    const here = sync.holds(page.me.finished), games = k => `${k.toLocaleString()} ${k === 1 ? 'game' : 'games'}`;
     const how = sync.failed ? 'Your latest games are safe in this browser. They could not be saved to your account just now, and it will be tried again.'
       : here.length ? 'Saved in your account. You find them on every device where you sign in.' : 'Finish a game or a lesson and it is saved in your account. You find it on every device where you sign in.';
-    return `<section><h2>Your games</h2><p>${how}</p>
-      ${here.length ? `<ul class="yo-games">${here.map(g => `<li><img src="../icons/${g.game}.svg" alt=""><div><a href="../${g.game}/${g.finished ? 'review.html' : 'learn.html'}"><strong>${GAMES[g.game]}</strong></a><span>${[...n(g.finished, 'game to review', 'games to review'), ...n(g.lessons, 'lesson done', 'lessons done')].join(', ')}</span></div></li>`).join('')}</ul>` : ''}</section>`;
+    const line = g => [g.finished && `${games(g.finished)} finished`, g.lessons ? `${g.lessons} of ${g.of} lessons done` : g.at && `At lesson ${g.at + 1} of ${g.of}`].filter(Boolean).map(t => `<span>${t}</span>`).join('');
+    return `<h2>Your games</h2><p>${how}</p>
+      ${here.length ? `<ul class="yo-games">${here.map(g => `<li><img src="../icons/${g.game}.svg" alt=""><div><a href="../${g.game}/"><strong>${GAMES[g.game]}</strong></a>${line(g)}${g.review ? `<a class="again" href="../${g.game}/review.html">Review ${g.review === g.finished ? (g.review === 1 ? 'it' : 'them') : `the last ${g.review}`}</a>` : g.lessons && g.lessons < g.of ? `<a class="again" href="../${g.game}/learn.html">Carry on learning</a>` : ''}</div></li>`).join('')}</ul>` : ''}`;
   }
   // The games in this browser go to your account
   async function settle() {
     const { me } = page;
     await sync.settle();
+    refresh(); // the account has counted what this browser brought
     people.say(me.name);
     if (page.me !== me) return;
     if (!people.me) go('email'); else if (!page.editing) render();
@@ -75,7 +77,7 @@
     const again = who && [...box.querySelectorAll('button')].find(b => b.dataset.do === who[0] && b.dataset.who === who[1]);
     if (again) again.focus({ preventScroll: true });
   }
-  const PEOPLE = ['friends', 'asks', 'asked', 'blocked', 'link', 'findable', 'online', 'favourites'];
+  const PEOPLE = ['friends', 'asks', 'asked', 'blocked', 'link', 'findable', 'online', 'favourites', 'finished'];
   // r: what the server says about you and others
   function know(r, me = page.me) {
     if (page.me !== me || !me) return;
@@ -83,8 +85,14 @@
     for (const k of PEOPLE) me[k] = r[k];
     page.alone = false;
     people.waiting = me.asks.length;
-    if (first) { if (!page.editing) render(); } else redraw();
+    if (first) { if (!page.editing) render(); } else { redraw(); recount(); }
     people.mark();
+  }
+  const seen = me => `Friends see your name, username and picture${most(me.favourites) ? `, and the games you play most: ${most(me.favourites)}` : ', and the games you play most once you have finished some'}.`;
+  function recount() {
+    if (document.getElementById('seen')) document.getElementById('seen').textContent = seen(page.me);
+    const box = document.getElementById('played'), html = games();
+    if (box && box.dataset.now !== html) { box.innerHTML = html; box.dataset.now = html; }
   }
   async function refresh() {
     const { me } = page;
@@ -156,11 +164,11 @@
       <div class="yo-who">${pictures.draw(me.picture)}<div><h1>${clean(me.name)}</h1><p>@${clean(me.username)}, here since ${month(me.since)}</p></div>${page.editing ? '' : '<button type="button" class="lk-btn" data-do="edit">Change</button>'}</div></div>
       ${page.editing ? `<div class="lk-paper yo-edit"><h2>Change your profile</h2><form class="yo-form" data-form="edit">${about(me)}${wrong()}<div class="yo-buttons"><button class="lk-btn primary">Save</button><button type="button" class="lk-btn" data-do="keep">Keep it as it was</button></div></form></div>` : ''}
       <div class="yo-cols"><div><div id="people"></div>
-        ${games()}
+        <section id="played">${games()}</section>
       </div><div class="yo-side">
         ${me.friends ? `<section><h2>Add a friend</h2><p>Send them your link. You become friends when they open it and say yes.</p><div class="yo-buttons" style="margin-top:10px"><button type="button" class="lk-btn primary" data-do="copy">Copy my friend link</button><button type="button" class="yo-link" data-do="relink">Make a new link</button></div>
-          <form data-form="find"><label class="head" for="find">Or look them up by username</label><div class="yo-row"><input id="find" name="username" maxlength="21" required autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"><button class="lk-btn">Look up</button></div>${wrong()}</form></section>
-        <section><h2>What others see</h2><p>Friends see your name, username and picture${most(me.favourites) ? `, and the games you play most: ${most(me.favourites)}` : ', and the games you play most once you have finished some'}.</p><div class="yo-set">${tick('findable', me.findable, 'People can find me by my username')}${tick('online', me.online, 'Friends can see when I am here')}</div>
+          <form data-form="find"><label class="head" for="find">Or look them up by username</label><div class="yo-row"><input id="find" name="friend" type="search" enterkeyhint="search" maxlength="21" required autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true"><button class="lk-btn">Look up</button></div>${wrong()}</form></section>
+        <section><h2>What others see</h2><p id="seen">${seen(me)}</p><div class="yo-set">${tick('findable', me.findable, 'People can find me by my username')}${tick('online', me.online, 'Friends can see when I am here')}</div>
           ${me.blocked.length ? `<h3>Blocked</h3><ul class="yo-blocked">${me.blocked.map(f => `<li><span>${clean(f.name)} (@${clean(f.username)})</span><button type="button" class="yo-link" data-do="unblock" data-who="${clean(f.username)}">Unblock</button></li>`).join('')}</ul>` : ''}</section>` : ''}
         <section><h2>Your account</h2><div class="yo-acts">${me.owner ? '<a class="lk-btn" href="../stats/">Visitors and games</a>' : ''}<button type="button" class="lk-btn" data-do="out">Sign out</button><button type="button" class="lk-btn" data-do="download">Download my data</button><button type="button" class="lk-btn" data-do="remove">Delete my account</button></div>
           <p style="margin-top:14px"><a href="../privacy/">What we keep about you</a></p></section>
@@ -201,7 +209,7 @@
     async code(v) { const r = await people.ask('in', { code: v.code.replace(/\s/g, '') }); if (r.new) go('new', '#name'); else { signedIn(r.me); settle().then(invited); } },
     async new(v) { signedIn((await people.ask('new', { name: v.name.trim(), username: v.username.trim(), picture: v.picture, age: true })).me); settle().then(invited); },
     async edit(v) { signedIn((await people.ask('change', { name: v.name.trim(), username: v.username.trim(), picture: v.picture })).me); },
-    async find(v, form) { const { person: f } = await people.ask('find', { username: v.username }); form.reset(); form.querySelectorAll('button').forEach(b => { b.disabled = false; }); await show({ ...f, ...page.me.friends.find(g => g.username === f.username) }, f.how); },
+    async find(v, form) { const { person: f } = await people.ask('find', { username: v.friend }); form.reset(); form.querySelectorAll('button').forEach(b => { b.disabled = false; }); await show({ ...f, ...page.me.friends.find(g => g.username === f.username) }, f.how); },
   };
   main.addEventListener('submit', async e => {
     e.preventDefault();
@@ -210,7 +218,7 @@
     form.querySelectorAll('button').forEach(b => { b.disabled = true; });
     form.querySelector('.yo-wrong').textContent = '';
     try { await SEND[what](values(form), form); } catch (err) {
-      if (what === 'new' && err.message === 'old') { go('email', '#email'); fault(main.querySelector('form'), 'That took a while, so your code has run out. Send yourself another one.'); return; } fault(form, say(err), { taken: 'username', username: 'username', name: 'name', code: 'code', address: 'email', nobody: 'username' }[err.message]); }
+      if (what === 'new' && err.message === 'old') { go('email', '#email'); fault(main.querySelector('form'), 'That took a while, so your code has run out. Send yourself another one.'); return; } fault(form, say(err), { taken: 'username', username: what === 'find' ? 'friend' : 'username', name: 'name', code: 'code', address: 'email', nobody: 'friend' }[err.message]); }
   });
 
   const out = () => { people.me = null; page.me = null; go('email'); };

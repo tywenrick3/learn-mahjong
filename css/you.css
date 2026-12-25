@@ -56,6 +56,7 @@ fieldset.yo-field { border: 0; padding: 0; min-width: 0; }
 .yo-acts { display: grid; gap: 10px; justify-items: start; }
 .yo-acts .lk-btn { min-width: 220px; text-align: left; }
 .yo-side input:not([type=checkbox]) { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; font: inherit; color: #22304a; background: #fff; border: 2px solid var(--text); border-radius: var(--round); }
+.yo-side input[type=search] { -webkit-appearance: none; appearance: none; } .yo-side input::-webkit-search-cancel-button { display: none; }
 .yo-row { display: flex; gap: 8px; margin-top: 4px; }
 .yo-side label.head { display: block; font-weight: 700; margin-top: 16px; }
 .yo-edit { margin: 26px 0 0 32px; max-width: 560px; border: 3px solid #22304a; }

@@ -81,7 +81,7 @@ INVITES = ((20, 10 * MINUTE),)
 RESULTS = ((60, HOUR),)
 AGREE_SECONDS = 10 * MINUTE  # for both players to report the same result
 MAX_TOGETHER = 5000          # games kept for two friends
-PLAYED_KEPT = 500            # finished games that count for the games you play most
+PLAYED_KEPT = 2000            # finished games that count for the games you play most
 MAX_COUNTED = 20000          # addresses and connections whose requests are being counted
 
 EMAIL_RE = re.compile(r"^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*$")
@@ -272,7 +272,7 @@ class Accounts:
         return hmac.new(self.key, email.encode(), hashlib.sha256).hexdigest()
 
     # ---- signing in ----
-    def ask(self, email, ip, again=False):
+    def ask(self, email, ip, again=False, ours=False):
         """Send a code. Returns the ticket that ties it to this browser. The answer never
         tells whether the address has an account."""
         email = email.strip().lower() if isinstance(email, str) else ''
@@ -293,7 +293,7 @@ class Accounts:
             with self.db:
                 self.db.execute('DELETE FROM mails WHERE day < ?', (day,))
                 self.db.execute('INSERT INTO mails VALUES (?, 1) ON CONFLICT DO UPDATE SET n = n + 1', (day,))
-                if not again:
+                if not again and not ours:
                     self.add('asked')
             self.tickets = {k: t for k, t in self.tickets.items() if t['until'] > now}
             self.tickets[digest(ticket)] = {'mail': mail, 'code': code, 'tries': 0, 'until': now + CODE_SECONDS, 'right': False}
@@ -315,7 +315,7 @@ class Accounts:
         t = self.tickets.get(digest(ticket or ''))
         return t if t and t['until'] > self.clock() and t['right'] == right else None
 
-    def enter(self, ticket, code):
+    def enter(self, ticket, code, ours=False):
         """A right code gives a session token, or None when the address is new here."""
         with self.lock:
             t = self.ticket(ticket, False)
@@ -329,8 +329,9 @@ class Accounts:
                     raise Refused('old')
                 raise Refused('code')
             row = self.db.execute('SELECT id FROM people WHERE mail = ?', (t['mail'],)).fetchone()
-            with self.db:
-                self.add('back' if row else 'new')
+            if not ours:
+                with self.db:
+                    self.add('back' if row else 'new')
             if row:
                 del self.tickets[digest(ticket)]
                 return self.session(row[0])
@@ -366,7 +367,7 @@ class Accounts:
             raise Refused('picture')
         return username, username.lower(), clean_name(m.get('name')), picture
 
-    def create(self, ticket, m):
+    def create(self, ticket, m, ours=False):
         with self.lock:
             t = self.ticket(ticket, True)
             if not t:
@@ -378,7 +379,8 @@ class Accounts:
                 with self.db:
                     person = self.db.execute('INSERT INTO people (mail, username, handle, name, picture, since) VALUES (?, ?, ?, ?, ?, ?)',
                                              (t['mail'], *values, time.strftime('%Y-%m', time.gmtime(self.clock())))).lastrowid
-                    self.add('made')
+                    if not ours:
+                        self.add('made')
             except sqlite3.IntegrityError:
                 if self.db.execute('SELECT 1 FROM people WHERE mail = ?', (t['mail'],)).fetchone():
                     raise Refused('old') from None  # made in another browser a moment ago
@@ -469,12 +471,13 @@ class Accounts:
         with self.lock, self.db:
             self.db.execute('DELETE FROM sessions WHERE token = ?', (digest(token),))
 
-    def delete(self, person):
+    def delete(self, person, ours=False):
         with self.lock, self.db:
             self.db.execute('DELETE FROM people WHERE id = ?', (person,))  # the rest goes with it
             self.near.pop(person, None)
             self.invites = {k: v for k, v in self.invites.items() if person not in k}
-            self.add('left')
+            if not ours:
+                self.add('left')
 
     # ---- friends ----
     # Somebody who has blocked you looks to you like nobody at all, and a refused request like
@@ -739,13 +742,17 @@ class Accounts:
                     'invites': [{**self.card(a), 'game': i['game'], 'room': i['room']} for a, b in list(self.invites) if b == me
                                 for i in [self.invitation(a, me)] if i and not i['no'] and not self.tables.at(i['room'], me)]}
 
-    def favourites(self, person):
-        """The games somebody has finished most of, and how many."""
+    def finished(self, person):
+        """How many games of each kind somebody has finished."""
         n = dict(self.q("SELECT json_extract(body, '$.game'), COUNT(*) FROM kept WHERE person = ? AND what = 'played' GROUP BY 1", person))
         for what, k in self.q("SELECT what, COUNT(*) FROM kept WHERE person = ? AND at > 0 AND what != 'played' GROUP BY what", person):
             g = what[:-9].replace('bg', 'backgammon')  # finished before games were counted
             n[g] = max(n.get(g, 0), k)
-        return [{'game': g, 'n': k} for g, k in sorted(n.items(), key=lambda x: (-x[1], x[0]))[:3]]
+        return n
+
+    def favourites(self, person):
+        """The three they have finished most of, for their friends."""
+        return [{'game': g, 'n': k} for g, k in sorted(self.finished(person).items(), key=lambda x: (-x[1], x[0]))[:3]]
 
     def company(self, me):
         """All that the page about you says about other people."""
@@ -771,7 +778,7 @@ class Accounts:
                     # asked at a table, without knowing the username of somebody who does not want to be found by it
                     'asked': [c if self.social_findable(p) else {**c, 'username': ''} for (p,) in self.q('SELECT whom FROM asks WHERE person = ? AND day > ? ORDER BY day', me, since).fetchall() for c in [self.card(p)]],
                     'blocked': cards('SELECT whom FROM blocks WHERE person = ?', me),
-                    'link': link, 'findable': bool(findable), 'online': bool(online), 'favourites': self.favourites(me)}
+                    'link': link, 'findable': bool(findable), 'online': bool(online), 'favourites': self.favourites(me), 'finished': self.finished(me)}
 
     # ---- for the owner ----
     def owns(self, person):
@@ -972,11 +979,12 @@ class Desk:
             return a.sync(person, m['rev'], m['put']), [self.cookie('in', token, SESSION_SECONDS)] if due else [], {}
         m = self.read(h)
         if what == 'code':
-            new = a.ask(m.get('email'), self.ip(h), a.waiting(ticket))
+            new = a.ask(m.get('email'), self.ip(h), a.waiting(ticket), getattr(h, 'ours', bool)())
             a.forget(ticket)  # only the newest code works
             return {}, [self.cookie('code', new, NEW_SECONDS + CODE_SECONDS)], {}
         if what in ('in', 'new'):
-            made = a.enter(ticket, m.get('code')) if what == 'in' else a.create(ticket, m)
+            home = getattr(h, 'ours', bool)()
+            made = a.enter(ticket, m.get('code'), home) if what == 'in' else a.create(ticket, m, home)
             if not made:
                 return {'new': True}, [], {}
             if token:
@@ -994,7 +1002,7 @@ class Desk:
         if not person:
             raise Refused('out', 401)
         if what == 'delete':
-            a.delete(person)
+            a.delete(person, getattr(h, 'ours', bool)())
             return {}, gone, {}
         if what == 'here':
             return a.here(person, m), [], {}

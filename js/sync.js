@@ -11,6 +11,7 @@
 
 const sync = (() => {
   const GAMES = { mahjong: 'mahjong', backgammon: 'bg', cribbage: 'cribbage', hanafuda: 'hanafuda', go: 'go', chess: 'chess', durak: 'durak' };
+  const LESSONS = { mahjong: 15, backgammon: 7, cribbage: 7, hanafuda: 6, go: 8, chess: 10, durak: 12 }; // how many each game has
   const FINISHED = ['bg-finished', 'chess-finished', 'cribbage-finished', 'go-finished'];
   const LEARN = Object.keys(GAMES).map(g => `learn-${g}`);
   const SOLVED = ['chess-solved'];
@@ -140,10 +141,15 @@ const sync = (() => {
   const clear = () => yours().forEach(drop);
 
   const it = {
-    // What is kept in this browser, for the page about you
-    holds() {
-      return Object.entries(GAMES).map(([game, id]) => ({ game, finished: FINISHED.includes(`${id}-finished`) ? list(`${id}-finished`).length : 0, lessons: lesson(parse(read(`ts-learn-${game}`))).done.length }))
-        .filter(g => g.finished || g.lessons);
+    // What you have played and learned, for the page about you: games finished, those of them that can
+    // still be reviewed, and lessons. count is the account's own tally, which knows about every
+    // device; the games it has not been told of yet are added
+    holds(count = {}) {
+      const played = list('played');
+      return Object.entries(GAMES).map(([game, id]) => {
+        const review = FINISHED.includes(`${id}-finished`) ? list(`${id}-finished`).length : 0, { done, at } = lesson(parse(read(`ts-learn-${game}`)));
+        return { game, review, finished: Math.max(review, (Number.isSafeInteger(count[game]) ? count[game] : 0) + played.filter(g => g.game === game).length), lessons: done.filter(i => i < LESSONS[game]).length, of: LESSONS[game], at: Math.min(at, LESSONS[game] - 1) };
+      }).filter(g => g.finished || g.lessons || g.at);
     },
     // Whether these games belong to the account signed in
     joined: me => { const s = state(); return Boolean(s && s.id === me.id); },

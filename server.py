@@ -306,6 +306,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         except ValueError:
             return False
 
+    def uncounted(self):
+        """Somebody who is not a visitor: at the Pi's home, or the owner signed in anywhere."""
+        try:
+            return self.ours() or bool(desk and desk.owner(self))
+        except sqlite3.Error:
+            return False
+
     def numbers(self):
         self.private = True
         key = self.has_key()
@@ -336,8 +343,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             try:
                 m = tablesense_stats.read(body)
                 # what breaks is worth knowing wherever it happens
-                if (isinstance(m, dict) and m.get('what') == 'problem') or not self.ours():
+                if isinstance(m, dict) and (m.get('what') == 'problem' or not self.uncounted()):
                     stats.note(m, self.headers.get('User-Agent', ''))
+                elif isinstance(m, dict) and m.get('what') in ('begin', 'end') and isinstance(m.get('room'), str):
+                    with lock:
+                        visited = rooms.get(m['room'], {}).get('visited')
+                    if visited:  # our own table, but a visitor plays at it: the game counts, and we do not
+                        stats.note({**m, 'who': None})
             except sqlite3.Error:
                 pass  # a full disk, perhaps: the games matter more
         self.send_response(204)
@@ -402,7 +414,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.reply(200, {'ok': True})
 
     def stream(self, code, me):
-        mine = Peer(self.connection)
+        mine, visitor = Peer(self.connection), not self.uncounted()
         q = mine.q
         q.put_nowait(json.dumps({'you': me, 'stream': mine.name}))  # tell the browser its public id
         person = None
@@ -459,10 +471,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # a reconnect changes nothing for the others, so only the newcomer is told
             for other in ([mine] if old is not None else list(room['peers'].values())):
                 push(other, text)
-            open_now = len(rooms)
+            if visitor:
+                room['visited'] = True
+            open_now = sum('visited' in r for r in rooms.values())
         introduce(code)
         try:
-            if stats and not self.ours():
+            if stats and visitor:
                 stats.tables(open_now)
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream')
