@@ -11,7 +11,7 @@
 
 const sync = (() => {
   const GAMES = { mahjong: 'mahjong', backgammon: 'bg', cribbage: 'cribbage', hanafuda: 'hanafuda', go: 'go', chess: 'chess', durak: 'durak' };
-  const LESSONS = { mahjong: 20, backgammon: 12, cribbage: 12, hanafuda: 6, go: 16, chess: 16, durak: 12 }; // how many each game has
+  const LESSONS = { mahjong: 20, backgammon: 12, cribbage: 12, hanafuda: 10, go: 16, chess: 16, durak: 12 }; // how many each game has
   const FINISHED = ['bg-finished', 'chess-finished', 'cribbage-finished', 'go-finished', 'hanafuda-finished'];
   const LEARN = Object.keys(GAMES).map(g => `learn-${g}`);
   const SOLVED = ['chess-solved'];

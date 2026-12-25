@@ -48,6 +48,7 @@ const lessonArt = (() => {
     maple: ['paper', () => [[.5, -6, .95, 10], [-1.5, 7.5, .78, -25]].map(([x, y, k, a]) => turned(x, y, a, `<g transform="scale(${k})">${p('M0-8L2-4L7-5L5-1L8 3L3 3L1 7H-1L-3 3L-8 3L-5-1L-7-5L-2-4Z', 'sun') + line('M0 6V10', 'ink', 1.2)}</g>`)).join('')],
     moon: ['sun', () => dot(0, -5, 6.5, 'paper') + p('M-10.4 16.4V8Q0-3 10.4 7V16.4Z', 'ink')],
     cup: ['paper', () => p('M-8-2H8Q7 6 2 7V9H4V11H-4V9H-2V7Q-7 6-8-2Z', 'sun') + `<ellipse cy="-2" rx="8" ry="2.4" style="fill:var(--l-gold)"/>` + bloom(0, -10, .6, 'gold')],
+    curtain: ['paper', () => line('M-10-11Q0-14 10-9', 'ink', 1.8) + bloom(-4.5, -8, .7) + bloom(4, -5, .75) + p('M-10.4 2Q0 6 10.4 2V16.4H-10.4Z', 'sun') + [-7, 0, 7].map(x => box(x - 1.3, 4.2, 2.6, 12, 0, 'paper')).join('')],
     ribbon: ['paper', () => line('M-10 11Q0 4 10 12', 'green', 2) + p('M-3.5-13H4.5V10L.5 7L-3.5 10Z', 'sun')],
     bird: ['gold', () => p('M-8-4Q-4-9 1-6L9-9L5-1Q4 5-3 4Q-7 2-8-4Z', 'ink') + p('M-8-4L-10.5-2.5L-7-1.5Z', 'paper') + line('M-10 9H10M-2 4V9', 'ink', 1.6)],
     pine: ['paper', () => line('M6 16Q-2 6 2-6', 'ink', 2.4) + p('M-9-2A7 6 0 0 1 5-2ZM-3-9A6 5 0 0 1 9-9ZM-9 8A6 5 0 0 1 3 8Z', 'green')],
@@ -246,6 +247,14 @@ const lessonArt = (() => {
       dot(52, 12, 7, 'gold') + p('M13 36Q10 12 33 7Q45 5 51 14Q43 14 38 20Q30 28 25 36Z', 'ink') + p('M14.5 35Q12 14 33 8.7Q43 7 48.5 13Q41 14 36.5 19Q29 27 24 35Z', 'paper') + p('M19 17Q25 11 32 9L34 15Q27 20 24 25ZM15 28L23 29L22 35H14.8Z', 'sun') + p('M28 9Q26 1 36 2Q38 5 38 8Z', 'sun') + p('M32 23Q40 24 41 31Q33 31 28 28Z', 'sun') + dot(43, 11.5, 1.3, 'ink') + dot(8, 28, 1.8, 'paper') + dot(4, 21, 1.3, 'paper') + dot(33, 33, 1.5, 'paper') + p('M-1 36Q8 31 17 35T35 36T53 36T71 36V49H-1Z', 'mid') + line('M4 43Q11 39 18 43M40 43Q47 39 54 43', 'light', 1.6),
       // your first game
       climb(flower(16, 37, -12, 'moon', .5) + flower(28, 39, 10, 'cherry', .5)),
+      // which cards to take first: the cup and its two partners
+      flower(15, 26, -12, 'moon', 1) + flower(51, 26, 12, 'curtain', 1) + flower(33, 23, 0, 'cup', 1.12),
+      // what are they collecting: two ribbons, and room for a third
+      flower(13, 24, -4, 'ribbon', 1.02) + flower(33, 24, 3, 'ribbon', 1.02) + `<g stroke-dasharray="3.2 4">${line('M44.5 8H62.5V40H44.5Z', 'paper', 2.2)}</g>` + write(53.5, 30, 17, '?', 'paper'),
+      // counting the months: three of four seen
+      [10, 25, 40].map((x, i) => flower(x, 24, 0, 'iris', .72)).join('') + back(56, 24, 0, .78),
+      // koi-koi or stop: two ways to go
+      box(-1, 38, 68, 11, 0, 'green') + box(30.4, 5, 5.2, 38, 1, 'ink') + box(31.7, 6, 2.6, 36, .5, 'wood') + p('M20 8H51L59 14.5L51 21H20Z', 'ink') + p('M21.4 9.4H50.4L56.8 14.5L50.4 19.6H21.4Z', 'sun') + p('M46 22H15L7 28.5L15 35H46Z', 'ink') + p('M44.6 23.4H15.6L9.2 28.5L15.6 33.6H44.6Z', 'paper'),
     ],
 
     durak: () => [

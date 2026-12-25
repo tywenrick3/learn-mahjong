@@ -14,7 +14,7 @@ for (const s of steps) {
   assert(new Set(all).size === all.length && all.every(c => c >= 0 && c < 48), `${s.title}: real cards`);
   if (!s.task) continue;
   const row = s.rows.find(r => r.tap), all2 = pickings(row.cards, s.pick), good = all2.filter(s.goal);
-  assert(good.length === 1, `${s.title}: exactly one answer, found ${good.length}`);
+  assert(good.length === (s.either || 1), `${s.title}: exactly ${s.either || 1} right, found ${good.length}`);
   for (const p of all2) if (!s.goal(p)) assert(typeof s.no === 'function' ? s.no(p) : s.no, `${s.title}: a miss gets an answer`);
 }
 const year = steps.find(s => s.year);

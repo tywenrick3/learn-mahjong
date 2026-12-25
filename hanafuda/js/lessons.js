@@ -59,6 +59,47 @@ const LESSONS = (() => {
       { title: 'Your coach', text: 'A game is three, six or twelve rounds, and you choose when you start one. Other tables may play by slightly different rules. The list beside the table shows every set and how far along you are, so there is nothing to memorise. Try a move yourself first. If you are stuck, ask the coach: first a nudge, then the answer.',
         rows: [{ label: 'On the table', cards: [32, 1, 22], told: [32] }, { label: 'Your hand', cards: [35, 47, 6], told: [35] }] },
     ] },
+    // ---- after the first games. test/better-lessons.test.js plays out many deals to check these answers ----
+    { title: 'Which cards to take first', later: true, steps: [
+      { title: 'Not all brights are equal', text: 'It is the start of a round and nobody has taken anything. Three of these are brights, and the other is the deer. Tap the one most worth taking.',
+        task: true, pick: 1, rows: [{ label: 'On the table', cards: [0, 28, 44, 36], tap: true }], goal: p => p[0] === H.MOON, ok: 'The moon needs only the sake cup to be worth 5, and it counts toward three brights as well.', no: p => p[0] === 36 ? 'The deer needs both the boar and the butterflies before it scores. One of the others needs only one more card.' : 'A good card, but it needs two more brights before it scores. Which of these needs only one more card?' },
+      { title: 'Once you have the cup', text: 'You have the sake cup. Two of these would each give you 5 points at once. Tap both.',
+        task: true, pick: 2, rows: [{ label: 'You have', cards: [32] }, { label: 'On the table', cards: [44, 28, 24, 8, 0], tap: true }], goal: p => p.includes(H.MOON) && p.includes(H.CURTAIN), ok: 'The moon and the curtain. These two and the cup are the three cards to look for first in any round.', no: 'You need the two brights that make a pair with the cup: one from March and one from August.' },
+      { title: 'Which animal?', text: 'Most animals only count toward five animals, for 1 point. Three of them also make a set of their own, for 5. Tap the one worth more than the others.',
+        task: true, pick: 1, rows: [{ label: 'On the table', cards: [16, 29, 24, 4], tap: true }], goal: p => p[0] === 24, ok: 'The boar, which goes with the deer and the butterflies. The poem ribbons and the blue ribbons are worth more than plain red ribbons in the same way.', no: 'That one only counts toward five animals. Look for one of boar, deer and butterflies.' },
+      { title: 'Can it still be finished?', text: 'You turned over a maple, and it matches two cards. You have the boar and a blue ribbon. They have the butterflies. Tap the card to take.',
+        task: true, pick: 1, rows: [{ label: 'You have', cards: [24, 33] }, { label: 'They have', cards: [20] }, { label: 'On the table', cards: [36, 37], tap: true }], goal: p => p[0] === 37, ok: 'That makes two blue ribbons, and nobody has taken the third. The deer would have gone with a set you can no longer finish.', no: 'They have the butterflies, so nobody can finish boar, deer, butterflies now. The other card belongs to a set you can still make.' },
+    ] },
+    { title: 'What are they collecting?', later: true, steps: [
+      { title: 'Read their cards', text: 'Look at what they have taken before you look at your own hand. Which card on the table would score for them at once?',
+        task: true, pick: 1, rows: [{ label: 'They have', cards: [12, 1, 33, 5] }, { label: 'On the table', cards: [37, 29, 9, 20], tap: true }], goal: p => p[0] === 9, ok: 'They have two of the three poem ribbons, and this is the third.', no: p => p[0] === 37 ? 'That would only be their second blue ribbon. They are closer to something else.' : 'That does not finish anything for them yet. Look at the ribbons they have.' },
+      { title: 'Get in the way', text: 'It is your turn. You have no brights yet, and they have the boar and the deer. Tap the card to play.',
+        task: true, pick: 1, rows: [{ label: 'They have', cards: [24, 36] }, { label: 'On the table', cards: [20, 0, 13] }, { label: 'Your hand', cards: [22, 2, 43, 18], tap: true }], goal: p => p[0] === 22, ok: 'Your peony takes the butterflies, and now they cannot finish that set.', no: p => p[0] === 2 ? 'The crane is tempting, but it is only your first bright. They need just the butterflies for 5 points.' : 'That matches nothing here. Can you take the card they need?' },
+      { title: 'What not to leave', text: 'Nothing in your hand matches the table, so you have to leave a card there. They have the boar and the deer. Tap the card you must not leave.',
+        task: true, pick: 1, rows: [{ label: 'They have', cards: [24, 36] }, { label: 'On the table', cards: [13, 26] }, { label: 'Your hand', cards: [20, 37, 18], tap: true }], goal: p => p[0] === 20, ok: 'Any peony would take the butterflies and give them 5 points. While you hold them, nobody can.', no: 'That one is safer. Which card would finish a set for them?' },
+      { title: 'After you take it', text: 'You have the butterflies now. They still have four animals, two of them the boar and the deer. If they take one more animal, what does it bring them?',
+        rows: [{ label: 'They have', cards: [24, 36, 29, 12] }, { label: 'You have', cards: [20] }], options: ['5 points', '1 point', 'Nothing'], answer: 1, why: 'Any five animals are worth 1 point. That still lets them end the round, but you have taken away the 5.' },
+    ] },
+    { title: 'Counting the months', later: true, steps: [
+      { title: 'Four of everything', text: 'Each month has only four cards, so you can often work out what is left. Here is every peony anyone has seen. How many are still hidden?',
+        rows: [{ label: 'Already taken', cards: [21, 23] }, { label: 'On the table', cards: [22] }], options: ['None', 'One', 'Two'], answer: 1, why: 'Three of the four are here. The last one is the butterflies, so that is the only card that can take this peony.' },
+      { title: 'A safe card to leave', text: 'Nothing in your hand matches the table. They have two brights, and two wisterias have already been taken. Tap a card that is safe to leave.',
+        task: true, pick: 1, either: 2, rows: [{ label: 'They have', cards: [0, 28] }, { label: 'Wisterias already taken', cards: [12, 15] }, { label: 'On the table', cards: [1, 37] }, { label: 'Your hand', cards: [13, 14, 10, 46], tap: true }], goal: p => H.month(p[0]) === 3, ok: 'You hold the last two wisterias. Nobody else can take this one, so you can pick it up with the other later.', no: p => p[0] === 10 ? 'If they hold the curtain, they can take that cherry with it and finish three brights. Look for a month where nobody else has a card.' : 'If they hold the phoenix, they can take that paulownia with it and finish three brights. Look for a month where nobody else has a card.' },
+      { title: 'What can wait', text: 'You can take the sake cup or the curtain this turn. Two chrysanthemums have already been taken. Tap the card to play first.',
+        task: true, pick: 1, rows: [{ label: 'Chrysanthemums already taken', cards: [33, 35] }, { label: 'On the table', cards: [32, 8, 25] }, { label: 'Your hand', cards: [34, 10, 46], tap: true }], goal: p => p[0] === 10, ok: 'Take the curtain while you can. You hold the only other chrysanthemum, so the cup will still be there next turn, and together they are worth 5.', no: p => p[0] === 34 ? 'You hold the last chrysanthemum, so nobody else can take the cup. The curtain may be gone by your next turn.' : 'That takes nothing. Two good cards are on the table, and one of them cannot wait.' },
+    ] },
+    { title: 'Koi-koi or stop?', later: true, steps: [
+      { title: 'Plenty of turns left', text: 'You have just made moon viewing, for 5 points, and you have the phoenix too. You each have six cards left, and they have only the cuckoo. What would you do?',
+        rows: [{ label: 'You have', cards: [28, 32, 44] }, { label: 'They have', cards: [12] }], options: ['Stop and take 5', 'Koi-koi'], answer: 1, why: 'The curtain alone would bring you 10 more, and the crane 5. They have almost nothing, so this is a good time to play on.' },
+      { title: 'The same set, later', text: 'You have the same three cards. This time you each have two cards left, and they have four cards that matter. What would you do?',
+        rows: [{ label: 'You have', cards: [28, 32, 44] }, { label: 'They have', cards: [24, 36, 5, 9] }], options: ['Stop and take 5', 'Koi-koi'], answer: 0, why: 'You have only two turns to find something. They need just the butterflies or the pine poem ribbon, and it would count double.' },
+      { title: 'Already at seven', text: 'You have the three poem ribbons, and six ribbons in all. That is 5 points and 2 more. You each have four cards left. What would you do?',
+        rows: [{ label: 'You have', cards: [1, 5, 9, 13, 17, 25] }, { label: 'They have', cards: [4, 12] }], options: ['Stop', 'Koi-koi'], answer: 0, why: '7 points are doubled, so stopping brings you 14. One more ribbon would add only 2 to that, and you could lose it all.' },
+      { title: 'They said koi-koi', text: 'They made the three poem ribbons and said koi-koi. Now you have made moon viewing, for 5 points. You each have four cards left. What would you do?',
+        rows: [{ label: 'You have', cards: [28, 32] }, { label: 'They have', cards: [1, 5, 9] }], options: ['Stop', 'Koi-koi'], answer: 0, why: 'Because they said koi-koi, your 5 points are doubled to 10, and their ribbons score nothing. Take it.' },
+      { title: 'Look at the score', text: 'This is the last round, and you are 8 points behind. You have made moon viewing, for 5 points, and you each have three cards left. What would you do?',
+        rows: [{ label: 'You have', cards: [28, 32, 44] }, { label: 'They have', cards: [24, 17] }], options: ['Stop and take 5', 'Koi-koi'], answer: 1, why: 'Stopping would leave you 3 points short, and there are no more rounds. Playing on is your only chance to win.' },
+    ] },
   ];
 })();
 
@@ -67,6 +108,7 @@ if (typeof document !== 'undefined') cardStage.start({
   key: 'ts-learn-hanafuda', scene: 'hill', lessons: LESSONS, card: draw.card,
   above: s => s.year ? draw.year(draw.month(s.rows[0].cards[0])) : '',
   ready: { title: 'You are ready to play', text: 'Your first game is against the computer, playing relaxed, with the coach beside you. The sake cup is a good card to look for first.', links: [['Play a game', './']] },
+  further: { heading: 'After your first games', count: 'Later lesson', ready: { title: 'That is every lesson', text: 'In your next few games, look at what they have taken before each turn. The review shows you the choices that mattered most.', links: [['Play a game', './'], ['Review a game', 'review.html']] } },
 });
 // The picture of the year: tap a flower and its four cards lie below
 if (typeof document !== 'undefined') $('table').addEventListener('click', e => {
