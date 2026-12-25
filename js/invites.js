@@ -58,6 +58,7 @@ const invites = (() => {
   // ---- being invited ----
   function show() {
     const now = (people.me && people.invites) || [], key = i => `${i.username} ${i.room}`, i = now.find(x => !closed.has(key(x)));
+    lake.call('invite', i && GAMES[i.game] ? `${i.name} invites you` : '');
     const old = document.querySelector('.lk-invited');
     if (old && i && old.dataset.key === key(i)) return;
     if (old) old.remove();

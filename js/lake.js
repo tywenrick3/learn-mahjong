@@ -154,6 +154,20 @@ const lake = {
     });
   },
 
+  // The name of the browser's tab says so while you are looking at something else:
+  // call('turn', 'Your turn') or call('invite', 'Ana invites you'), and '' once it is over
+  calls: { turn: '', invite: '' },
+  title: null,
+  call(what, text) {
+    this.calls[what] = text;
+    if (this.title === null) { this.title = document.title; document.addEventListener('visibilitychange', () => this.named()); }
+    this.named();
+  },
+  named() {
+    const says = document.hidden && (this.calls.turn || this.calls.invite), name = says ? `${says} | ${this.title}` : this.title;
+    if (document.title !== name) document.title = name;
+  },
+
   // A question before something is lost. Resolves to true for yes, false for no, and null if it was closed without an answer.
   ask({ title, text, yes, no }) {
     return new Promise(done => {

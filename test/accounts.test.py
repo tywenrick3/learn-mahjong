@@ -101,7 +101,8 @@ with tempfile.TemporaryDirectory() as d:
     a.here(f2, {'game': 'chess', 'page': 'learn'}); g = a.company(f1)['friends'][0]
     ok(g['here'] and (g['game'], g['page']) == ('chess', 'learn') and 'last' not in g and not any('id' in g or 'mail' in g for _ in g), 'a friend is here')
     a.here(f2, {'game': '<b>', 'page': ['x']}); g = a.company(f1)['friends'][0]; ok(g['game'] == g['page'] == '', 'only games there are')
-    now[0] += 46; g = a.company(f1)['friends'][0]; ok('here' not in g and re.fullmatch(r'\d{4}-\d\d-\d\d', g['last']), 'and then was')
+    now[0] += 40; ok(a.here(f2, {'away': True})['friends'], 'a page nobody looks at is answered')
+    now[0] += 6; g = a.company(f1)['friends'][0]; ok('here' not in g and re.fullmatch(r'\d{4}-\d\d-\d\d', g['last']), 'and then was')
     a.here(f2, {}); a.choose(f2, {'online': False, 'findable': 'no'}); g = a.company(f1)['friends'][0]
     ok('here' not in g and 'last' not in g and a.company(f2)['findable'] is True, 'unless they would rather not say')
     a.choose(f2, {'online': True, 'findable': False})

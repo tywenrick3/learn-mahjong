@@ -647,6 +647,8 @@ const ui = {
       : btn('undo', 'Undo', false, !g.steps.length) + btn('finish', 'Finish turn', true, !g.canFinish());
     this.renderCoach();
     this.renderResult();
+    const yours = this.opening || (g.phase === 'offer' ? !mine : mine); // an offer waits for the other player
+    lake.call('turn', this.table && !this.table.asking && !this.rolling && !this.hold && g.phase !== 'over' && yours ? 'Your turn' : '');
     strip.update({ mine: !this.rolling && (mine || g.phase === 'offer') && g.phase !== 'over', friend: !!this.table, away: this.hold || g.phase === 'over', off: this.off(), coach: !this.hold && !this.table && !this.off(), asked: !!this.advice && !this.advice.symbol, thinking: this.asking });
     if (this.keys && document.activeElement === document.body) { // what you were on is gone: go to what comes next
       const to = $('result').querySelector('button') || document.querySelector('#actions .primary:not(:disabled)') || (moving && $('board').querySelector('.hit[role]'));

@@ -732,14 +732,16 @@ class Accounts:
                 self.q('UPDATE social SET link = ? WHERE person = ?', secrets.token_urlsafe(16), me)
 
     def here(self, me, m):
-        """A sign of life. Returns how many people wait for an answer, and whether you have friends."""
+        """A sign of life. Returns how many people wait for an answer, and whether you have friends.
+        With "away" the page is open but not looked at: it is told the same, and you are not here."""
         game = m.get('game') if m.get('game') in GAMES else ''
         with self.lock:
             now, day = self.clock(), self.day()
-            self.near[me] = now, (game, 'learn' if m.get('page') == 'learn' else 'play' if m.get('page') == 'play' else '')
+            if m.get('away') is not True:
+                self.near[me] = now, (game, 'learn' if m.get('page') == 'learn' else 'play' if m.get('page') == 'play' else '')
             if len(self.near) > 1000:
                 self.near = {k: v for k, v in self.near.items() if now - v[0] < HERE_SECONDS}
-            if self.social(me)[3] != day:
+            if m.get('away') is not True and self.social(me)[3] != day:
                 with self.db:
                     self.q('UPDATE social SET last = ? WHERE person = ?', day, me)
             return {'waiting': self.one('SELECT COUNT(*) FROM asks WHERE whom = ? AND NOT refused AND day > ?', me, self.today() - ASK_DAYS)[0],

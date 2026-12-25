@@ -12,6 +12,16 @@ const lake = vm.runInNewContext(`${fs.readFileSync('js/lake.js', 'utf8')}; lake`
 assert(lake.help({}) === 'comments' && lake.help({ comments: true }) === 'comments' && lake.help({ comments: false }) === 'quiet', 'a choice from before is carried over');
 assert(lake.help({ coach: 'off', comments: true }) === 'off' && lake.help({ coach: 'loud' }) === 'comments', 'a new choice counts, and nonsense does not');
 
+// the name of the tab while you look at something else
+const tab = box.document; Object.assign(tab, { title: 'Go | Table Sense', hidden: false, addEventListener: (what, f) => { tab.changed = f; } });
+const look = hidden => { tab.hidden = hidden; tab.changed(); return tab.title; };
+lake.call('invite', 'Ana invites you');
+assert(tab.title === 'Go | Table Sense' && look(true) === 'Ana invites you | Go | Table Sense', 'an invitation is in the name of a tab you are not looking at');
+lake.call('turn', 'Your turn');
+assert(tab.title === 'Your turn | Go | Table Sense' && look(false) === 'Go | Table Sense', 'your turn comes first, and the name is as it was when you are back');
+look(true); lake.call('turn', ''); lake.call('invite', '');
+assert(tab.title === 'Go | Table Sense', 'and when there is nothing to say');
+
 // the colours, read from lake.css
 const css = fs.readFileSync('css/lake.css', 'utf8'), known = {};
 for (const light of lake.LIGHTS) {

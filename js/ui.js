@@ -347,6 +347,7 @@ const ui = {
     reactions.update(this.friends ? { me, others: mp.seats.map((s, seat) => ({ ...s, seat })).filter(s => s.cid && s.cid !== net.id).map(s => ({ cid: s.cid, seat: s.seat, name: net.called(s.cid, s.name) })), over: engine.gameOver } : null);
     strip.place(focus);
     this.renderCoach(engine, { canTsumo, list, step, claim });
+    lake.call('turn', this.friends && (myTurn || claim) ? 'Your turn' : '');
     strip.update({ mine: !!(myTurn || claim), friend: false, away: false, off: this.help() === 'off', coach: this.help() !== 'off', asked: !!(list ? step : claim && this.asked.step), tell: Boolean(myTurn && !step && this.greet(engine)) });
     const wait = motion.after(engine);
     this.refocus();

@@ -358,6 +358,7 @@ const shell = {
       $('coach').innerHTML = this.hold || duel.net ? this.friendPanel() : off ? (news ? `<h2>${news.title}</h2><p>${news.text}</p>` : '') : this.coachPanel(v, mine);
     }
     reactions.update(this.hold || !duel.net ? null : { me: v.me, others: duel.others.map(({ i, cid }) => ({ cid, seat: i, name: duel.many ? duel.nameOf(i) : this.them() })), over: v.phase === 'over' });
+    lake.call('turn', mine && duel.net ? 'Your turn' : '');
     strip.update({ mine, friend: !!duel.net, away: this.hold || !!this.overHtml, off, coach: !this.hold && !duel.net && !off, asked: this.asked > 0, thinking: this.thinking });
     this.refocus(mine);
   },
