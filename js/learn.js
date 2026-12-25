@@ -123,6 +123,13 @@ const learn = {
       const b = e.target.closest('[data-lesson]');
       if (b) { at = Number(b.dataset.lesson); step = 0; rest = false; show(); $('stage').scrollIntoView({ block: 'nearest' }); const h = $('panel').querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true }); if (h.getBoundingClientRect().top < 0) $('panel').scrollIntoView(); }
     });
+    // On a phone the buttons wait at the edge of the screen while there is more to read under them, and only then does the last line fade
+    const fade = () => { const b = $('panel').querySelector('.ln-buttons'); if (b) b.classList.toggle('more', $('panel').getBoundingClientRect().bottom - b.getBoundingClientRect().bottom > 4); };
+    addEventListener('scroll', fade, { passive: true });
+    addEventListener('resize', fade);
+    new MutationObserver(fade).observe($('panel'), { childList: true });
+    if (document.fonts) document.fonts.ready.then(fade);
     show();
+    fade();
   },
 };

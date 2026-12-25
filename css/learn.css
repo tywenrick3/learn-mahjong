@@ -42,7 +42,7 @@
 }
 @media (max-width: 600px) and (min-height: 600px) { /* any shorter, and they would leave no room to read */
   #panel .ln-buttons { position: sticky; bottom: 0; background: var(--paper); }
-  #panel .ln-buttons::before { content: ''; position: absolute; inset: -20px 0 100%; background: linear-gradient(transparent, var(--paper)); pointer-events: none; } /* there is more to read under here */
+  #panel .ln-buttons.more::before { content: ''; position: absolute; inset: -20px 0 100%; background: linear-gradient(transparent, var(--paper)); pointer-events: none; } /* there is more to read under here */
 }
 
 /* cards on the stage */

@@ -11,17 +11,20 @@
 //     off     the coach is off: there is no button, unless its panel has news of the game
 //     tell    the coach has something a new player needs, so it opens once by itself
 //     coach, asked, thinking   for the heron: is there a coach, has it been asked, is it working it out
+//
+// With friends there is a duck in the top right corner, which opens the reactions (react.js). It never
+// moves, and the strip keeps that corner free, so a tap meant for the duck is never a move in the game.
+// An upright tablet has it too, at the foot of the table, where the column beside the table is below it.
 const strip = (() => {
-  const phone = matchMedia('(max-width: 560px)'), $ = s => document.querySelector(s);
+  const phone = matchMedia('(max-width: 560px)'), tablet = matchMedia('(min-width: 561px) and (max-width: 980px) and (min-height: 481px)'), $ = s => document.querySelector(s);
   const coach = $('#coach'), home = document.createComment('the coach');
   coach.before(home);
   const button = (cls, label) => Object.assign(document.createElement('button'), { type: 'button', className: cls, textContent: label });
-  const ask = button('lk-btn strip-ask', ''), label = document.createElement('span'), shut = button('strip-shut', '');
+  const ask = button('lk-btn strip-ask', ''), label = document.createElement('span'), shut = button('strip-shut', ''), duck = button('strip-duck', '');
   ask.append(heron.badge, label);
   const ducks = () => (typeof reactions === 'undefined' ? null : reactions), quick = () => Boolean(ducks() && ducks().on()); // with friends (react.js)
-  const slim = () => quick() && !knocked; // only the ducks are needed here: they take the place of the words, and the strip stays as high as it was
+  const slim = () => quick() && !knocked; // only the ducks are needed here: they take the place of the words, or go above them when it is your turn
   ask.setAttribute('aria-controls', 'coach');
-  shut.setAttribute('aria-label', 'Close the coach');
   shut.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>';
   let now = { away: true }, told = false, open = false, knocked = false, read = '', slid = 0, left = 0;
 
@@ -39,15 +42,19 @@ const strip = (() => {
 
   // Put the coach where it belongs. The table may just have been redrawn, and the strip with it.
   function place(focus = document.activeElement) {
-    const row = $('.strip'), used = phone.matches && !now.away && row, d = ducks(), few = used && slim();
+    const row = $('.strip'), used = phone.matches && !now.away && row, d = ducks(), few = slim() && (used || (tablet.matches && !now.away && row && row.matches('.dl-foot')));
+    const corner = few || (used && quick());
     if (used && !few) { if (coach.parentElement !== row) { row.append(coach); if (d) coach.after(d.tray); } }
     else if (coach.previousSibling !== home) { home.after(coach); if (d) coach.after(d.tray); }
-    if (used) { if (ask.parentElement !== row) { row.append(shut, ask); if (d) ask.prepend(d.badge); } }
-    else if (ask.isConnected) { ask.remove(); shut.remove(); }
+    if (used) { if (ask.parentElement !== row) row.append(ask); } else ask.remove();
+    if (used || few) { if (shut.parentElement !== row) row.append(shut); } else shut.remove();
+    if (corner) { if (duck.parentElement !== row) row.append(duck); if (d.badge.parentElement !== duck) duck.append(d.badge); } else duck.remove();
     if (few) { if (d.row.parentElement !== row) row.append(d.row); } else if (d && d.row.parentElement !== d.tray) d.tray.prepend(d.row);
     document.body.classList.toggle('has-strip', !!used);
-    if (focus && focus !== document.activeElement && focus.isConnected && (focus === ask || focus === shut || coach.contains(focus) || (d && (d.tray.contains(focus) || d.row.contains(focus))))) focus.focus({ preventScroll: true });
-    return used;
+    document.body.classList.toggle('has-ducks', !!corner);
+    if (row && !used && !few) row.classList.remove('talking', 'ducking', 'mine');
+    if (focus && focus !== document.activeElement && focus.isConnected && (focus === ask || focus === shut || focus === duck || coach.contains(focus) || (d && (d.tray.contains(focus) || d.row.contains(focus))))) focus.focus({ preventScroll: true });
+    return used || few ? row : null;
   }
 
   function update(next) {
@@ -58,7 +65,7 @@ const strip = (() => {
       open = false;
     }
     if (now.off && coach.hidden && !quick()) open = false;
-    if (now.tell && !now.off && !told) told = open = true;
+    if (now.tell && !now.off && !told && !quick()) told = open = true; // with friends it would be the ducks that open
     const knock = !!coach.querySelector('[data-do="letIn"]');
     if (knock && !knocked) open = true; // someone is at the door
     knocked = knock;
@@ -67,7 +74,7 @@ const strip = (() => {
 
   function show() {
     const row = place();
-    heron.update({ coach: now.coach, talking: now.asked && (!row || open), thinking: now.thinking });
+    heron.update({ coach: now.coach, talking: now.asked && (!row || !phone.matches || open), thinking: now.thinking });
     if (!row) { slid = 0; return; }
     const b = question(), said = comment();
     if (open && said) read = words(said);
@@ -78,16 +85,19 @@ const strip = (() => {
       : b && open && b.dataset.do === 'askCube' || b && open && further(b) ? b.textContent.trim()
       : b && !further(b) ? 'Hint' : now.off ? 'News' : now.friend ? 'Table' : 'Coach';
     ask.classList.toggle('news', !open && !!said);
-    if (quick()) label.textContent = ducks().resting ? 'Sent' : 'React';
-    ask.hidden = (coach.hidden && !quick()) || (open && !b);
+    ask.hidden = quick() || coach.hidden || (open && !b);
     ask.setAttribute('aria-expanded', !!open);
-    if (now.mine && !(open && slim()) || open && !slim()) requestAnimationFrame(slide); // never while a card is in the air
+    duck.hidden = !!open;
+    duck.setAttribute('aria-label', quick() && ducks().resting ? 'Sent' : 'React');
+    duck.classList.toggle('sent', quick() && ducks().resting);
+    shut.setAttribute('aria-label', slim() ? 'Close the reactions' : 'Close the coach');
+    if (now.mine || open) requestAnimationFrame(slide); // never while a card is in the air
   }
 
   // Slide the page so that what is above the strip clears it, and back when it can
   function slide() {
     const row = $('.strip');
-    if (!row || !row.contains(ask) || (slim() && !now.mine)) return; // the row of ducks is no taller than the strip
+    if (!row || !row.contains(ask) || (slim() && !now.mine && !open && !slid)) return; // nothing to do while you wait
     const most = document.documentElement.scrollHeight - document.documentElement.clientHeight; // the page is shorter once the strip has closed
     const above = $('.strip-over') || row.previousElementSibling, top = above.getBoundingClientRect().bottom;
     const over = Math.ceil(top + row.offsetHeight - document.documentElement.clientHeight), by = over > 0 ? over : slid && Math.abs(scrollY - Math.min(left, most)) < 3 ? -Math.min(slid, -over) : 0;
@@ -104,8 +114,14 @@ const strip = (() => {
     if (press) b.click();
     show();
   });
+  duck.addEventListener('click', e => {
+    open = true;
+    show();
+    if (!e.detail) ducks().row.querySelector('button')?.focus({ preventScroll: true }); // from the keyboard
+  });
   const done = () => { open = false; show(); requestAnimationFrame(slide); }; // closed again, also when you have chosen a duck
-  shut.addEventListener('click', () => { done(); ask.focus({ preventScroll: true }); });
+  shut.addEventListener('click', () => { done(); (quick() ? duck : ask).focus({ preventScroll: true }); });
   phone.addEventListener('change', show);
+  tablet.addEventListener('change', show);
   return { update, place, show, done };
 })();

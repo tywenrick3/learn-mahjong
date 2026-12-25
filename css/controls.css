@@ -49,7 +49,7 @@ button.ctl-line::after { display: none; } /* it does something, and leads nowher
 .rx-hide { display: grid; justify-items: start; margin-top: 6px; } .rx-hide button { min-height: 44px; text-align: left; overflow-wrap: anywhere; }
 @media (max-height: 480px) and (min-width: 561px) { .rx { order: -1; } .lk-paper.rx { padding: 10px 10px 4px; } .rx-row { gap: 6px; } .rx button { font-size: .85rem; } }
 @media (hover: hover) { .rx-hide button:hover, .rx [data-react]:not([aria-disabled]):hover span { text-decoration: underline; text-underline-offset: 3px; } }
-.rx-badge:empty { display: none; } .rx-badge .duck { width: 26px; margin: -3px 8px -3px -4px; } .strip-ask:has(.rx-badge:not(:empty)) { display: inline-flex; align-items: center; }
+.rx-badge:empty { display: none; }
 .strip .rx { display: none; }
 .strip.talking .rx { display: block; order: -3; flex: 1 0 100%; padding: 2px 34px 0 0; border: 0; background: none; } .strip .rx-hide { margin-top: 2px; }
 
