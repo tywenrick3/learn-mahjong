@@ -79,11 +79,11 @@ const review = {
       this.tap(e.target.closest('.hit[role]'));
     });
 
-    const wanted = Number(new URLSearchParams(location.search).get('game'));
-    this.open(this.games.find(s => s.when === wanted) || this.games[0]);
+    const asked = new URLSearchParams(location.search), wanted = Number(asked.get('game')), item = this.games.find(s => s.when === wanted);
+    this.open(item || this.games[0], item && asked.has('at') ? Number(asked.get('at')) : null); // back from a lesson
   },
 
-  open(item) {
+  open(item, at = null) {
     const game = item && BackgammonGame.fromJSON(item.game);
     this.run++;
     Object.assign(this, { item, game, me: (item && item.me) || 0, weighed: [], turns: [], names: [], failed: false, at: null, cubing: false, doubles: [], shown: null, seen: new Set(), known: new Map(), attempt: null });
@@ -97,6 +97,7 @@ const review = {
     }
     $('games').value = this.games.indexOf(item);
     history.replaceState(null, '', `?game=${item.when}`);
+    if (at in game.record) this.at = at;
     this.render();
     this.study();
     this.studyDoubles();
@@ -137,7 +138,7 @@ const review = {
     if (had) {
       this.weighed = had;
       this.count();
-      this.render();
+      this.enter();
       return;
     }
     const helpers = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) },
@@ -402,7 +403,7 @@ const review = {
     const other = !theirs ? '' : theirs[1] < .05 ? '' : theirs[0] === 'double' ? (d.about.j.tooGood ? `${Them} would have done better to play on for a gammon.` : `It was too early for ${this.them()} to double.`)
       : theirs[0] === 'take' ? `${Them} would have done better to give up.` : `${Them} gave up too soon, and should have taken it.`;
     const wins = d.player === this.me ? d.about.odds.win : 1 - d.about.odds.win;
-    return `${top(c.title)}<p>${c.text}${other ? ` ${other}` : ''}</p><dl class="rv-path"><dt>Your chance of winning then</dt><dd>${percent(wins)}</dd><dt>What the game was worth</dt><dd>${coach.points(d.about.stake)}</dd></dl>`;
+    return `${top(c.title)}<p>${c.text}${other ? ` ${other}` : ''}</p><dl class="rv-path"><dt>Your chance of winning then</dt><dd>${percent(wins)}</dd><dt>What the game was worth</dt><dd>${coach.points(d.about.stake)}</dd></dl>${n ? card.lesson('backgammon', 'Doubling', this.item.when) : ''}`;
   },
 
   summaryText() {
@@ -423,14 +424,18 @@ const review = {
     // A game given up too soon was not decided by the dice or the moves
     const end = this.doubles[n], early = this.game.result.passed && end && end.replyCost >= .05;
     const right = names.proudest(this.names, this.turns, this.me), hardest = [...worst].sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0], all = who => gamecard.tally(this.names, i => this.turns[i].player === who), none = who => this.turns.filter((t, i) => t.player === who && !this.names[i]).length;
+    const one = card.lessonFor(worst.map(i => ({ title: this.lesson(i), cost: this.turns[i].cost }))), learn = one ? card.lesson('backgammon', one.title, this.item.when, undefined, one.covers) : '';
     return gamecard.summary({ facts: this.facts(), headline: early ? `${won ? this.them(true) : 'You'} gave up too soon` : analysis.headline(s, won, them), them: this.item.friend ? them : 'Computer',
       about: `<div class="rv-bars"><span class="ends"><span>Helped ${this.item.friend ? them : 'computer'}</span><span>Helped you</span></span><span></span>${row('Dice', s.dice)}${row('Moves', s.play)}</div>
         <p class="rv-note">The bars count points${this.game.stake > 1 ? ' before any doubling' : ''}: ${this.game.match ? 'a plain win is worth 1, and gammons count for what they do at this match score.' : 'a plain win is worth 1, and a gammon 2.'}</p>`,
       right: right !== undefined && { turn: right, mark: mark(right), text: text(right), cost: gamecard.NAMES[this.names[right]] },
       hardest: hardest !== undefined && trial(hardest), more: worst.filter(i => i !== hardest).map(trial),
-      ...(this.game.cubed && this.doubles.length ? { none: 'You made no mistakes with your checkers.', also: `<h3>Doubling</h3>${slips.length ? doubling : '<p>You made no clear mistakes with the cube.</p>'}` } : {}),
+      ...(this.game.cubed && this.doubles.length ? { none: 'You made no mistakes with your checkers.', also: `<h3>Doubling</h3>${slips.length ? doubling : '<p>You made no clear mistakes with the cube.</p>'}${learn}` } : { also: learn }),
       mine: all(this.me), theirs: all(1 - this.me), others: [none(this.me), none(1 - this.me)] });
   },
+
+  // The lesson on a mistake of your own, if one fits
+  lesson(i) { const r = this.game.record[i]; return teach.lesson(r.before, this.turns[i].position, r.after); },
 
   // What the card about the whole game says
   facts() {
@@ -472,7 +477,9 @@ const review = {
       : a.done ? `${idea(a.game.position)} ${a.grade === 'best' ? '' : a.cost < .02 ? 'It is as good as the best move.' : 'It is close to the best move.'}`
       : known ? idea(t.position)
       : `${coach.trouble(r.before, t.position, r.after, [t.best, t.played]).replace(/^This (\w+)s /, 'Your move $1s ')} Move a checker to try something better.`;
-    return `${top(title)}${card.two(mine, best)}${told}<p>${a.done ? `<strong>${this.verdict(a)}</strong> ` : ''}${said}</p>`;
+    // Not before you have tried or looked: its name could give the answer away
+    const learn = (known || a.done) && !a.busy && this.lesson(i);
+    return `${top(title)}${card.two(mine, best)}${told}<p>${a.done ? `<strong>${this.verdict(a)}</strong> ` : ''}${said}</p>${learn ? card.lesson('backgammon', learn, this.item.when, i) : ''}`;
   },
 };
 

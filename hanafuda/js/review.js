@@ -46,11 +46,11 @@ const review = {
     });
     ridge.follow($('graph'), () => this.steps ? this.steps.length : 0, i => this.show(i));
     new ResizeObserver(() => this.drawGraph()).observe($('graph'));
-    const wanted = Number(new URLSearchParams(location.search).get('game'));
-    this.open(this.games.find(g => g.when === wanted) || this.games[0]);
+    const asked = new URLSearchParams(location.search), wanted = Number(asked.get('game')), item = this.games.find(g => g.when === wanted);
+    this.open(item || this.games[0], item && asked.has('at') ? Number(asked.get('at')) : null); // back from a lesson
   },
 
-  open(item) {
+  open(item, at = null) {
     Object.assign(this, { item, steps: item ? analysis.replay(item) : null, heights: [], rated: [], turns: [], names: [], at: null, shown: null, seen: new Set(), attempt: null });
     $('pick').hidden = !item;
     if (!item) {
@@ -62,6 +62,7 @@ const review = {
     }
     $('games').value = this.games.indexOf(item);
     history.replaceState(null, '', `?game=${item.when}`);
+    if (at in this.steps) this.at = at;
     this.render();
     this.study();
   },
@@ -214,15 +215,18 @@ const review = {
     const mark = i => gamecard.mark(this.names[i]), text = i => `<span>${this.place(i)}: ${this.short(i)}</span>`, trial = i => ({ turn: i, mark: mark(i), text: text(i), cost: this.cost(this.turns[i]) });
     const right = names.proudest(this.names, this.steps, this.turns, me), hardest = [...worst].sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0], none = who => names.chose(this.steps, this.turns, who).filter(t => !names.one(t)).length;
     const lost = [['cards', 'playing cards'], ['calls', 'stopping or playing on']].filter(([k]) => mine.lost[k] >= .1).map(([k, word]) => `${points(mine.lost[k].toFixed(1))} by ${word}`);
-    const called = calls.map(i => ({ turn: i, ...(this.names[i] ? { mark: mark(i) } : { symbol: '–' }), text: `<span>${this.place(i)}: ${this.outcome(i)}</span>`, cost: this.names[i] ? gamecard.NAMES[this.names[i]] : '' }));
+    const called = calls.map(i => ({ turn: i, ...(this.names[i] ? { mark: mark(i) } : { symbol: '–' }), text: `<span>${this.place(i)}: ${this.outcome(i)}</span>`, cost: this.names[i] ? gamecard.NAMES[this.names[i]] : '' })), one = card.lessonFor(worst.map(i => ({ title: this.lesson(i), cost: this.turns[i].cost })));
     return gamecard.summary({ facts: this.facts(), headline: analysis.headline(s, winner, me, them), them: this.item.friend ? them : 'Computer',
       about: `<div class="rv-bars"><span class="ends"><span>Helped ${this.item.friend ? them : 'computer'}</span><span>Helped you</span></span><span></span>${row('Cards', s.cards)}${row('Choices', s.play)}</div>
         <p class="rv-note">The bars count games out of 100: how many more you would win, or lose, because of the cards and because of what each of you chose.</p>${lost.length ? `<p>On average your mistakes gave up ${list(lost)}.</p>` : ''}`,
       right: right !== undefined && { turn: right, mark: mark(right), text: text(right), cost: gamecard.NAMES[this.names[right]] },
       hardest: hardest !== undefined && trial(hardest), more: worst.filter(i => i !== hardest).map(trial),
-      also: `${worst.length ? '<p class="rv-note">“3 in 100” means the better choice wins 3 more games in 100.</p>' : ''}${called.length ? `<h3>When you had a set</h3>${card.list(called)}` : ''}`,
+      also: `${worst.length ? '<p class="rv-note">“3 in 100” means the better choice wins 3 more games in 100.</p>' : ''}${called.length ? `<h3>When you had a set</h3>${card.list(called)}` : ''}${one ? card.lesson('hanafuda', one.title, this.item.when, undefined, one.covers) : ''}`,
       mine: names.tally(this.names, this.steps, me), theirs: names.tally(this.names, this.steps, 1 - me), others: [none(me), none(1 - me)] });
   },
+
+  // The lesson on a mistake of your own, if one fits
+  lesson(i) { const t = this.turns[i]; return teach.lesson(this.steps[i].see, t.best.a, t.a); },
 
   // What the card about the whole game says
   facts() {
@@ -260,7 +264,9 @@ const review = {
       known ? { do: 'playBest', name: show(t.best.a), what: call ? 'Better' : 'Better card', stand: `${percent(t.before)} to win`, on: this.shown === 'best' } : { do: 'showBetter', name: 'Show me', what: call ? 'What was better' : 'A better card', ask: true });
     const hint = () => this.table.advise(s.see, this.rated[i], 1).text;
     const said = tried ? `<strong>${this.verdict(tried)}</strong> ${wrong ? hint() : this.reason(i, tried)}` : known ? this.table.because(s.see, t.best, this.rated[i]) : `It cost you ${this.cost(t).replace(' in 100', ' more wins in 100')}. ${hint()}`;
-    return `${top(label(name))}${two}${name === 'blunder' ? gamecard.blunder(`${this.item.when}:${i}`, 'choice') : ''}<p>${said}</p>`;
+    // Not before you have tried or looked: its name could give the answer away
+    const learn = (known || tried) && this.lesson(i);
+    return `${top(label(name))}${two}${name === 'blunder' ? gamecard.blunder(`${this.item.when}:${i}`, 'choice') : ''}<p>${said}</p>${learn ? card.lesson('hanafuda', learn, this.item.when, i) : ''}`;
   },
 };
 

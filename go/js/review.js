@@ -54,11 +54,11 @@ const review = {
     draw.arrows(p => { this.spot = p; });
     ridge.follow($('graph'), () => this.views ? this.views.length - 1 : 0, i => this.show(i));
     new ResizeObserver(() => this.drawGraph()).observe($('graph'));
-    const wanted = Number(new URLSearchParams(location.search).get('game'));
-    this.open(this.games.find(s => s.when === wanted) || this.games[0]);
+    const asked = new URLSearchParams(location.search), wanted = Number(asked.get('game')), item = this.games.find(s => s.when === wanted);
+    this.open(item || this.games[0], item && asked.has('at') ? Number(asked.get('at')) : null); // back from a lesson
   },
 
-  open(item) {
+  open(item, at = null) {
     Object.assign(this, { item, views: item ? analysis.replay(item) : null, looks: [], turns: [], names: [], stakes: {}, failed: false, at: null, shown: null, seen: new Set(), attempt: null });
     $('pick').hidden = !item;
     if (!item) {
@@ -68,6 +68,7 @@ const review = {
     }
     $('games').value = this.games.indexOf(item);
     history.replaceState(null, '', `?game=${item.when}`);
+    if (at in item.moves) this.at = at;
     this.render();
     this.study();
   },
@@ -91,7 +92,7 @@ const review = {
     if (had) {
       this.looks = had;
       this.count();
-      this.render();
+      this.enter();
       return;
     }
     this.renderPanel();
@@ -245,11 +246,14 @@ const review = {
     if (this.turns.length < n) return `<h2>Reading the game…</h2><p>${this.turns.length} of ${n} moves. The ridge above the board shows how many points you were ahead or behind, and it fills in as I go.</p>`;
     const { me } = this.item, { worst } = analysis.summary(this.turns, me), mark = i => gamecard.mark(this.names[i]), move = i => `Move ${i + 1}, ${this.turns[i].p < 0 ? 'a pass' : go.name(this.turns[i].p, this.item.size)}`;
     const row = i => ({ turn: i, mark: mark(i), text: move(i), cost: `Cost ${count(Math.round(this.turns[i].cost), 'point')}` });
-    const right = names.proudest(this.names, this.views, this.looks, this.turns, me), hardest = [...worst].sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0], all = who => gamecard.tally(this.names, i => this.turns[i].player === who), none = who => this.turns.filter((t, i) => t.player === who && !this.names[i]).length;
+    const right = names.proudest(this.names, this.views, this.looks, this.turns, me), hardest = [...worst].sort((a, b) => this.turns[b].cost - this.turns[a].cost)[0], all = who => gamecard.tally(this.names, i => this.turns[i].player === who), none = who => this.turns.filter((t, i) => t.player === who && !this.names[i]).length, one = card.lessonFor(worst.map(i => ({ title: this.lesson(i), cost: this.turns[i].cost })));
     return gamecard.summary({ facts: this.facts(), headline: analysis.headline(this.turns, this.item, this.them()), them: this.item.friend ? this.them() : 'Computer',
       right: right !== undefined && { turn: right, mark: mark(right), text: move(right), cost: gamecard.NAMES[this.names[right]] },
-      hardest: hardest !== undefined && row(hardest), more: worst.filter(i => i !== hardest).map(row), mine: all(me), theirs: all(1 - me), others: [none(me), none(1 - me)] });
+      hardest: hardest !== undefined && row(hardest), more: worst.filter(i => i !== hardest).map(row), also: one ? card.lesson('go', one.title, this.item.when, undefined, one.covers) : '', mine: all(me), theirs: all(1 - me), others: [none(me), none(1 - me)] });
   },
+
+  // The lesson on a mistake of your own, if one fits
+  lesson(i) { const t = this.turns[i]; return teach.lesson(this.views[i], t.p, t.best, this.looks[i], this.looks[i + 1]); },
 
   // What the card about the whole game says
   facts() {
@@ -296,7 +300,9 @@ const review = {
       : a.p !== null ? `${a.p === t.best ? better() : why(a.p)} ${a.grade === 'best' ? '' : a.cost < .8 ? 'It is as good as the best move.' : `It is within ${count(Math.ceil(a.cost), 'point')} of the best move.`}`
       : this.prompt(a) || `${wasted} ${known ? better() : 'Tap the board to try something better.'}`;
     const told = this.names[i] === 'blunder' ? gamecard.blunder(`${this.item.when}:${i}`) : '';
-    return `${top(title)}${two}${told}<p>${a.p !== null ? `<strong>${this.verdict(a)}</strong> ` : ''}${said}</p>`;
+    // Not before you have tried or looked: its name could give the answer away
+    const learn = (known || a.p !== null) && !a.busy && this.lesson(i);
+    return `${top(title)}${two}${told}<p>${a.p !== null ? `<strong>${this.verdict(a)}</strong> ` : ''}${said}</p>${learn ? card.lesson('go', learn, this.item.when, i) : ''}`;
   },
 };
 
