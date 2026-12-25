@@ -139,7 +139,10 @@ const think = (() => {
     if (v.phase === 'call') return [{ type: 'stop' }, { type: 'koi' }];
     return v.hands[v.me].flatMap(card => { const l = H.matches(v.field, card); return l.length === 2 ? l.map(take => ({ type: 'play', card, take })) : [{ type: 'play', card }]; });
   }
+  // Returns what the round brings seat 0 when a set made by this very choice is met with the quick
+  // player's answer, with stopping, and with koi-koi. Without a new set the three are the same
   function make(t, seat, a, v, random) {
+    const same = p => [p, p, p];
     if (a.type === 'play') {
       t.hands[seat].splice(t.hands[seat].indexOf(a.card), 1);
       lay(t, seat, a.card, a.take);
@@ -148,14 +151,21 @@ const think = (() => {
       const l = t.field[MONTH[a.take]], held = v.pending.card;
       gather(t, seat, held); gather(t, seat, a.take);
       t.field[MONTH[a.take]] = l.filter(c => c !== a.take && c !== held);
-    } else if (a.type === 'stop') return (seat ? -1 : 1) * paid(t, seat, t.best[seat]);
+    } else if (a.type === 'stop') return same((seat ? -1 : 1) * paid(t, seat, t.best[seat]));
     else {
       t.koi[seat]++;
-      if (t.hands[1 - seat].length) t.turn = 1 - seat; else if (!t.hands[seat].length) return 0;
-      return finish(t, random);
+      if (t.hands[1 - seat].length) t.turn = 1 - seat; else if (!t.hands[seat].length) return same(0);
+      return same(finish(t, random));
+    }
+    const now = points(t.n[seat]);
+    if (now > t.best[seat] && t.hands[seat].length) {
+      const on = plays_on(t, seat, now), stop = (seat ? -1 : 1) * paid(t, seat, now);
+      after(t, seat, true);
+      const koi = finish(t, random);
+      return [on ? koi : stop, stop, koi];
     }
     const end = after(t, seat);
-    return end === null ? finish(t, random) : end;
+    return same(end === null ? finish(t, random) : end);
   }
 
   // The chance of winning the game with this lead and this many rounds to come
@@ -166,25 +176,29 @@ const think = (() => {
     return x > 0 ? 1 - p : p;
   }
 
-  // Every choice with its score, best first
+  // Every choice with its score, best first. If a choice makes a set, the player may stop or say
+  // koi-koi, and each way of deciding is averaged over all the deals before the best one is
+  // taken. Taking the better result deal by deal would be deciding with the hidden cards face up
   function rate(v, deals = DEALS) {
     const me = v.me, them = 1 - me, random = generator(seedOf(v)), base = pack(v), lead = v.scores[me] - v.scores[them], rounds = v.rounds - v.round;
     const seen = new Set([...v.hands[me], ...v.field, ...v.taken[0], ...v.taken[1]]), rest = H.ALL.filter(c => !seen.has(c)), many = v.hands[them].length;
-    let list = choices(v).map(a => ({ a, sum: 0, pts: 0, n: 0 })), out = [];
+    let list = choices(v).map(a => ({ a, sums: [0, 0, 0], pts: [0, 0, 0], n: 0 })), out = [];
+    const way = m => m.sums.indexOf(Math.max(...m.sums)), score = m => m.sums[way(m)] / m.n;
     if (list.length > 1) deals.forEach((count, stage) => {
-      if (stage) { list.sort((x, y) => y.sum / y.n - x.sum / x.n); out = list.slice(KEEP); list = list.slice(0, KEEP); }
+      if (stage) { list.sort((x, y) => score(y) - score(x)); out = list.slice(KEEP); list = list.slice(0, KEEP); }
       for (let d = 0; d < count; d++) {
         for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)), x = rest[i]; rest[i] = rest[j]; rest[j] = x; }
         base.deck = rest.slice(many);
         const theirs = rest.slice(0, many), seed = Math.floor(random() * 2147483645) + 1;
         base.hands = me ? [theirs, v.hands[1]] : [v.hands[0], theirs];
         for (const m of list) {
-          const p = make(copy(base), me, m.a, v, generator(seed)) * (me ? -1 : 1); // the same cards for every choice
-          m.pts += p; m.sum += chance(lead + p, rounds); m.n++;
+          const ends = make(copy(base), me, m.a, v, generator(seed)); // the same cards for every choice
+          for (let w = 0; w < 3; w++) { const p = me ? -ends[w] : ends[w]; m.pts[w] += p; m.sums[w] += chance(lead + p, rounds); }
+          m.n++;
         }
       }
     });
-    return [...list, ...out].map(({ a, sum, pts, n }) => ({ a, score: n ? sum / n : 1, points: n ? pts / n : 0 })).sort((x, y) => y.score - x.score || y.points - x.points);
+    return [...list, ...out].map(m => ({ a: m.a, score: m.n ? score(m) : 1, points: m.n ? m.pts[way(m)] / m.n : 0 })).sort((x, y) => y.score - x.score || y.points - x.points);
   }
 
   // The chance of winning for someone who sees both hands, but not the order of the deck. A review draws
@@ -197,7 +211,7 @@ const think = (() => {
       for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
       base.deck = rest;
       const seed = Math.floor(random() * 2147483645) + 1;
-      list.forEach((a, k) => { const t = copy(base), p = a ? make(t, s.turn, a, s, generator(seed)) : finish(t, generator(seed)); sums[k] += chance(lead + (me ? -p : p), rounds); });
+      list.forEach((a, k) => { const t = copy(base), p = a ? make(t, s.turn, a, s, generator(seed))[0] : finish(t, generator(seed)); sums[k] += chance(lead + (me ? -p : p), rounds); });
     }
     return (s.turn === me ? Math.max(...sums) : Math.min(...sums)) / ways;
   }

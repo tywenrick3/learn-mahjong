@@ -80,6 +80,31 @@ assert(r.won / r.games > .6, `Strong beats Relaxed (${r.won} of ${r.games})`);
   assert(T.rate(v([10, 40], 6)).find(m => m.a.type === 'stop').score === 0, 'last round: stopping far behind cannot win');
   assert(T.chance(5, 1) > T.chance(5, 4) && Math.abs(T.chance(0, 3) - .5) < 1e-6 && Math.abs(T.chance(7, 2) + T.chance(-7, 2) - 1) < 1e-6, 'a lead is worth more with fewer rounds to come');
 }
+// A set that can be made with a card from the hand is worth at least what stopping with it pays
+{
+  // three brights, with the other side one butterfly short of theirs
+  const v = { me: 0, phase: 'play', turn: 0, round: 3, rounds: 6, scores: [0, 0], best: [0, 0], koi: [0, 0], hands: [[10, 22, 43, 46], [null, null, null, null]], field: [8, 13, 20], taken: [[0, 44], [24, 36]], left: 33, pending: null };
+  const rated = T.rate(v), three = rated.find(m => m.a.card === 10);
+  assert(three.score >= T.chance(5, 3) - 1e-9 && three.points >= 5 - 1e-9 && rated[0].score >= three.score, `the curtain makes three brights (${three.points.toFixed(1)} points)`);
+  let seed = 31, met = 0;
+  const random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+  while (met < 300) {
+    const s = H.start(random, undefined, { rounds: 6 });
+    while (s.phase !== 'over') {
+      const seat = H.waiting(s)[0], v = H.view(s, seat);
+      if (s.phase === 'play' && T.choices(v).length > 1) {
+        const made = T.choices(v).map(a => { const l = H.matches(v.field, a.card), took = !l.length ? [] : [a.card, ...(l.length === 2 ? [a.take] : l)]; return { a, base: H.total(H.sets([...v.taken[seat], ...took])) }; }).filter(m => m.base > v.best[seat]);
+        const rated = made.length ? T.rate(v, LESS) : [];
+        for (const { a, base } of made) {
+          const sure = base * (base >= 7 ? 2 : 1) * (v.koi[1 - seat] ? 2 : 1), m = rated.find(m => m.a.card === a.card && m.a.take === a.take);
+          met++;
+          assert(m.score >= T.chance(v.scores[seat] - v.scores[1 - seat] + sure, v.rounds - v.round) - 1e-9, `a set of ${base} is worth stopping with (${m.score.toFixed(3)})`);
+        }
+      }
+      H.act(s, seat, coach.choose(v, 'steady', random), nothing, random);
+    }
+  }
+}
 console.log(`${r.games} games, Strong beats Relaxed ${(r.won / r.games * 100).toFixed(0)}%; ${(r.ms / r.asked).toFixed(0)} ms a choice, ${r.slow.toFixed(0)} at most`);
 console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);
