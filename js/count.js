@@ -1,6 +1,6 @@
 // count.js — tells the site's own server that a page was opened, that someone is still
-// there, that a game or a lesson began or ended, and what broke, for the owner's page
-// (stats/). A browser is known by a random number it makes up here. Nothing about the person or their moves is sent.
+// there, that a game or a lesson began or ended, for the owner's page (stats/). What broke
+// is told by faults.js. A browser is known by a random number it makes up here. Nothing about the person or their moves is sent.
 //
 // A game counts as begun at the person's first move, and is remembered as open until it
 // ends, so that coming back to it later does not count it again.
@@ -26,20 +26,6 @@ const counting = (() => {
     if (!write('ts-visitor', who)) who = null; // cannot be remembered, so it would look like someone new every time
     else if (by) write('ts-from', by);
   }
-  // What breaks, a few times a page at most. Only faults in our own files: extensions have theirs
-  const told = new Set(), version = ((document.currentScript.src.match(/[?&]v=(\w+)/) || [])[1]) || '';
-  function broke(err, file, line) {
-    const text = String((err && err.message) || err || '').slice(0, 160);
-    if (!file && err && err.stack) { const m = String(err.stack).match(/(https?:\/\/[^\s)]+?):(\d+)(:\d+)?\)?(\n|$)/); if (m) [, file, line] = m; }
-    if (!text || !file || !file.startsWith(location.origin) || told.size >= 4 || off()) return;
-    const at = `${new URL(file).pathname.slice(1) || 'index.html'}${line ? `:${line}` : ''}`;
-    if (told.has(text + at)) return;
-    told.add(text + at);
-    fetch('/api/note', { method: 'POST', keepalive: true, body: JSON.stringify({ what: 'problem', text, at, game, page, version }) }).catch(() => {});
-  }
-  addEventListener('error', e => { if (e.message) broke(e.error || e.message, e.filename, e.lineno); });
-  addEventListener('unhandledrejection', e => { if (e.reason instanceof Error) broke(e.reason); });
-
   const friend = () => document.body && document.body.classList.contains('with-friend') && !document.body.classList.contains('inviting');
   const from = read('ts-from') || undefined;
   // room: the table of a game with friends. kind: true for full riichi, 'capture' for Go's capture game

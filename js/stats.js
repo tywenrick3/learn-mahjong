@@ -107,7 +107,7 @@
           ${m.memory === undefined ? '' : row('Memory', percent(m.memory), m.memory)}
           ${m.heat === undefined ? '' : row('Temperature, slows down at 80 °C', `${m.heat} °C`, m.heat / 80)}
           ${row('Storage', percent(m.disk), m.disk)}</ul>`)}
-        <div class="st-foot"><p class="st-note">Visits from your home internet are not counted, nor yours anywhere else while you are signed in, and neither are automated tests. A game you play with someone from outside does count. A visitor is one browser, so a phone and a laptop count as two. Someone who clears their browser's storage counts again.</p>
+        <div class="st-foot"><p class="st-note">Visits from your home internet are not counted, nor yours anywhere else while you are signed in, and neither are automated tests or the search engines and other robots that say what they are. A game you play with someone from outside does count. A visitor is one browser, so a phone and a laptop count as two. Someone who clears their browser's storage counts again.</p>
           <label class="st-me"><input type="checkbox" id="me" ${off ? 'checked' : ''}> Leave this browser out everywhere</label>${s.key && signedIn && s.accounts && !s.accounts.claimed ? '<button type="button" class="lk-btn" data-do="claim">Let my account open this page</button>' : ''}</div>`;
     },
   };

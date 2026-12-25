@@ -40,6 +40,15 @@ with tempfile.TemporaryDirectory() as d:
     s = T.Stats(d, lambda: now[0]); ok(s.key == key and s.report()['everyone'] == 3, 'kept through a restart'); s.close()
 with tempfile.TemporaryDirectory() as d:
     s = T.Stats(d, lambda: now[0])
+    phone = 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36'
+    seen = lambda agent: s.note({'what': 'open', 'page': 'history', 'game': 'chess', 'who': A}, agent)
+    broke = lambda agent: s.note({'what': 'problem', 'text': 'story is not defined', 'at': 'js/history.js:6', 'page': 'history', 'game': 'chess'}, agent)
+    robots = (phone + ' (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)', 'Mozilla/5.0 (compatible; YandexBot/3.0)', phone + ' (compatible; Google-InspectionTool/1.0)', 'facebookexternalhit/1.1', phone.replace('Chrome', 'HeadlessChrome'))
+    ok(not any(seen(a) or broke(a) for a in robots) and s.report()['everyone'] == 0 and not s.report()['problems'], 'robots are not visitors, and what breaks for them is not listed')
+    ok(seen(phone) and broke(phone) and seen(phone.replace('Nexus 5X', 'CUBOT X30')) and s.report()['everyone'] == 1, 'people with telephones are, whatever make')
+    s.close()
+with tempfile.TemporaryDirectory() as d:
+    s = T.Stats(d, lambda: now[0])
     IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1'
     p = lambda **k: s.note({'what': 'problem', 'text': 'x is not a function', 'at': 'js/ui.js:12', 'game': 'chess', 'page': 'play', 'version': '8d9a400', **k}, IPHONE)
     ok(p() and p() and p(page='learn', game='go') and p(text='<b>\n\x00bad'), 'errors are taken')

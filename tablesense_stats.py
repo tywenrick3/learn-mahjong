@@ -125,7 +125,7 @@ class Stats:
 
     def note(self, m, agent=''):
         """One note from a page. Anything that is not expected is ignored."""
-        if not isinstance(m, dict):
+        if not isinstance(m, dict) or robot(agent):
             return False
         if m.get('what') == 'problem':
             return self.problem(m, agent)
@@ -272,6 +272,14 @@ class Stats:
                 'games': games,
                 'peaks': {what: {'n': n, 'at': at} for what, n, at in q('SELECT what, n, at FROM peaks')},
             }
+
+
+ROBOT_RE = re.compile(r'(?<!cu)bots?\b|crawl|spider|slurp|headless|lighthouse|inspectiontool|googleother|google-|facebookexternalhit|mediapartners', re.I)
+
+
+def robot(agent):
+    """A search engine and the like, going by what it says it is. (Cubot makes telephones.)"""
+    return bool(ROBOT_RE.search(agent[:500]))
 
 
 def browser(agent):

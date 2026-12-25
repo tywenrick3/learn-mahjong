@@ -17,6 +17,11 @@ for (const f of pages) {
   // some apps open the address named here instead of the link that was sent, and would lose the friend's table in it
   assert(!/og:url|rel="canonical"/.test(html), `${f}: no fixed address`);
 }
+// what puts a missing file right has to be there before every other file of ours
+for (const f of [...pages, '404.html', ...['stats', 'you', 'privacy'].map(d => `${d}/index.html`), ...GAMES.map(g => `${g}/review.html`).filter(f => fs.existsSync(path.join(root, f)))]) {
+  const ours = [...read(f).matchAll(/<(?:script[^>]* src|link rel="stylesheet" href)="(?!https:)([^"]*)"/g)].map(m => m[1]);
+  assert(/js\/faults\.js$/.test(ours[0]) && ours.filter(u => /faults/.test(u)).length === 1, `${f}: faults.js comes first`);
+}
 const listed = [...read('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map(m => m[1].slice(SITE.length));
 assert(pages.every(f => listed.includes(f.replace(/index\.html$/, ''))), 'every page is in the sitemap');
 assert(listed.every(u => fs.existsSync(path.join(root, u.endsWith('/') || !u ? `${u}index.html` : u))), 'and nothing else');
