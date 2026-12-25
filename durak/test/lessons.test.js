@@ -86,7 +86,7 @@ for (const [t, c] of [['Your coach', 'JC'], ['Spend as little as you can', 'JC']
     return { ...D.start(() => .5, 0, { players: hands.length, swap: true }), hands, deck: s.table.left ? [s.table.trump, ...take(s.table.left - 1)] : [], trump: s.table.trump, attacker, defender, adder: 0, passed: [], opener: attacker, limit: 6, phase: open ? 'defend' : 'attack',
       table: s.table.pairs.map(p => ({ ...p })), gone: rest, known: hands.map(() => []), six: null, out: hands.map((h, i) => i).filter(i => !hands[i].length), ...more };
   };
-  for (const l of LESSONS.slice(-3)) for (const s of l.steps) if (s.seats) { // who is said to do what fits the order round the table
+  for (const l of LESSONS) for (const s of l.steps) if (s.seats) { // who is said to do what fits the order round the table
     const a = s.seats.findIndex(x => /attacks/.test(x.does)), d = s.seats.findIndex(x => /defends|takes/.test(x.does));
     assert((a < 0 && d < 0) || d === a + 1, `${s.title}: the next player round is attacked`);
     assert(s.seats.every((x, i) => x.name === NAMES[i + 1]), `${s.title}: everyone in their own seat`);

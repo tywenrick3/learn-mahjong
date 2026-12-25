@@ -282,6 +282,16 @@ const lessonArt = (() => {
       card(46, 25, -90, 'A', 'd', .95) + back(58, 25, 0, .95) + card(16, 25, -6, '6', 'd', 1.1) + sweep('M27 9Q34 3 42 9', 42, 9, 45) + sweep('M42 40Q35 47 28 41', 28, 41, 215),
       // two against two
       person(9, 14, 'ink') + person(20, 27, 'ink') + person(57, 14, 'sun') + person(46, 27, 'sun') + card(33, 14, 0, '7', 's', .7),
+      // what to keep: the low card goes, the trump stays
+      card(17, 26, -8, 'K', 'h', 1.15) + card(39, 21, 8, '6', 'c', .9) + sweep('M50 13Q60 17 60 29', 60, 30, 90, 'paper', 2.8),
+      // taking on purpose
+      back(9, 27, -16, .95) + back(17, 25, -4, .95) + back(26, 27, 9, .95) + card(50, 17, 10, 'Q', 'h', .85) + sweep('M55 35Q50 43 38 40', 37, 39.5, 195, 'sun', 3),
+      // making them spend trumps: a low club, and the trump it cost
+      card(24, 24, -6, '8', 'c', 1.2) + card(39, 25, 14, 'J', 'h', 1.2) + sparks(39, 25, 21, [62, 86, 110], 'paper'),
+      // remembering what has gone
+      p('M12 25Q8 10 24 9Q32 0 43 7Q60 5 58 20Q64 33 49 35Q38 43 28 36Q10 39 12 25Z', 'ink') + p('M13.5 25Q10 11.5 24.5 10.5Q32 2 42.6 8.6Q58 7 56.4 20.5Q62 31.5 48.5 33.5Q38 41 28.5 34.5Q12 37 13.5 25Z', 'paper') + dot(11, 39, 3.4, 'ink') + dot(11, 39, 2.1, 'paper') + dot(5, 45, 2.2, 'ink') + dot(5, 45, 1.1, 'paper') + card(28, 22, -7, 'J', 'd', .66) + card(43, 21, 7, 'A', 's', .66),
+      // the last few cards: the sand is nearly through
+      p('M8 5H34V9Q34 17 24.5 24Q34 31 34 39V43H8V39Q8 31 17.5 24Q8 17 8 9Z', 'ink') + p('M10.5 8H31.500V10Q31 16 21 23Q11 16 10.5 10ZM21 25Q31 32 31.5 38V40H10.5V38Q11 32 21 25Z', 'paper') + p('M16.5 18.8H25.5L21 22.500ZM11 40Q13 31 21 30T31 40Z', 'gold') + line('M21 23V31', 'gold', 1.4) + box(5, 2.5, 32, 5, 1.5, 'ink') + box(6.3, 3.7, 29.4, 2.6, .8, 'wood') + box(5, 40.5, 32, 5, 1.5, 'ink') + box(6.3, 41.7, 29.4, 2.6, .8, 'wood') + card(51, 25, 8, '7', 'd', .95),
     ],
   };
   const made = {}; // each game's pictures are made once, when its list is first shown

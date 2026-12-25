@@ -124,6 +124,47 @@ const LESSONS = (() => {
         seats: seats('Vera 2, Misha 0 partner, Olya 1'), table: table('9H', 0), options: ['You and Misha', 'Nobody yet'], answer: 0, why: 'The game ends as soon as both partners are out of cards. The other team has lost, and one of them deals next.' },
       { title: 'Choosing teams', text: 'Choose New game, then “2 against 2”, and the computer plays your partner and both of the others. Attacks are never passed on in teams, so that choice is switched off.', seats: seats('Vera 6, Misha 6 partner, Olya 6'), table: table('9H', 12), rows: [hand('6C TD QS KC JH AS')] },
     ] },
+    // ---- playing better. test/better-lessons.test.js checks the answers: endings exactly, the rest over many deals ----
+    { title: 'What to keep', later: true, steps: [
+      { title: 'The king or the trump', text: 'They attack with the eight of spades. Two of your cards beat it, the king of spades and the lowest trump. Tap the one to use.',
+        table: table('9H', 16, '8S'), ...pick('TC QC 9D JD KS 6H'), goal: is('KS'), ok: 'Even the lowest trump beats every card of the other three suits. The king only beats spades.', no: ([c]) => D.suit(c) === 2 ? 'That works, but the six of trumps could beat an ace later. Use the king.' : 'That does not beat a spade.' },
+      { title: 'A card you could add', text: 'You attacked with a king and they beat it with the ace. You hold the king of trumps, so you could add it. Would you?',
+        table: table('9H', 12, 'KC AC', 0), rows: [hand('8S QC QD KH')], options: ['Yes, add the king', 'No, stop there'], answer: 1, why: 'Only the ace of trumps beats your king. If they cannot beat it they take it, and then it is in their hand instead of yours.' },
+      { title: 'When to stop saving', text: 'Only the turned-up card is left in the deck. They attack with the ten of spades, and the only card you have that beats it is the king of trumps. What is better?',
+        table: table('9H', 1, 'TS'), rows: [hand('9C QC TD KH')], options: ['Beat it with the king', 'Take the ten'], answer: 0, why: 'Early in the game you could take it and save the king. Now there is hardly time to get rid of extra cards, and beating it gives you the next attack.' },
+    ], begins: { heading: 'Playing better', count: 'Playing better, lesson', ready: { title: 'That is every lesson', text: 'In your next game, try to remember the trumps that have gone and the cards they pick up. That is enough to begin with.', links: [['Play a game', './']] } } },
+    { title: 'Taking on purpose', later: true, steps: [
+      { title: 'A trump for nothing', text: 'It is early, and they attack with the queen of trumps. You could beat it with the ace of trumps. What is better?',
+        table: table('9H', 18, 'QH'), rows: [hand('9C QC KC TD JD AH')], options: ['Beat it with the ace', 'Take the queen'], answer: 1, why: 'If you beat it, both trumps leave the game. If you take it, you have the ace and the queen, for the price of one extra card and a missed attack.' },
+      { title: 'What would you pick up?', text: 'It is early, and they attack with the ace of spades. You could beat it with the king of trumps. What is better?',
+        table: table('9H', 18, 'AS'), rows: [hand('9C QC KC TD JD KH')], options: ['Beat it with the king', 'Take the ace'], answer: 1, why: 'You keep the king of trumps and gain an ace. When the card is a good one and there are many draws to come, taking it often helps you.' },
+      { title: 'What could they add?', text: 'The deck is gone, and you have worked out what they hold. They attack with the jack of spades. What is better?',
+        table: table('9H', 0, 'JS'), rows: [{ label: 'They hold', cards: cards('7S KD') }, hand('JC KH')], options: ['Beat it with the king', 'Take the jack'], answer: 1, why: 'If you use the king, they add the king of diamonds and you cannot beat it. If you take the jack, your king is ready for theirs.' },
+    ] },
+    { title: 'Making them spend trumps', later: true, steps: [
+      { title: 'The last of a suit', text: 'You remember that every other club has gone. It is your attack. Tap the card to play.',
+        table: table('9H', 6, '', 0), ...pick('8C 7D KD QS JH AH'), goal: is('8C'), ok: 'Nobody has a higher club, so this eight costs them a trump. If they do not want to spend one, they have to take it.', no: ([c]) => is('7D')([c]) ? 'It is lower, but there are many diamonds left that could beat it.' : 'That is a card to keep. Which low card can only be beaten by a trump?' },
+      { title: 'A second card to follow', text: 'The deck is gone, and they hold one trump. Tap the card to attack with.',
+        table: table('9H', 0, '', 0), rows: [{ label: 'They hold', cards: cards('6S 8H') }, hand('8D KD JH', { tap: true })], task: true, pick: 1, goal: is('KD'), ok: 'Only their trump beats the king, and it is an eight. Then you add your own eight, and they have nothing left to beat it with.', no: ([c]) => is('8D')([c]) ? 'They beat it with their eight, and you have nothing to add. Which card would let you add the eight afterwards?' : 'They take your trump, and now they can use it against you. Which of the others can only be beaten by their trump?' },
+      { title: 'Where they are weak', text: 'The deck is gone, and you have worked out what they hold. Tap the card to attack with.',
+        table: table('9H', 0, '', 0), rows: [{ label: 'They hold', cards: cards('TS AS TH') }, hand('7C QS JH', { tap: true })], task: true, pick: 1, goal: is('7C'), ok: 'They have no clubs, so even a seven costs them their only trump, or they have to take it.', no: ([c]) => is('QS')([c]) ? 'Their ace beats the queen, and they keep their trump. Which suit do they not have?' : 'They take your trump and keep their own. Which suit do they not have?' },
+    ] },
+    { title: 'Remembering what has gone', later: true, steps: [
+      { title: 'What is worth remembering', text: 'There are 36 cards, and you do not need to follow them all. Start with the high trumps, then the aces, and then any card the other player picks up. Everything else can wait until you find those easy.',
+        table: table('9H', 10), rows: [{ label: 'Watch for these first', cards: cards('AH KH QH AC AD AS') }] },
+      { title: 'The highest one left', text: 'These cards have gone. Now one of yours can only be beaten by a trump. Tap it.',
+        table: table('9H', 8, '', 0), rows: [{ label: 'Gone', cards: cards('KC QD AD AS') }, hand('QC JD KS', { tap: true })], task: true, pick: 1, goal: is('KS'), ok: 'The ace of spades has gone, so the king is now the highest spade.', no: ([c]) => is('QC')([c]) ? 'The king of clubs has gone, but the ace has not.' : 'The ace and queen of diamonds have gone, but the king has not.' },
+      { title: 'What did they pick up?', text: 'The deck is gone. They attack with the six of clubs, and you remember that they picked up the jack of diamonds earlier. Tap the card to beat it with.',
+        table: table('9H', 0, '6C'), them: cards('7C JD'), ...pick('JC QC'), goal: is('QC'), ok: 'There is no queen for them to add. Next you attack with the jack, and they have nothing to beat it with.', no: 'Then they add the jack of diamonds, which you cannot beat. Use the card they cannot match.' },
+    ] },
+    { title: 'The last few cards', later: true, steps: [
+      { title: 'Playing your last card', text: 'The deck is gone. You attack with your last card, and they beat it, but they still have a card left. Who is the fool?',
+        table: table('9H', 0, '9C TC', 0), rows: [{ label: 'They hold', cards: cards('7D') }], options: ['You are', 'They are', 'Nobody'], answer: 1, why: 'You have run out of cards and they have not. It does not matter whether they can beat your last card, only whether they have any left.' },
+      { title: 'Think about the order', text: 'The deck is gone, and you have worked out their last two cards. They have no spades and no trumps. Tap the card to attack with first.',
+        table: table('9H', 0, '', 0), rows: [{ label: 'They hold', cards: cards('6D AD') }, hand('7D 9S QS', { tap: true })], task: true, pick: 1, goal: is('9S'), ok: 'They take the nine, then the queen, which the nine cannot beat. Then you play the seven and you are out.', no: ([c]) => is('QS')([c]) ? 'They take the queen, and then they can beat your nine with it. Give them the lower spade first.' : 'Their ace beats the seven, and then it is their attack. Start with a suit they do not have.' },
+      { title: 'Now use your best card', text: 'The deck is gone, and you have worked out their last two cards. They attack with the king of spades. What is better?',
+        table: table('9H', 0, 'KS'), rows: [{ label: 'They hold', cards: cards('8S 8D') }, hand('QD AH')], options: ['Beat it with the ace', 'Take the king'], answer: 0, why: 'They cannot add anything, so the next attack is yours. You play the queen, and you are out. There is nothing left to save the ace for.' },
+    ] },
   ];
 })();
 
