@@ -42,6 +42,29 @@ const take = look(R.flip(step('When to take it'))), drop = look(R.flip(step('Whe
 assert(take.race && take.double && take.take && Math.abs(1 - take.win - .3) < .03, `take: ${(1 - take.win).toFixed(2)} to win`);
 assert(drop.race && !drop.take && 1 - drop.win < .1, `give up: ${(1 - drop.win).toFixed(2)} to win`);
 assert(yes.race && yes.double && yes.take && Math.abs(yes.win - .75) < .04, `double: ${yes.win.toFixed(2)} to win`);
+// ---- after the first games ----
+const chances = p => engine.evaluate(p), roll = (p, ...d) => engine.analyze(p, ...d, false).moves; // from the side about to roll; every turn, best first
+for (const s of LESSONS.filter(l => l.later).flatMap(l => l.steps)) if (s.move) { // the engine likes every right turn better than any wrong one
+  const p = s.position || R.START_POSITION, all = roll(p, ...s.dice), good = all.filter(t => s.move.goal(t.position, p)), bad = all.filter(t => !s.move.goal(t.position, p));
+  const [top, low, wrong] = [good[0], good[good.length - 1], bad[0]].map(t => t.equity);
+  assert(top - wrong > .04 && low > wrong, `${s.title}: ${top.toFixed(3)} to ${low.toFixed(3)}, against ${wrong.toFixed(3)}`);
+}
+{ const pair = n => { const p = [...R.START_POSITION]; p[24] = 0; p[n] = 2; return -chances(R.flip(p)).equity; }; // with the other side to roll
+  assert(pair(20) > pair(22) + .05 && pair(22) > pair(24), `the best anchor: ${[24, 22, 20].map(n => pair(n).toFixed(2))}`); }
+const comeIn = p => { let n = 0; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if ([a, b].some(d => p[25 - d] > -2)) n++; return n; };
+assert(comeIn(step('How soon could you come back?')) === 11 && comeIn(P({ 19: -2 })) === 35, 'coming in: 11 and 35 of 36');
+{ const p = step('What would it cost?'); assert(p.map((n, i) => n === 1 ? i : 0).filter(Boolean).join() === '5,23', 'two lone checkers'); }
+assert(comeIn(step('A risk worth taking')) === 35, 'one closed point early on');
+{ const p = step('Not this time'); assert([19, 20, 21, 22, 23].every(n => p[n] <= -2), 'five closed points'); }
+{ const p = step('Why you want one'); assert(p[25] === 1 && [19, 21, 22, 23].every(n => p[n] <= -2) && p[20] === 2, 'most of it is closed, and the anchor is not'); }
+assert(pips(step('Look at the race first')) === '120,128' && pips(step('Wait')) === '150,119', 'the steps named in the plans');
+{ const after = roll(step('Run'), 5, 5).find(t => t.position[10] === 2 && !t.position[20]).position, mine = after.map((n, i) => n > 0 ? i : 0), theirs = after.map((n, i) => n < 0 ? i : 99);
+  assert(Math.max(...mine) < Math.min(...theirs), 'after running, nobody can hit anybody'); }
+{ // taking them off, worked out exactly: the average number of rolls to finish
+  const kept = new Map(), rolls = p => { const k = p.join(); if (!p.some(n => n > 0)) return 0; if (!kept.has(k)) { let s = 0; for (let a = 1; a <= 6; a++) for (let b = a; b <= 6; b++) s += (a === b ? 1 : 2) * Math.min(...R.legalTurns(p, a, b).map(t => rolls(t.position))); kept.set(k, 1 + s / 36); } return kept.get(k); };
+  const s = LESSONS.flatMap(l => l.steps).find(x => x.title === 'Fill the gaps'), p = s.position.map(n => Math.max(0, n)), all = R.legalTurns(p, 3, 2).map(t => ({ right: s.move.goal(t.position, p), n: rolls(t.position) }));
+  const right = Math.max(...all.filter(x => x.right).map(x => x.n)), wrong = Math.min(...all.filter(x => !x.right).map(x => x.n));
+  assert(wrong - right > 1 / 3, `filling the gap: ${right.toFixed(2)} rolls against ${wrong.toFixed(2)}`); }
 console.log(failures ? `${failures} FAILED` : `ok: ${LESSONS.flatMap(l => l.steps).length} steps in ${LESSONS.length} lessons\nALL TESTS PASSED`);
 process.exit(failures ? 1 : 0);
 })();

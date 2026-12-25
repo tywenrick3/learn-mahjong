@@ -81,6 +81,16 @@ const lessonArt = (() => {
       climb(die(17, 38, -10, 5, FOUR) + die(29, 41, 14, 5, FIVE, 1)),
       // doubling: the lantern
       line('M33-1V6', 'ink', 1.6) + dot(33, 25, 21, 'light') + box(20, 5, 26, 4, 1.5, 'ink') + box(20, 40, 26, 4, 1.5, 'ink') + box(18, 9, 30, 31, 3, 'gold') + box(40, 9, 8, 31, 3, 'sun') + line('M18.5 17H47.5M18.5 32H47.5', 'ink', .7) + line('M28 21Q28 17 32 17T36 21Q36 24 28 31H36.5', 'ink', 2.8) + line('M33 44V48', 'sun', 2),
+      // good first moves: two checkers meet on a point
+      floored([0, 1, 2].map(i => spike(-2 + i * 23, 23, 15, 49, i % 2 ? 'light' : 'mid')).join('') + checker(33, 40, 7) + checker(33, 27, 7) + sweep('M7 26Q10 8 23 17', 23, 17, 35) + sweep('M59 26Q56 8 43 17', 43, 17, 145)),
+      // a safe place on their side: an anchor among their checkers
+      floored([0, 1, 2, 3].map(i => spike(1 + i * 16, 16, 27, -1, i % 2 ? 'mid' : 'light')).join('') + [9, 41, 57].map(x => checker(x, 7, 5.6, 0) + checker(x, 17, 5.6, 0)).join('') + checker(25, 7, 5.6) + checker(25, 17, 5.6) + dot(25, 29.4, 2.6, 'ink') + line('M25 32V44M19.5 35H30.5M15 37Q16 44.5 25 44.5T35 37', 'ink', 2.6)),
+      // run, wait or attack: three ways to go
+      floored(spike(21.5, 23, 12, 49, 'light') + sweep('M24 34H9', 9, 34, 180) + sweep('M33 21V7', 33, 7, -90) + sweep('M42 34H57', 57, 34, 0) + checker(33, 34, 9)),
+      // taking a risk on purpose: one alone, within reach
+      floored([0, 1, 2].map(i => spike(-2 + i * 23, 23, 13, 49, i % 2 ? 'light' : 'mid')).join('') + `<g stroke-dasharray="1 5">${line('M12 26Q28 2 45 22', 'paper', 2.6)}</g>` + checker(10, 39, 7.5, 0) + dot(48, 35, 12.5, 'sun') + checker(48, 35, 8.5)),
+      // bringing them home well: into the tray, two by two
+      floored([0, 1, 2].map(i => spike(i * 14, 14, 18, 49, i % 2 ? 'light' : 'mid')).join('') + box(44, -2, 3.4, 54, 0, 'wood') + box(60.6, -2, 6, 54, 0, 'wood') + box(47.4, -2, 13.2, 54, 0, 'mid') + [22, 26.6, 31.2, 35.8, 40.4].map(y => box(49.5, y, 9, 3.2, 1, 'ink')).join('') + [7, 21, 35].map(x => checker(x, 41, 6) + checker(x, 30, 6)).join('') + sweep('M35 19Q40 6 53 14', 53, 14, 32, 'paper', 2.2)),
     ],
 
     chess: () => [

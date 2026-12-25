@@ -1,6 +1,8 @@
 // lessons.js — backgammon from zero: the words, and the positions to try them on.
 // Positions are written { point: count }, yours positive, theirs negative.
 //   tap:  points that are right to tap       move: { goal(after, before), ok, no }
+// Lessons marked later: true are for after the first games. The engine agrees with every answer
+// there (backgammon/test/lessons.test.js).
 
 const LESSONS = (() => {
   const node = typeof module !== 'undefined';
@@ -99,6 +101,67 @@ const LESSONS = (() => {
         options: ['At the first chance', 'Only when I am well ahead', 'Not at all'], answer: 0, why: 'If you lose this game you lose the match, whatever the cube says. So doubling risks nothing, and you win twice as much if the game turns your way.' },
       { title: 'Trying it', text: 'To play with doubling, choose New game and tick “Doubling cube”. For a match, choose how many points to play to under “Length”. You can do the same when you play a friend. Against the computer, the coach can tell you when to double and when to take, and the review looks back at what you chose.',
         cube: { stake: 1, side: 0 } },
+    ] },
+    { title: 'Good first moves', later: true, steps: [
+      { title: 'Make a point if you can', text: 'Some opening rolls let you make a useful point at once. You rolled 4 and 2. Make a new point in your home board.',
+        task: true, dice: [4, 2], move: { goal: a => a[4] === 2, ok: 'The 4-point is yours, beside the 6-point you already had. Their back checkers have a harder way out now.', no: 'Bring one checker 4 and another 2, so that they meet on the 4-point.' } },
+      { title: 'Start a wall', text: 'You rolled 6 and 1. You already hold the 6-point and the 8-point. Fill the gap between them.',
+        task: true, dice: [6, 1], move: { goal: a => a[7] === 2, ok: 'Three points in a row, right in front of their two back checkers.', no: 'Bring one checker 6 and another 1, so that they meet on the 7-point.' } },
+      { title: 'When nothing fits together', text: 'You rolled 5 and 2, and no good point can be made. Bring a checker down from the 13-point with the 5. Then play the 2 with a checker that is far from home.',
+        task: true, dice: [5, 2], move: { goal: a => a[8] === 4 && a[6] === 5, ok: 'You have one more checker close enough to help make a point next turn.', no: 'Take the 5 from the 13-point to the 8-point. For the 2, use a checker on the 24-point or the 13-point.' } },
+      { title: 'More than one good move', text: 'You rolled 6 and 4. Three moves are about equally good here: run with one back checker, make a point at home, or bring one checker down while a back checker moves up. Play one of them.',
+        task: true, dice: [6, 4], move: { goal: a => a[14] === 1 || a[2] === 2 || (a[18] === 1 && a[9] === 1), ok: 'The others were 24 to 14 with one checker, 8 and 6 to the 2-point, and 24 to 18 with 13 to 9. Pick the kind of game you like.', no: 'Try 24 to 18 and on to 14 with the same checker, or bring two checkers together on the 2-point.' } },
+    ] },
+    { title: 'A safe place on their side', later: true, steps: [
+      { title: 'Why you want one', text: 'You have been hit, and your opponent has closed most of their home. But you hold the 20-point there with two checkers. Players call that an anchor. How does it help?',
+        position: P({ 25: 1, 20: 2, 13: 3, 8: 3, 6: 4, 5: 2, 19: -3, 21: -2, 22: -2, 23: -2, 17: -2, 12: -3, 1: -1 }), options: ['They can never close it, so a 5 always brings you in', 'You get an extra roll to come in', 'Your checkers there count as home'], answer: 0, why: 'While you stand there, they can’t shut you out completely, and you always have somewhere safe to land.' },
+      { title: 'Make one', text: 'Your two back checkers have come apart. You rolled 4 and 1. Bring them together again on their side.',
+        task: true, position: P({ 24: 1, 21: 1, 13: 5, 8: 3, 6: 5, 1: -2, 12: -4, 17: -4, 19: -5 }), dice: [4, 1],
+        move: { goal: a => a[20] === 2, ok: 'Now neither can be hit, and you hold the 20-point for as long as you like.', no: 'One is on the 24-point and the other on the 21-point. A 4 and a 1 take them to the same place.' } },
+      { title: 'Which is the best one?', text: 'Suppose you could hold any of these points on their side. Which would help you most?',
+        options: ['The 24-point', 'The 22-point', 'The 20-point'], answer: 2, why: 'From the 20-point it is a shorter way out, and it leaves a hole in the middle of any wall they try to build.' },
+      { title: 'Straight from the bar', text: 'You were hit early and rolled 4 and 3. You can come in with either number. Find the way that leaves you with an anchor.',
+        task: true, position: P({ 25: 1, 24: 1, 13: 5, 8: 3, 6: 5, 12: -5, 17: -3, 19: -5, 1: -2 }), dice: [4, 3],
+        move: { goal: a => a[21] === 2, ok: 'The 4 brought you in on the 21-point, and the 3 brought your other back checker beside it.', no: 'You came in, but your back checkers are still apart. Come in with the 4 and see what the 3 can do.' } },
+    ] },
+    { title: 'Run, wait or attack?', later: true, steps: [
+      { title: 'Look at the race first', text: 'You have 120 steps left and your opponent has 128. Your last two checkers are still on their side. What is your plan?',
+        position: P({ 20: 2, 8: 3, 7: 2, 6: 4, 5: 2, 4: 2, 12: -4, 17: -4, 19: -5, 18: -2 }), options: ['Run home when the dice allow it', 'Stay back and hope to hit something', 'Attack'], answer: 0, why: 'You are ahead, so a plain race suits you. The player who is behind is the one who wants to stay in the way.' },
+      { title: 'Run', text: 'Same position, and you rolled 5 and 5. Get both back checkers past everything.',
+        task: true, position: P({ 20: 2, 8: 3, 7: 2, 6: 4, 5: 2, 4: 2, 12: -4, 17: -4, 19: -5, 18: -2 }), dice: [5, 5],
+        move: { goal: a => a[20] === 0 && a[10] === 2, ok: 'Nobody can hit anybody now. It is a race, and you are far ahead.', no: 'Use all four 5s on the two back checkers, so that both end on the 10-point.' } },
+      { title: 'Wait', text: 'Now you are 31 steps behind, so running loses the race. But their checkers still have to get past your 20-point. You rolled 6 and 5. Keep waiting there.',
+        task: true, position: P({ 20: 2, 13: 4, 8: 3, 6: 4, 5: 2, 12: -3, 16: -2, 17: -3, 18: -2, 19: -3, 22: -2 }), dice: [6, 5],
+        move: { goal: a => a[20] === 2, ok: 'You are still in their way. If they have to leave a checker alone, you may get to hit it.', no: 'Your back checkers have left each other. Play this roll with the others.' } },
+      { title: 'Attack', text: 'Two light checkers stand alone in your home, and you have more checkers near them than they do. You rolled 5 and 4. Hit one, and make that point as you do.',
+        task: true, position: P({ 24: 2, 13: 3, 9: 1, 8: 3, 6: 4, 5: 2, 4: -1, 1: -1, 12: -5, 17: -3, 19: -5 }), dice: [5, 4],
+        move: { goal: a => a[4] === 2, ok: 'One is on the bar, and the point they stood on is closed. That is how an attack should start.', no: 'You can hit on the 4-point with two checkers at once, from the 9-point and the 8-point.' } },
+    ] },
+    { title: 'Taking a risk on purpose', later: true, steps: [
+      { title: 'What would it cost?', text: 'A checker that is hit starts again from the beginning, so it loses the steps it has already made. You have two lone checkers. Tap the one that would lose more.',
+        task: true, position: P({ 23: 1, 13: 5, 8: 3, 6: 5, 5: 1, 1: -2, 12: -5, 17: -3, 19: -5 }), tap: [5], ok: 'It has made 20 steps. A checker on the 23-point has made only 2, so being hit there costs very little.', no: 'Look for a lone checker of yours that has already come most of the way.' },
+      { title: 'How soon could you come back?', text: 'Your opponent has closed five of the six points in their home. If you are hit now, how often do you come in on your next roll?',
+        position: P({ 13: 4, 8: 3, 6: 4, 5: 3, 10: 1, 19: -3, 20: -3, 21: -3, 22: -2, 23: -2, 1: -2 }), options: ['Nearly always', 'About half the time', 'About one time in three'], answer: 2, why: 'Only a 1 brings you in, which is 11 rolls of 36. With one point closed it would be 35 of 36. So take your risks early, before their home fills up.' },
+      { title: 'A risk worth taking', text: 'Early in the game, a light checker has come to your 5-point. You want that point, and so do they. You rolled 5 and 2. Hit it, even though your checker will stand alone.',
+        task: true, position: P({ 24: 2, 13: 4, 10: 1, 8: 3, 6: 5, 5: -1, 1: -1, 12: -5, 17: -3, 19: -5 }), dice: [5, 2],
+        move: { goal: a => a[0] === -1 && a[1] === -1 && a[6] >= 5, ok: 'They lose their turn at making that point, and only one point in their home is closed. If they hit you back, you can come in easily.', no: 'Hit on the 5-point with the 5, from the 10-point. Then play the 2 without taking a checker off your 6-point.' } },
+      { title: 'Not this time', text: 'Now five points in their home are closed. You rolled 6 and 4. Leave nothing alone.',
+        task: true, position: P({ 13: 3, 8: 3, 6: 4, 5: 3, 4: 2, 1: -2, 18: -2, 19: -3, 20: -2, 21: -2, 22: -2, 23: -2 }), dice: [6, 4],
+        move: { goal: a => C.shots(a) === 0, ok: 'It is not the prettiest move, but a hit here could lose you the game.', no: 'They can hit something. Look for two checkers that land on the same point.' } },
+    ] },
+    { title: 'Bringing them home well', later: true, steps: [
+      { title: 'Do not waste steps', text: 'This is a race, and you can’t take any off until everyone is home. You rolled 5 and 4. Bring two checkers home, no deeper than you need to.',
+        task: true, position: P({ 2: 2, 4: 5, 5: 3, 6: 2, 10: 3, 17: -2, 18: -1, 19: -4, 20: -4, 21: -2, 22: -1, 23: -1 }), dice: [5, 4],
+        move: { goal: a => a[10] === 1, ok: 'Both numbers brought someone in. Steps spent moving checkers that are already home are mostly wasted.', no: 'Another checker could have come home with that. Use each number on a checker from the 10-point.' } },
+      { title: 'Fill the gaps', text: 'You rolled 3 and 2. The 3 takes a checker off. With the 2, put a checker where you have none, so that more of your next rolls take one off.',
+        task: true, tray: true, position: P({ 4: 3, 3: 2, 1: 2, 24: -2, 23: -2, 22: -2 }), dice: [3, 2],
+        move: { goal: (a, b) => R.checkersOff(a) - R.checkersOff(b) === 1 && a[2] === 1, ok: 'A 2 will take one off next time too. On average this saves you more than a third of a roll.', no: 'Take one off the 3-point with the 3, and use the 2 to fill the empty 2-point.' } },
+      { title: 'Someone is still behind you', text: 'Two light checkers wait on your 1-point, so a lone checker could be hit. You rolled 3 and 1. It is tempting to take one off, but clear your farthest point first.',
+        task: true, tray: true, position: P({ 6: 2, 5: 3, 4: 3, 3: 2, 1: -2, 19: -5, 20: -4, 21: -4 }), dice: [3, 1],
+        move: { goal: a => a[6] === 0 && C.shots(a) === 0, ok: 'Nothing is alone, and the point that was hardest to clear is gone.', no: 'Look at the two on your 6-point. If they leave together, nothing stays behind alone.' } },
+      { title: 'Even numbers at the back', text: 'You rolled 5 and 2. Take one off, and leave two checkers on each of your two farthest points, so they can leave in pairs.',
+        task: true, tray: true, position: P({ 6: 3, 5: 3, 4: 3, 3: 2, 2: 2, 1: -2, 19: -5, 20: -4, 21: -4 }), dice: [5, 2],
+        move: { goal: a => a[6] === 2 && a[5] === 2, ok: 'With three on a point, two can leave and the third stays there alone. Pairs are easier to clear.', no: 'Take one off the 5-point with the 5. Then use the 2 on the point that has three.' } },
     ] },
   ];
 })();
