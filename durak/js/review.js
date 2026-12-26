@@ -65,7 +65,7 @@ const review = {
 
   open(item, at = null) {
     Object.assign(this, { item, steps: item ? analysis.replay(item) : null, heights: [], rated: [], turns: [], names: [], at: null, shown: null, seen: new Set(), attempt: null });
-    coach.sit(item && Array.isArray(item.names) ? item.names : null);
+    coach.sit(item && Array.isArray(item.names) ? item.names.map(safe) : null);
     $('pick').hidden = !item;
     if (!item) {
       let seed = 7;
