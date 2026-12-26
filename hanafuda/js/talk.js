@@ -41,7 +41,8 @@ const talk = {
   lucky: kind => kind === 'month' ? 'all four cards of one month' : 'four pairs',
   // A whole turn in one line. line is what it did: { put, took, over, last }
   turn(who, { put, took, over, last }) {
-    const names = l => list(l.map(draw.name));
+    // cards taken together are of one month, so two plain ones have the same name
+    const plain = c => hana.kind(c) === 'p' && c !== 43, names = l => { const p = l.filter(plain); return list(p.length < 2 ? l.map(draw.name) : [`${p.length > 2 ? 'three' : 'two'} plain ${draw.FLOWERS[draw.month(p[0])]} cards`, ...l.filter(c => !plain(c)).map(draw.name)]); };
     const first = took ? `${who} took ${names(took)}` : put !== undefined && put !== null ? `${who} left ${draw.name(put)}` : '';
     if (!first) return `${who} turned over ${draw.name(over)}.`;
     return over === null || over === undefined ? `${first}.` : last ? `${first}, then ${took ? '' : 'took '}${names(last)}.` : `${first}, then turned over ${draw.name(over)}.`;
@@ -52,6 +53,11 @@ const talk = {
     const mine = v.taken[v.me], after = coach.goals([...mine, ...took], v.taken[1 - v.me], hana.viewing(v)).filter(g => took.some(c => g.cards.includes(c)));
     return after.sort((a, b) => a.missing - b.missing || b.points - a.points)[0];
   },
+  // The best set these cards finish that you did not have before
+  fresh(v, took) {
+    const had = hana.sets(v.taken[v.me], hana.viewing(v));
+    return hana.sets([...v.taken[v.me], ...took], hana.viewing(v)).filter(s => !had.some(h => h.kind === s.kind)).sort((a, b) => b.points - a.points)[0];
+  },
   why(v, a) {
     const p = coach.detail(v, a), name = draw.name(p.card);
     if (!p.took.length) {
@@ -59,13 +65,13 @@ const talk = {
       return `${any ? 'It takes nothing, but it costs you less than spending any of your other cards.' : `Nothing you hold matches the table, so one card has to stay there, and ${name} costs you least.`}${!coach.unseen(v, p.card) ? ' You can see every other card of its month, so they cannot take it.' : again ? ' You hold another of its month, so you may be able to take it back.' : ''}`;
     }
     const rank = c => 'barp'.indexOf(hana.kind(c)), best = p.took.filter(c => c !== p.card).sort((a, b) => rank(a) - rank(b))[0], keeps = rank(p.card) < rank(best);
-    const g = this.near(v, p.took), missing = g ? g.missing : 9, had = g && hana.sets(v.taken[v.me], hana.viewing(v)).some(s => s.kind === g.kind);
-    const aim = !g ? '' : missing === 0 ? had ? '' : ` That completes a set: ${aimed(g.kind)}.` : missing <= 3 ? ` It leaves you ${missing} away from ${aimed(g.kind)}.` : '';
+    const g = this.near(v, p.took), missing = g ? g.missing : 9, fresh = this.fresh(v, p.took);
+    const aim = fresh ? ` That completes a set: ${aimed(fresh.kind)}.` : missing > 0 && missing <= 3 ? ` It leaves you ${missing} away from ${aimed(g.kind)}.` : '';
     return `It takes ${draw.name(best)}${keeps ? `, and you keep ${name}` : ''}.${aim}${p.blocks > .4 ? ' It also keeps a card from them that they want.' : ''}`;
   },
   whyPick(v, take) {
-    const g = this.near(v, [v.pending.card, take]);
-    return g && g.missing <= 3 ? g.missing ? `It leaves you ${g.missing} away from ${aimed(g.kind)}.` : `It gives you ${aimed(g.kind)}.` : 'It is worth more to you, or to them, than the other one.';
+    const took = [v.pending.card, take], g = this.near(v, took), fresh = this.fresh(v, took);
+    return fresh ? `It gives you ${aimed(fresh.kind)}.` : g && g.missing > 0 && g.missing <= 3 ? `It leaves you ${g.missing} away from ${aimed(g.kind)}.` : 'It is worth more to you, or to them, than the other one.';
   },
   // Stop or play on, in points and in what the score needs
   whyCall(v, rated) {
@@ -89,3 +95,5 @@ const talk = {
     return { title: a.type === 'koi' ? 'Play on' : 'Stop here', text };
   },
 };
+
+if (typeof module !== 'undefined') module.exports = talk;

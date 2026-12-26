@@ -3,6 +3,7 @@
 
 const coach = (() => {
   const node = typeof module !== 'undefined', B = node ? require('./board.js') : board, S = node ? require('./search.js') : search;
+  const R = node ? require('./rules.js') : typeof chess === 'undefined' ? null : chess; // Learn has no whole games
   const { Position, KING, QUEEN, ROOK, BISHOP, KNIGHT, PAWN } = B;
   const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'], WORTH = [0, 1, 3, 3, 5, 9, 100];
   const pick = (l, random = Math.random) => l[Math.floor(random() * l.length)];
@@ -31,6 +32,29 @@ const coach = (() => {
     if (passed) p.unpass();
     return l.sort((a, b) => b.loss - a.loss);
   }
+
+  // How a move ends the game with nobody winning: 'repeat', 'fifty', 'bare', 'stalemate', or null if it does not.
+  // The search looks at a position by itself, so it takes the whole game to know
+  function replayed(v, ...more) {
+    if (!R || !v.from || !Array.isArray(v.moves)) return null;
+    const s = R.start(null, 0, v.from);
+    for (const m of [...v.moves, ...more]) if (!R.act(s, s.turn, { type: 'move', m })) return null;
+    return s;
+  }
+  function draws(v, text) {
+    const s = replayed(v, text);
+    return s && s.result && s.result.winner === null ? s.result.why : null;
+  }
+  // Does their answer bring back a position from earlier in the game?
+  const repeats = (v, text, reply) => { const s = replayed(v, text, reply); return Boolean(s) && s.keys.indexOf(s.keys[s.keys.length - 1]) < s.keys.length - 1; };
+  const DRAWN = {
+    repeat: 'The same position has now come up three times, so the game is a draw.',
+    fifty: 'Fifty moves each have gone by without a capture or a pawn move, so the game is a draw.',
+    bare: 'Neither side has enough pieces left to give checkmate, so the game is a draw.',
+    stalemate: 'They have no move and are not in check, so the game is a draw.',
+  };
+  // The same as a sentence, or nothing
+  const drawn = (v, text) => DRAWN[draws(v, text)] || '';
 
   // What a move does that you can see on the board
   function facts(p, text) {
@@ -193,6 +217,8 @@ const coach = (() => {
 
   // ---- words ----
   const list = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;
+  // Up to three pieces, two of a kind together: "queen and two rooks"
+  const kinds = l => { const all = l.slice(0, 3).map(x => NAMES[x.piece]); return list([...new Set(all)].map(k => { const n = all.filter(x => x === k).length; return n > 1 ? `${n > 2 ? 'three' : 'two'} ${k}s` : k; })); };
   const name = (p, s) => `${NAMES[Math.abs(p.b[s])]} on ${sq(s)}`;
   const say = (p, text) => { // a move in words, for someone who does not read Nf3 yet
     const m = p.read(text), a = B.from(m), z = B.to(m);
@@ -205,9 +231,9 @@ const coach = (() => {
     const l = [];
     if (f.mate) return 'is checkmate';
     if (f.becomes) l.push(`turns your pawn into a ${NAMES[f.becomes]}`);
-    if (f.took && f.won > 0) l.push(f.risk <= 0 ? `takes a ${NAMES[f.took]} for nothing` : WORTH[f.piece] < WORTH[f.took] ? `wins a ${NAMES[f.took]} for a ${NAMES[f.piece]}` : 'comes out ahead after the trades');
+    if (f.took && f.won > 0) l.push(f.risk <= 0 ? `takes a ${NAMES[f.took]}${f.left.length ? '' : ' for nothing'}` : WORTH[f.piece] < WORTH[f.took] ? `wins a ${NAMES[f.took]} for a ${NAMES[f.piece]}` : 'comes out ahead after the trades');
     else if (f.took && f.won === 0) l.push(`trades a ${NAMES[f.piece]} for a ${NAMES[f.took]}`);
-    if (f.fork.length) l.push(`attacks their ${list(f.fork.slice(0, 3).map(x => NAMES[x.piece]))} at the same time`);
+    if (f.fork.length) l.push(`attacks their ${kinds(f.fork)} at the same time`);
     if (f.saved.length && !f.wasCheck) l.push(`${f.saved[0].s === f.from ? 'gets' : 'protects'} your ${name(p, f.saved[0].s)}${f.saved[0].s === f.from ? ' out of danger' : ''}`);
     if (f.castles) l.push('puts your king behind its pawns and brings a rook out');
     if (!l.length && f.hit.length) l.push(f.hit[0].piece === KING ? 'gives check' : `attacks their ${name(p, f.hit[0].s)}`);
@@ -219,7 +245,8 @@ const coach = (() => {
 
   // First a nudge, then the move itself
   function hint(v, look, level) {
-    const p = at(v), best = look.best[0], side = p.turn, f = facts(p, best.m), won = mated(best.score) && best.score * side > 0, danger = loose(p, side), alone = p.legal().filter(m => p.b[B.from(m)] === f.piece * side).length < 2;
+    const p = at(v), best = look.best[0], side = p.turn, f = facts(p, best.m), won = mated(best.score) && best.score * side > 0, danger = loose(p, side), alone = p.legal().filter(m => p.b[B.from(m)] === f.piece * side).length < 2, ends = draws(v, best.m);
+    if (ends) return level > 1 ? { title: capital(say(p, best.m)), cards: [B.narrow(f.from), B.narrow(f.to)], text: DRAWN[ends].replace('has now come up three times', 'comes up for the third time').replace('have gone by', 'will have gone by').replace('They have no move and are', 'It leaves them with no move, and they are') } : { title: 'What to look for', text: 'One move here ends the game in a draw, and nothing else is better. Can you find it?' };
     if (level > 1) {
       const why = reasons(p, f), n = won ? movesTo(best.score) : 0;
       return { title: capital(say(p, best.m)), cards: [B.narrow(f.from), B.narrow(f.to)], text: f.mate ? 'That is checkmate.' : `${why ? `It ${why}.` : f.wasCheck ? (p.legal().length < 2 ? 'It is your only move.' : 'It gets your king out of check.') : `Your ${NAMES[f.piece]} has more to do there.`}${n > 1 ? ` It also leads to checkmate in ${n} moves.` : ''}` };
@@ -256,18 +283,16 @@ const coach = (() => {
   // What is wrong with a move, going by the best answer to it. Does not say what was better.
   function trouble(v, text, before, after) {
     const p = at(v), side = p.turn, f = facts(p, text), reply = after.best[0], had = before.best[0], missed = facts(p, had.m);
-    if (!reply && p.make(f.m)) {
-      const stuck = !p.check() && !p.legal().length;
-      p.undo();
-      return stuck ? 'They have no move and are not in check, so the game is a draw. When you are far ahead, make sure their king always has a move until you give checkmate.' : 'The game ends in a draw here.';
-    }
+    const drawn = draws(v, text) || (reply ? null : 'stalemate');
+    if (drawn) return `${DRAWN[drawn]} ${drawn === 'stalemate' ? 'When you are far ahead, make sure their king always has a move until you give checkmate.' : 'You had the better chances, so it was worth playing on.'}`;
     if (mated(after.score) && after.score * side < 0) { const n = movesTo(after.score); return n === 1 ? 'They can give checkmate with their next move.' : `They can now force checkmate in ${n} moves.`; }
     if (mated(had.score) && had.score * side > 0) return movesTo(had.score) === 1 ? 'You had checkmate on the board.' : `You had a way to force checkmate in ${movesTo(had.score)} moves.`;
+    if (after.score === 0 && repeats(v, text, reply.m)) return 'They can go back to a position you have already had. If it comes up three times, the game is a draw, and you had the better chances.';
     p.make(f.m);
     const r = facts(p, reply.m), passing = r.took && !p.b[r.to], target = name(p, passing ? f.to : r.to), by = name(p, r.from), was = r.took && !passing; // a pawn taken in passing is not where the taker lands
     let t = '';
-    if (r.took && r.won > 0) t = `Their ${by} can take your ${target}${r.risk > 0 ? `, which is worth more than what you take back` : was && !p.attacked(r.to, side) ? ', and nothing protects it' : ''}.${r.fork.length ? ` From there it attacks your ${list(r.fork.slice(0, 3).map(x => NAMES[x.piece]))}${r.fork.length > 1 ? ' at once' : ''}.` : ''}`;
-    else if (r.fork.length) t = `Their ${by} can go to ${sq(r.to)} and attack your ${list(r.fork.slice(0, 3).map(x => NAMES[x.piece]))} at once.`;
+    if (r.took && r.won > 0) t = `Their ${by} can take your ${target}${r.risk > 0 ? `, which is worth more than what you take back` : was && !p.attacked(r.to, side) ? ', and nothing protects it' : ''}.${r.fork.length ? ` From there it attacks your ${kinds(r.fork)}${r.fork.length > 1 ? ' at once' : ''}.` : ''}`;
+    else if (r.fork.length) t = `Their ${by} can go to ${sq(r.to)} and attack your ${kinds(r.fork)} at once.`;
     else if (f.left.length) t = `Your ${name(p, f.left[0].s)} is in danger.`;
     const next = t ? '' : answer(p, r, by, reply.line || []); // reviews kept before 25 December 2026 have no line
     p.undo();
@@ -298,8 +323,10 @@ const coach = (() => {
   // What to say after a move, from a look before it and one after. Null when there is nothing to add.
   function judge(v, a, before, after) {
     if (a.type !== 'move') return null;
-    const p = at(v), side = p.turn, f = facts(p, a.m), high = s => side > 0 ? chance(s) : 1 - chance(s), ends = !after.best.length, lost = high(before.score) - (ends ? .5 : high(after.score)), how = grade(lost, ends ? 0 : drop(before.score, after.score, side), high(before.score));
+    const p = at(v), side = p.turn, f = facts(p, a.m), high = s => side > 0 ? chance(s) : 1 - chance(s), drawn = draws(v, a.m), ends = Boolean(drawn) || !after.best.length, had = high(before.score), lost = had - (ends ? .5 : high(after.score)), how = grade(lost, ends ? 0 : drop(before.score, after.score, side), had);
     if (f.mate) return { symbol: '✓', title: 'Checkmate', text: 'Their king is attacked and has nowhere to go.' };
+    // the look before may count on the draw, and the one after goes on as if there were none
+    if (drawn && (how === 'good' || how === 'fine')) return (after.best.length ? high(after.score) : had) < .35 ? { symbol: '✓', title: 'You saved a draw', text: `${DRAWN[drawn]} You were behind, so that is a good result.` } : null;
     if (how === 'good') {
       const why = reasons(p, f), next = before.best[1], only = before.best[0].m === a.m && next && high(before.best[0].score) - high(next.score) > .15;
       return (f.took && f.won > 0) || f.fork.length || f.saved.some(x => x.loss > 1) || f.castles || only ? { symbol: '✓', title: 'Well played', text: why ? `That ${why}.` : f.wasCheck ? 'That was the way out of check.' : 'The other moves here were much worse.' } : null;
@@ -312,7 +339,7 @@ const coach = (() => {
   // Pieces of the person looking that could be won from them now
   const danger = v => loose(at(v), v.me === v.white ? 1 : -1).map(x => B.narrow(x.s));
 
-  return { NAMES, WORTH, LEVELS, choose, novice, facts, loose, danger, hint, judge, trouble, reasons, say, chance, grade, drop, mated, movesTo, capital, idea, thin };
+  return { NAMES, WORTH, LEVELS, choose, novice, facts, draws, drawn, loose, danger, hint, judge, trouble, reasons, say, chance, grade, drop, mated, movesTo, capital, idea, thin };
 })();
 
 if (typeof module !== 'undefined') module.exports = coach;

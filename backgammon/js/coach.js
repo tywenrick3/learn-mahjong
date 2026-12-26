@@ -190,7 +190,7 @@ const coach = (() => {
     }
     if (f.borneOff) {
       const left = 15 - R.checkersOff(after);
-      add(90, `Bear off ${checkers(f.borneOff)}`,
+      add(90, `Take ${checkers(f.borneOff)} off`,
         `That leaves ${left === 1 ? 'one checker' : `${number(left)} checkers`} to take off.`,
         'Time to take checkers off', 'Look at which of your checkers can leave the board with this roll.');
     }
@@ -288,7 +288,7 @@ const coach = (() => {
   function explain(before, after) {
     const f = features(before, after);
     if (!f.moved) return { title: 'No legal move', text: ['Nothing you have can move with this roll, so your turn passes.', f.shotsAfter && riskText(f)].filter(Boolean).join(' ') };
-    if (f.won) return { title: `Bear off ${f.borneOff === 1 ? 'your last checker' : `your last ${number(f.borneOff)} checkers`}`, text: 'That takes everything off the board and wins the game.' };
+    if (f.won) return { title: `Take ${f.borneOff === 1 ? 'your last checker' : `your last ${number(f.borneOff)} checkers`} off`, text: 'That takes everything off the board and wins the game.' };
     const [first] = reasons(f, before, after);
     return { title: first.title, text: [first.text, followUp(f, first)].filter(Boolean).join(' ') };
   }
@@ -329,20 +329,26 @@ const coach = (() => {
     if (same) return { grade, label: LABELS.best, text: 'No other move was better.' };
     if (grade === 'best') return { grade, label: 'Good move', text: 'The engine rates this about the same as its own first choice.' };
     const b = features(before, best), p = features(before, played), found = differences(b, p, best, played);
-    return { grade, label: LABELS[grade], text: found.length ? found.slice(0, 2).join(' ') : otherwise(b, p, before, best, played, odds) };
+    return { grade, label: LABELS[grade], text: found.length ? found.slice(0, 2).join(' ') : otherwise(b, p, before, best, played, odds, loss) };
   }
 
   // No plain difference stands out: say what the better move was for, and what it was worth
-  function otherwise(b, p, before, best, played, odds) {
+  function otherwise(b, p, before, best, played, odds, loss) {
     const [idea] = reasons(b, before, best), [mine] = reasons(p, before, played), out = [];
     if (idea.score && idea.title !== mine.title) out.push(`The better idea was to ${idea.title[0].toLowerCase()}${idea.title.slice(1)}. ${idea.text}`);
-    if (odds && odds[0] && odds[1]) {
-      const pc = x => Math.round(x * 100), gap = k => pc(odds[0][k]) - pc(odds[1][k]);
-      if (gap('win') > 0) out.push(`The better move wins about ${pc(odds[0].win)} games in 100, and this one about ${pc(odds[1].win)}.`);
-      else if (gap('lose_gammon') < 0) out.push(`The better move loses a gammon about ${pc(odds[0].lose_gammon)} times in 100, and this one about ${pc(odds[1].lose_gammon)}.`);
-      else if (gap('win_gammon') > 0) out.push(`The better move wins a gammon about ${pc(odds[0].win_gammon)} times in 100, and this one about ${pc(odds[1].win_gammon)}.`);
+    if (odds && odds[0] && odds[1]) { // what makes the most difference to the points: a win counts twice, being one loss less
+      const pc = x => Math.round((x || 0) * 100), gap = k => pc(odds[0][k]) - pc(odds[1][k]);
+      const both = (k, does, then = '') => `The better move ${does} about ${pc(odds[0][k])} times in 100, and this one about ${pc(odds[1][k])}.${then}`;
+      const [most] = [
+        [2 * gap('win'), () => `The better move wins about ${pc(odds[0].win)} games in 100, and this one about ${pc(odds[1].win)}.`],
+        [-gap('lose_gammon'), () => both('lose_gammon', 'loses a gammon')],
+        [-gap('lose_backgammon'), () => both('lose_backgammon', 'loses a backgammon', ' That is a loss that counts three times.')],
+        [gap('win_gammon'), () => both('win_gammon', 'wins a gammon')],
+        [gap('win_backgammon'), () => both('win_backgammon', 'wins a backgammon', ' That is a win that counts three times.')],
+      ].sort((x, y) => y[0] - x[0]);
+      if (most[0] > 0) out.push(most[1]());
     }
-    return out.join(' ') || 'The two moves are nearly equal. The better one leaves your checkers slightly better placed for the next roll.';
+    return out.join(' ') || (loss < .05 ? 'The two moves are nearly equal. The better one leaves your checkers slightly better placed for the next roll.' : 'The better move comes out ahead once wins, gammons and losses are all counted.');
   }
 
   // What was wrong with a move, without giving the better one away
@@ -354,7 +360,11 @@ const coach = (() => {
     if (out.length) return out.join(' ');
     const [from, to] = odds.map(o => Math.round(o.win * 100));
     if (from > to) return `This loses about ${number(from - to)} more ${from - to === 1 ? 'game' : 'games'} in 100 than the better move.`;
-    return 'The chance of winning hardly changes. The cost is in gammons, the wins that count double.';
+    // from analysis.js, or as the engine gave them
+    const more = (a, b) => (odds[1][a] ?? odds[1][b] ?? 0) - (odds[0][a] ?? odds[0][b] ?? 0);
+    const [[, why]] = [[more('risk', 'lose_gammon'), 'You lose more gammons, and those count double.'], [more('disaster', 'lose_backgammon'), 'You lose more backgammons, and those count three times.'],
+      [-more('gammon', 'win_gammon'), 'You win fewer gammons, and those count double.'], [-more('triple', 'win_backgammon'), 'You win fewer backgammons, and those count three times.']].sort((x, y) => y[0] - x[0]);
+    return `The chance of winning hardly changes. ${why}`;
   }
 
   // What the better move had over the played one, most important first.
@@ -423,7 +433,7 @@ const coach = (() => {
       return { title: odds.win < .5 ? 'No, not now' : 'No, not yet', text: join(win, why, stake * 2 >= match.away[1] && stake < match.away[1] ? `If you double and lose, ${them} wins the match.` : '', compared('Waiting', j.match.hold, 'doubling', j.match.taken)) };
     }
     if (j.double) {
-      return j.take ? { title: 'Yes, double', text: join(win, why, `${Them} should still take it, so expect to play on for ${points(stake * 2)}. Wait, and one good roll may put you so far ahead that they would give up instead.`) }
+      return j.take ? { title: 'Yes, double', text: join(win, why, `${Them} should still take it, so expect to play on for ${points(stake * 2)}. ${j.last ? 'Wait, and the game may be over before your next turn.' : 'Wait, and one good roll may put you so far ahead that they would give up instead.'}`) }
         : { title: 'Yes, double', text: join(win, why, `${Them} would do better to give up, and then you win ${points(stake)} at once.`) };
     }
     if (j.tooGood) return { title: 'No, play on', text: join(win, `${games(odds.win_gammon)[0].toUpperCase()}${games(odds.win_gammon).slice(1)} are gammons, which count double. If you double, ${them} should give up, and you lose the chance of those.`) };

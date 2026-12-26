@@ -27,5 +27,8 @@ for (let k = 0; k < 14; k++) {
   }
 }
 assert(['Which two to throw', 'Playing to 31', 'What to lead', 'Traps', 'Playing to the score'].every(l => seen[l]), `each comes up: ${JSON.stringify(seen)}`);
+// "Between 16 and 20" is only asked for when a card gets there
+{ const c = (r, s = 0) => s * 13 + r, at = (hand, n) => talk.lookAt({ me: 0, pile: [{ card: c(9) }, { card: c(0) }].slice(0, n), hands: [hand, [null, null]] }, hand[0], hand);
+  assert(!/16 and 20/.test(at([c(9, 1), c(10), c(11)], 2)), 'every card makes 21'); assert(/16 and 20/.test(at([c(7, 1), c(5)], 1)), 'eighteen is between them'); }
 console.log(failures ? `${failures} failures` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

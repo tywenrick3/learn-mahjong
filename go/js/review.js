@@ -270,10 +270,10 @@ const review = {
     const name = p => p < 0 ? 'Pass' : go.name(p, v.size), why = p => { const r = p < 0 ? '' : coach.reasons(v, coach.facts(v, p)); return r ? `${name(p)} ${r}.` : ''; };
 
     if (!a) {
-      const mine = this.mine(i), quiet = 'There was nothing important left to gain.';
+      const mine = this.mine(i), passed = t.best >= 0 && t.grade === 'fine' ? `A move was still worth ${about(t.cost)}.` : 'There was nothing important left to gain.';
       const text = t.grade === 'missed' ? `It would have made the same choice, but the move lost ${about(t.cost)}.`
-        : !mine ? (analysis.bad(t) ? `${this.them(true)} gave up ${about(t.cost)} here.` : t.p < 0 ? quiet : `${this.them(true)} played this well.`)
-        : t.p < 0 ? quiet : why(t.p) || (t.grade === 'fine' ? `It was within ${count(Math.ceil(t.cost), 'point')} of the best move.` : 'Nothing else on the board was worth more.');
+        : !mine ? (analysis.bad(t) ? `${this.them(true)} gave up ${about(t.cost)} here.` : t.p < 0 ? passed : t.grade === 'fine' ? 'This was close to the best move.' : `${this.them(true)} played this well.`)
+        : t.p < 0 ? passed : why(t.p) || (t.grade === 'fine' ? `It was within ${count(Math.ceil(t.cost), 'point')} of the best move.` : 'Nothing else on the board was worth more.');
       const name = this.names[i], label = name ? `${gamecard.mark(name)}${gamecard.NAMES[name]}` : t.grade === 'missed' ? 'The coach missed this too' : t.p < 0 ? 'A pass' : 'Nothing left to gain';
       const who = mine ? 'You' : this.them(true), gave = name === 'brilliant' ? names.given(v, t.p) : 0;
       const said = name !== 'brilliant' ? `${name === 'great' ? 'This was the only good move. ' : ''}${text}` : `${gave ? `${who} let ${gave === 1 ? 'a stone' : `${coach.count(gave)}`} be taken on purpose, and it works.` : `${who} found the best move, and it was hard to see.`}${this.looks[i].hidden ? ' The coach missed it at first.' : ''} ${why(t.p)}`.trim();

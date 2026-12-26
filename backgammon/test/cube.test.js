@@ -53,5 +53,18 @@ assert(at(.51, score(2, 2)).double && at(.66, score(2, 2)).take && !at(.69, scor
 assert(!at(.7, score(2, 4), .25).double && at(.7, score(4, 2), .25).double, 'the player behind in the match doubles sooner than the player ahead');
 const moves = [{ position: 'safe', equity: .1, probabilities: { win: .55, win_gammon: 0, lose_gammon: 0 } }, { position: 'bold', equity: .05, probabilities: { win: .5, win_gammon: .3, lose_gammon: .25 } }];
 assert(cube.forMatch(moves, null) === moves && cube.forMatch(moves, score(1, 2)).map(m => m.position)[0] === 'safe' && cube.forMatch(moves, score(4, 1)).map(m => m.position)[0] === 'bold', 'the best move can depend on the score');
+
+// --- The last few checkers, where every roll is followed to the end ---
+const ending = (mine, theirs, win, owner = cube.MIDDLE, match = null) => cube.judge({ phase: 'race', probabilities: only(win) }, P(Object.fromEntries([...mine.map(p => [p, mine.filter(x => x === p).length]), ...theirs.map(p => [25 - p, -theirs.filter(x => x === p).length])])), owner, match);
+const e = ending([5, 1], [1, 1], 23 / 36);
+assert(e.last && near(e.hold, 10 / 36, 1e-6) && near(e.taken, 20 / 36, 1e-6) && e.double && e.take, 'your last roll, and 23 of 36 win: double, and it is taken');
+const sure = ending([1], [1], 1), lost = ending([6, 6, 6], [1, 1], 1 / 9);
+assert(sure.hold === 1 && !sure.double && !sure.take && !lost.double && lost.take, 'nothing to gain when it is won or nearly lost');
+assert(near(ending([5, 1], [1, 1], 23 / 36, cube.MINE).hold, e.hold, 1e-6), 'on the last roll it does not matter whose cube it is');
+const tied = ending([5, 1], [1, 1], 23 / 36, cube.MIDDLE, score(2, 2)), far = ending([5, 1], [1, 1], 23 / 36, cube.MIDDLE, score(7, 7));
+assert(tied.double && near(tied.match.taken, 23 / 36, 1e-6) && far.double && near(far.hold, 10 / 36, 1e-6), 'the same in a match, by the chance of winning it');
+assert(!ending([5, 1], [1, 1], 23 / 36, cube.MIDDLE, score(1, 3, 1)).double, 'needing one point there is nothing to double for');
+assert(!ending([6, 5, 4, 3], [1, 1, 1, 1], .1).last && !cube.judge({ phase: 'race', probabilities: only(.5) }, P({ 8: 1, 24: -1 }), cube.MIDDLE).last, 'more checkers, or one still on the way home, go by the formula');
+
 console.log(failures ? `\n${failures} FAILED` : '\nALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

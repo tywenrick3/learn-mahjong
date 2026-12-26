@@ -20,5 +20,6 @@ g = read('e2e4 e7e5 g1f3 b8c6 f3e5 c6e5', { why: 'agreed', winner: null });
 assert(g.turns[4].grade === 'blunder' || g.turns[4].grade === 'mistake', `a knight for a pawn: ${g.turns[4].grade}`);
 assert(/draw|level/i.test(A.headline(g.turns, g.item, 'Sam')), 'a draw is called one');
 assert(A.replay({ white: 0, me: 0, moves: ['e2e5'], result: {} }) === null && A.replay(null) === null, 'nonsense');
+assert(A.left({ before: .05, after: .01 }) === 'Losing by more' && A.left({ before: .3, after: .1 }) === 'Further behind', 'your move never sounds better than the one you missed');
 console.log(failures ? `${failures} failures` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

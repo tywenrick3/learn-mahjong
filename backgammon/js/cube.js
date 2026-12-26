@@ -93,6 +93,66 @@ const cube = (() => {
     return (1 - reach) * (l + p * (w - l)) + reach * along(corners(stake, owner), p, 0, 1);
   }
 
+  // ---------- The last few checkers ----------
+  // With so few left there are hardly any turns to come, and the formula above expects too much of them.
+  // Here every roll can be followed to the end instead. No gammons: everyone has checkers off.
+  const FEW = 3;
+  const home = position => { const h = position.slice(1, 7).map(n => Math.max(0, n)), n = h.reduce((a, b) => a + b, 0); return n && n <= FEW && n === position.reduce((a, x) => a + Math.max(0, x), 0) ? h : null; };
+  const done = h => !h.some(Boolean);
+  // One die: a checker comes in, or goes off if none stands further back
+  function step(h, die) {
+    const back = h.reduce((last, n, i) => n ? i + 1 : last, 0), out = [];
+    h.forEach((n, i) => { const to = i + 1 - die; if (!n || (to < 0 && i + 1 < back)) return; const next = [...h]; next[i]--; if (to > 0) next[to - 1]++; out.push(next); });
+    return out.length ? out : [h];
+  }
+  const once = hands => [...new Map(hands.map(h => [h.join(), h])).values()];
+  // The ways a few checkers can stand, by number, and what every roll makes of each: [how likely, the numbers it can lead to]
+  const NONE = 0, list = [[0, 0, 0, 0, 0, 0]], number = new Map([[list[0].join(), NONE]]), rolled = [];
+  const numbered = h => { const k = h.join(); if (!number.has(k)) { number.set(k, list.length); list.push(h); } return number.get(k); };
+  const SIZE = 84; // no more than this many, with FEW checkers
+  let kept = { for: '', seen: [] }; // the answers at one score, which do not change
+  function rolls(n) {
+    if (!rolled[n]) {
+      const after = dice => dice.reduce((l, d) => once(l.flatMap(x => step(x, d))), [list[n]]);
+      rolled[n] = [];
+      for (let a = 1; a < 7; a++) for (let b = 1; b <= a; b++) {
+        const all = (a === b ? after([a, a, a, a]) : once([...after([a, b]), ...after([b, a])])).map(numbered);
+        rolled[n].push([a === b ? 1 / 36 : 1 / 18, all.includes(NONE) ? [NONE] : all]);
+      }
+    }
+    return rolled[n];
+  }
+  // The same two answers as judge gives, for the player about to roll. In a match they are chances of winning it
+  function lastRolls(mine, theirs, owner, match) {
+    const score = match ? `${match.away} ${Boolean(match.crawford)}` : 'none';
+    if (kept.for !== score) kept = { for: score, seen: [] };
+    const { seen } = kept, { stake } = match || { stake: 1 };
+    const paid = (who, cube) => match ? after(match, who ? -cube : cube) : who ? -cube : cube;
+    const may = (who, cube, holder) => holder !== 1 - who && (!match || (!match.crawford && cube < 64 && cube < match.away[who]));
+    // What it is worth to you when `who` rolls now, and when they may double first
+    function roll(a, b, who, cube, holder) {
+      const slot = (31 - Math.clz32(cube)) * 6 + who * 3 + (holder === null ? 2 : holder), known = seen[slot] || (seen[slot] = new Float64Array(SIZE * SIZE).fill(NaN)), at = a * SIZE + b;
+      if (!Number.isNaN(known[at])) return known[at];
+      let sum = 0;
+      for (const [p, ways] of rolls(who ? b : a)) {
+        let best = NaN;
+        for (const h of ways) { const x = h === NONE ? paid(who, cube) : who ? turn(a, h, 0, cube, holder) : turn(h, b, 1, cube, holder); if (!(who ? x >= best : x <= best)) best = x; }
+        sum += p * best;
+      }
+      return known[at] = sum;
+    }
+    function turn(a, b, who, cube, holder) {
+      const wait = roll(a, b, who, cube, holder);
+      if (!may(who, cube, holder)) return wait;
+      const doubled = Math[who ? 'max' : 'min'](twice(a, b, who, cube), paid(who, cube));
+      return Math[who ? 'min' : 'max'](wait, doubled);
+    }
+    // Without a match every stake is alike, so one of 1 will do
+    const twice = (a, b, who, cube) => match ? roll(a, b, who, cube * 2, 1 - who) : 2 * roll(a, b, who, 1, 1 - who);
+    const tidy = x => Math.round(x * 1e9) / 1e9, [a, b] = [mine, theirs].map(numbered);
+    return { hold: tidy(roll(a, b, 0, stake, owner === MIDDLE ? null : owner === MINE ? 0 : 1)), taken: tidy(twice(a, b, 0, stake)) };
+  }
+
   // hold: worth of playing on. taken: worth if doubled and taken. Both for the player who may double.
   function decide(hold, taken) {
     return { hold, taken, double: Math.min(taken, 1) > hold, take: taken <= 1, tooGood: hold > 1 && taken > 1 };
@@ -101,6 +161,11 @@ const cube = (() => {
   // match: only in a match, and then the answer also has the chances of winning it, as the player who may
   // double sees them: if they wait, if the double is taken, and if it is not
   function judge(answer, position, owner, match = null) {
+    const mine = home(position), theirs = home(R.flip(position));
+    if (mine && theirs && answer.phase === 'race') {
+      const { hold, taken } = lastRolls(mine, theirs, owner, match);
+      return { ...(match ? { ...decide(inStakes(hold, match), inStakes(taken, match)), match: { hold, taken, dropped: after(match, match.stake) } } : decide(hold, taken)), last: true };
+    }
     const reach = reachOf(position, answer.phase);
     if (match) {
       const { stake } = match, chances = answer.probabilities;
@@ -117,7 +182,7 @@ const cube = (() => {
     return choice === 'double' ? best - paid : choice === 'wait' ? best - j.hold : choice === 'take' ? j.taken - paid : 1 - paid;
   }
 
-  return { after, equity, forMatch, cost, MINE, MIDDLE, THEIRS, worth, reachOf, decide, judge };
+  return { FEW, lastRolls, after, equity, forMatch, cost, MINE, MIDDLE, THEIRS, worth, reachOf, decide, judge };
 })();
 
 if (typeof module !== 'undefined') module.exports = { cube };

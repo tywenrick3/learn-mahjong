@@ -59,5 +59,31 @@ for (let g = 0; g < 6; g++) {
 assert(words.size > 60, 'plenty to say');
 
 if (process.env.LONG) console.log([...words].sort(() => random() - .5).slice(0, 60).join('\n'));
+
+// a move that ends the game in a draw: the search looks at the board alone and does not know
+const sans = l => { let u = view(); const out = []; for (const x of l.split(' ')) { const m = u.can.find(c => { const p = new B.Position(u.fen); return p.san(p.read(c)) === x; }); if (!m) throw new Error(x); out.push(m); u = view(undefined, out.join(' ')); } return u; };
+v = sans('e4 d5 exd5 Qxd5 Nc3 Qe5+ Be2 Qxe2+ Qxe2 Nf6 Nf3 h6 O-O a6 Qe3 Ng8 Qe2 Nf6 Qe3 Ng8 Qe2');
+assert(C.draws(v, 'g8f6') === 'repeat' && C.draws(v, 'e7e6') === null, 'the third time ends it');
+j = judged(v, 'g8f6'); assert(j.symbol === '✓' && /three times/.test(j.text) && /behind/.test(j.text) && !/take the move back/.test(j.text), `saves a draw: ${JSON.stringify(j)}`);
+{ const l = look(v), one = C.hint(v, l, 1), two = C.hint(v, l, 2);
+  assert(/ends the game in a draw/.test(one.text) && !/[a-h][1-8]|knight/.test(one.text) && !one.cards, `the first hint says there is a draw, not where: ${one.text}`);
+  assert(/f6/.test(two.title) && /comes up for the third time, so the game is a draw/.test(two.text), `the answer says why: ${two.title} ${two.text}`); }
+v = sans('e4 d5 exd5 Qxd5 Nc3 Qe5+ Be2 Qxe2+ Qxe2 Nf6 Nf3 h6 O-O a6 Qe3 Ng8');
+j = judged(v, 'e3e2'); assert(/already had/.test(j.text) && !/easier game/.test(j.text), `lets them repeat: ${j.text}`);
+v = view('6k1/5ppp/8/8/8/8/5PPP/3Q2K1 b - - 99 80');
+j = judged(v, 'g8f8'); assert(j.symbol === '✓' && /Fifty moves/.test(j.text), `fifty moves save it: ${JSON.stringify(j)}`);
+v = view('6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 99 80');
+j = judged(v, 'd1d2'); assert(j.symbol === '??' && /Fifty moves/.test(j.text) && /worth playing on/.test(j.text) && !/take the move back/.test(j.text), `a win let go: ${JSON.stringify(j)}`);
+assert(judged(v, 'd1d8').title === 'Checkmate', 'checkmate on the fiftieth move still wins');
+v = view('8/8/8/8/8/2k5/1p6/K7 w - - 0 1');
+assert(C.draws(v, 'a1a2') === null && C.draws(view('8/8/8/8/8/8/1p1k4/K7 w - - 0 1'), 'a1b2') === 'bare', 'two kings are a draw');
+assert(judged(view('8/8/8/8/8/8/1p1k4/K7 w - - 0 1'), 'a1b2')?.symbol !== '??', 'and taking the last pawn is no mistake');
+j = judged(view('7k/8/6K1/8/8/8/8/5Q2 w - - 0 1'), 'f1f7'); assert(j.symbol === '??' && /always has a move/.test(j.text), `stalemate: ${j.text}`);
+// "for nothing" only when nothing else is lost by it, and two of a kind are counted
+const why = (fen, m) => { const p = new B.Position(fen); return C.reasons(p, C.facts(p, m)); };
+assert(/^takes a knight(?! for nothing)/.test(why('r1bqr1k1/1ppp1ppp/8/p7/3P4/2n5/P1PQBPPP/R1B2RK1 w - - 0 1', 'd2c3')), 'the queen was guarding the bishop');
+assert(/^takes a rook(?! for nothing)/.test(why('r6k/7R/p7/2pQP3/8/P7/2P2PPP/5RK1 b - - 0 1', 'h8h7')), 'the other rook can be taken');
+assert(/^attacks their two rooks at the same time/.test(why('7k/2r1r3/8/8/8/2N5/8/6K1 w - - 0 1', 'c3d5')), 'two rooks');
+
 console.log(failures ? `${failures} failures` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

@@ -254,7 +254,7 @@ const coach = (() => {
     if (mine !== best || alone(tile, hand) || best.score - next.score < CLEAR) return null;
     const build = avoided(choices);
     if (build) return { kind: 'good', text: `Good choice. ${cap(threat(others[build.risk.who]))}, and that was a safe tile to throw.` };
-    return choices.every(c => c === best || c.away > best.away) ? { kind: 'good', text: 'Good find. Nothing else would have brought you as close.' } : next.count <= best.count - 6 ? { kind: 'good', text: `Good find. That keeps ${best.count} tiles that help you, clearly more than the next best discard.` } : null;
+    return choices.every(c => c === best || c.away > best.away) ? { kind: 'good', text: 'Good find. Nothing else would have brought you as close.' } : Math.max(...choices.filter(c => c !== best && c.away <= best.away).map(c => c.count)) <= best.count - 6 ? { kind: 'good', text: `Good find. That keeps ${best.count} tiles that help you, clearly more than the next best discard.` } : null;
   }
 
   // Someone discarded a tile you could take as a set

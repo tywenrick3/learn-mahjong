@@ -94,7 +94,7 @@ const LESSONS = [
   ] },
   { title: 'Starting a game', steps: [
     { title: 'The middle', text: 'Pieces reach the most squares from the middle, so good openings take space there. Move a pawn two squares to do that.',
-      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq', task: true, play: 'e2e4 d2d4', ok: 'It claims the middle and opens a line for a bishop.', no: 'That is a move from the side. Try the pawn in front of the king or the queen.' },
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq', task: true, play: 'e2e4 d2d4', ok: 'It claims the middle and opens a line for a bishop.', no: 'There is a move that does more in the middle. Move the pawn in front of the king or the queen two squares.' },
     { title: 'Bring out your pieces', text: 'Get your knights and bishops off the back row before you attack. Bring out a knight toward the middle.',
       fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq', task: true, play: 'g1f3 b1c3', ok: 'From there it reaches the middle.', no: 'Move a knight up toward the middle, to c3 or f3.' },
     { title: 'Look after your king', text: 'Your knight and bishop are out, so the way is clear. Make your king safe.',
@@ -146,7 +146,7 @@ const LESSONS = [
     { title: 'Behind? Keep them on', text: 'Now you are the one without the knight. Black’s queen offers a trade. Would you take it?',
       fen: 'r2q2k1/pp3ppp/2p2n2/8/8/2P5/PP3PPP/R2Q2K1', options: ['Yes', 'No'], answer: 1, why: 'Queens and rooks give you chances to attack and to be missed. With fewer pieces left, Black’s extra knight decides the game.' },
     { title: 'Count both sides', text: 'Your knight and rook attack the pawn on d5. A pawn and a knight protect it. If you take it and everything is traded, do you gain?',
-      fen: '3r2k1/pp3ppp/2p2n2/3p4/8/2N5/PP3PPP/3R2K1', mark: 'd5', options: ['Yes', 'No'], answer: 1, why: 'You would take a pawn and a knight, and lose a knight and a rook. Count the attackers and the guards before you start. Two against two is not enough here.' },
+      fen: 'r5k1/pp3ppp/2p2n2/3p4/8/2N5/PP3PPP/3R2K1', mark: 'd5', options: ['Yes', 'No'], answer: 1, why: 'You would take a pawn and a knight, and lose a knight and a rook. Count the attackers and the guards before you start. Two against two is not enough here.' },
     { title: 'Send the cheapest first', text: 'The black knight on d5 is protected. Your knight, your rook and your pawn can all take it. Which one should?',
       fen: '3rr1k1/pp3ppp/2p5/3n4/4P3/2N5/PP3PPP/3RR1K1', mark: 'd5', task: true, play: 'e4d5', reply: { c3d5: 'c6d5', d1d5: 'c6d5' }, ok: 'If Black takes back, you have given one pawn for a knight.', no: 'You can win a knight here. Which piece can you risk most easily?', nos: { c3d5: 'Black takes back, and you gave a knight for a knight. The pawn could have done it.', d1d5: 'Black takes your rook, which is worth more than the knight.' } },
   ] },

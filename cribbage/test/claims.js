@@ -127,7 +127,7 @@ const SENTENCES = [
   ['They have no cards left, so only the order of your own matters', m => m.x.theirs === 0],
   ['They cannot make fifteen after a card this small', m => !m.pile.length && worth(m.a) < 5],
   ['Little is left before 31, so they may have to say “go”', m => m.replies(m.a).length < 40 && m.x.theirs > 0],
-  ['Of the cards you can play, it gives them the least chance to score', m => m.can.every(c => m.back(m.a) <= m.back(c) + .02)],
+  ['Of the cards you can play, it gives them the fewest points on average', m => m.can.every(c => m.back(m.a) <= m.back(c) + .02)],
   ['It gives them a little more to work with, but comes out ahead over the rest of the cards', m => m.mine === mostPoints(m) && m.can.some(c => m.back(c) < m.back(m.a))],
   ['There is little between your cards here', m => Math.max(...m.x.rated.map(r => r.score)) - Math.min(...m.x.rated.map(r => r.score)) < .02],
   [`If they pair it, you have another ${R} to make three of a kind`, (m, r) => rank(m.a) === WORD[r] && m.hand.filter(c => rank(c) === WORD[r]).length > 1 && m.n + 3 * worth(m.a) <= 31 && m.x.theirs > 0],

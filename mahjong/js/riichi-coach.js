@@ -224,7 +224,8 @@ const guide = (() => {
     const build = avoided(list);
     if (build && sureOf(v.others[build.danger.who], best.t)) return { kind: 'good', text: `Good choice. ${cap(threat(v.others[build.danger.who]))}, and they can’t win on that tile.` };
     if (list.every(m => m.t === best.t || m.away > best.away)) return { kind: 'good', text: 'Good find. Nothing else would have brought you as close.' };
-    return next.away === best.away && next.count <= best.count - 5 ? { kind: 'good', text: `Good find. That keeps ${best.count} tiles that help you, clearly more than the next best discard.` } : null;
+    const rival = Math.max(...list.filter(m => m.t !== best.t && m.away <= best.away).map(m => m.count));
+    return rival <= best.count - 5 ? { kind: 'good', text: `Good find. That keeps ${best.count} tiles that help you, clearly more than the next best discard.` } : null;
   }
   // The most finished sets these tiles hold at once
   function setsIn(c, t = 0) {

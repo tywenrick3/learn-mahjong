@@ -72,5 +72,7 @@ assert(wins('d5', 'e4', 'e7').join() === 'd5e5', 'only facing the king wins');
 { const f = 'Rooks need open columns', used = new Set([...pawns(f, 1), ...pawns(f, -1)].map(s => s % 8)), open = [0, 1, 2, 3, 4, 5, 6, 7].filter(c => !used.has(c)).map(column); assert(open.join() === 'd', `one open column: ${open}`); }
 { const f = 'Find a weak pawn', l = pawns(f, -1), alone = l.filter(s => !l.some(x => Math.abs(x % 8 - s % 8) === 1)).map(B.square); assert(alone.join() === 'd5', `one weak pawn: ${alone}`); }
 { const f = 'A square of your own', l = pawns(f, -1), d5 = B.at('d5'); assert(!l.some(s => Math.abs(s % 8 - d5 % 8) === 1 && Math.floor(s / 8) < Math.floor(d5 / 8)), 'no black pawn can ever reach the knight'); }
+{ const f = p('Count both sides'), on = B.wide(B.at('d5')), who = side => { const q = new B.Position(f.fen().replace(/ [wb] /, side > 0 ? ' w ' : ' b ')), n = new Set(); for (let s = 0; s < 128; s++) if (!(s & 0x88) && q.b[s] * side > 0) { const x = new B.Position(q.fen()); for (let k = 0; k < 128; k++) if (!(k & 0x88) && k !== s && k !== on && x.b[k] * side > 0 && Math.abs(x.b[k]) !== B.KING) x.b[k] = 0; if (x.attacked(on, side) && Math.abs(q.b[s]) !== B.KING) n.add(s); } return n.size; };
+  assert(who(1) === 2 && who(-1) === 2, `two against two: ${who(1)} and ${who(-1)}`); }
 console.log(failures ? `${failures} failures` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

@@ -95,7 +95,7 @@ const race = P({ 8: 1, 6: 3, 4: 2, 20: -5 });
 assert(said(race, [8, 6]).title === 'Bring a checker home' && said(race, [8, 6]).text.startsWith('All your checkers are home'), 'the last checker comes home');
 assert(coach.features(race, play(race, [8, 6])).race && !/risk|hit/.test(said(race, [8, 6]).text), 'a pure race has no risk to report');
 const home = P({ 6: 1, 5: 1, 4: 1, 20: -5 });
-assert(said(home, [6, 0], [5, 0]).title === 'Bear off two checkers', 'bearing off two');
+assert(said(home, [6, 0], [5, 0]).title === 'Take two checkers off', 'bearing off two');
 assert(said(P({ 2: 1, 1: 1, 20: -5 }), [2, 0], [1, 0]).text.includes('wins the game'), 'the last checkers win the game');
 assert(coach.explain(start, start).title === 'No legal move', 'a lost turn says so');
 
@@ -132,7 +132,7 @@ const wrongClaims = (before, after, { title, text }) => {
   if (/Some rolls can hit you, but/.test(text) && (!real || costly)) out.push('risk played down');
   if (/[Nn]o roll can hit|none can|nobody can be hit/.test(text) && real) out.push('safe');
   if (/None of your checkers is left alone/.test(text) && after.some((n, i) => i > 0 && i < 25 && n === 1)) out.push('alone');
-  const off = title.match(/^Bear off (?:your last )?(\w+)/);
+  const off = title.match(/^Take (?:your last )?(?:(\w+) )?checkers? off/);
   if (off && (NUMBERS[off[1]] || 1) !== R.checkersOff(after) - R.checkersOff(before)) out.push('borne off');
   const row = text.match(/hold (\w+) points in a row/);
   if (row && !Array.from({ length: 24 }, (_, i) => i + 1).some(i =>
@@ -227,5 +227,16 @@ const inPage = vm.runInContext('coach.explain(START_POSITION, legalTurns(START_P
 assert(inPage === 'Make your 5-point', 'loads after rules.js as a plain script');
 assert(vm.runInContext('typeof R === "undefined" && typeof features === "undefined"', page), 'and adds no other names');
 
+
+// The words fit what the mistake cost
+{
+  const back = P({ 25: 1, 24: 2, 23: 3, 6: 5, 5: 4, 1: -4, 2: -4, 3: -4 }), a = R.legalTurns(back, 6, 5).map(t => t.position), bare = { win: .02, win_gammon: 0, lose_gammon: .9 };
+  const say = (one, two, loss) => coach.compare(back, a[0], a[1], loss, [{ ...bare, ...one }, { ...bare, ...two }]).text, plain = [a[0], a[1]];
+  const hid = (one, two) => coach.trouble(plain[0], plain[0], plain[0], [{ ...bare, ...one }, { ...bare, ...two }]);
+  const triple = say({ lose_backgammon: .36 }, { lose_backgammon: .53 }, .17);
+  assert(!/nearly equal/.test(triple), `a blunder is not called nearly equal: ${triple}`);
+  assert(/count three times/.test(hid({ lose_backgammon: .36 }, { lose_backgammon: .53 })), 'more triple losses are named');
+  assert(/lose more gammons/.test(hid({ lose_gammon: .3 }, { lose_gammon: .5 })) && /win fewer gammons/.test(hid({ win: .5, win_gammon: .3 }, { win: .5, win_gammon: .1 })), 'and which gammons');
+}
 console.log(failures ? `\n${failures} FAILED` : '\nALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

@@ -64,7 +64,7 @@ const talk = {
     if (!n && value(best) < 5) return 'One of your cards is too small for them to reach 15 with the next one. Which?';
     if (trap !== undefined && ![5, 21].includes(after)) return `One of your cards would leave them at ${n + value(trap)}, where any ten scores. Which one is it?`;
     if (after > 21) return 'Little is left before 31. Which of your cards makes it hardest for them to play?';
-    if (n < 15 && after > 15) return 'Between 16 and 20, no single card brings them to 15 or 31. Can you get there?';
+    if (n < 15 && after > 15 && after <= 20) return 'Between 16 and 20, no single card brings them to 15 or 31. Can you get there?';
     if (!near(best) && cards.some(near)) return `The last card was ${/^[ae]/.test(short(last)) ? 'an' : 'a'} ${short(last)}, and one of yours is close to it. Would playing that help them make a run?`;
     if (!n) return 'Lead a five or anything higher, and the right card makes fifteen. Which of yours needs one you have already seen?';
     return `The count is ${n}, and none of your cards scores. What could they play next after each one?`;
@@ -111,7 +111,7 @@ const talk = {
     if (passed) return `It makes ${n}. The ${short(passed.card)} would score ${points(passed.now)}, but ${but.startsWith('at') ? but : `it ${but}`}.`;
     if (!v.pile.length && n < 5) return `They cannot make fifteen after a card this small.${extra}`;
     if (n > 21) return `It makes ${n}. Little is left before 31, so they may have to say “go”.${extra}`;
-    return `It makes ${n}. ${least ? 'Of the cards you can play, it gives them the least chance to score.' : extra ? '' : m === most ? 'It gives them a little more to work with, but comes out ahead over the rest of the cards.' : rated[0].score - rated[rated.length - 1].score < .02 || m !== rated[0] ? 'There is little between your cards here.' : 'At this score it gives you the best chance.'}${extra}`.replace(/ {2,}/g, ' ');
+    return `It makes ${n}. ${least ? 'Of the cards you can play, it gives them the fewest points on average.' : extra ? '' : m === most ? 'It gives them a little more to work with, but comes out ahead over the rest of the cards.' : rated[0].score - rated[rated.length - 1].score < .02 || m !== rated[0] ? 'There is little between your cards here.' : 'At this score it gives you the best chance.'}${extra}`.replace(/ {2,}/g, ' ');
   },
   verdict(v, a, rated) {
     const best = rated[0], throwing = v.phase === 'discard', mine = rated.find(m => throwing ? m.a.cards.every(c => a.cards.includes(c)) : m.a.card === a.card);

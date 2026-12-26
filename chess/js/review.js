@@ -187,9 +187,10 @@ const review = {
       if (m === t.best) a.cost = 0;
       else if (m === t.m) { a.look = this.looks[i + 1]; a.cost = t.cost; } else {
         a.look = await brain.look({ from: v.from, moves: [...v.moves, m] }, LOOK);
-        a.cost = Math.max(0, high(this.looks[i].score) - high(a.look.score));
+        a.drawn = coach.draws(v, m);
+        a.cost = Math.max(0, high(this.looks[i].score) - (a.drawn ? .5 : high(a.look.score)));
       }
-      a.grade = m === t.best ? 'best' : coach.grade(a.cost, a.look ? coach.drop(this.looks[i].score, a.look.score, v.me === v.white ? 1 : -1) : 0, t.before);
+      a.grade = m === t.best ? 'best' : coach.grade(a.cost, a.look && !a.drawn ? coach.drop(this.looks[i].score, a.look.score, v.me === v.white ? 1 : -1) : 0, t.before);
       if (!analysis.bad(a)) { this.seen.add(i); this.solved(); }
     } catch (err) { a.failed = true; }
     a.busy = false;
@@ -257,7 +258,8 @@ const review = {
   },
 
   // The lesson on a mistake of your own, if one fits
-  lesson(i) { return teach.lesson(this.views[i], this.turns[i].m, this.looks[i], this.looks[i + 1]); },
+  // None is about repeating a position, fifty moves or having too few pieces
+  lesson(i) { const v = this.views[i], { m } = this.turns[i]; return ['repeat', 'fifty', 'bare'].includes(coach.draws(v, m)) ? null : teach.lesson(v, m, this.looks[i], this.looks[i + 1]); },
 
   // What the card about the whole game says
   facts() {
@@ -272,12 +274,12 @@ const review = {
     const to = turn => turn === undefined ? null : { do: 'open_turn', turn };
     const top = title => this.queue ? card.top(title, `${day(this.item.when)}, ${this.number(i).toLowerCase()}`, null, { do: 'following', label: this.queue.length ? 'Next mistake' : 'Finish' }) : card.top(title, `${this.number(i)}${n && !waiting ? `, ${n} of ${list.length} to try` : ''}`, to(prev), to(next));
     if (!t) return `${top('Still reading')}<p>I have not reached this move yet.</p>`;
-    const why = m => { const p = new board.Position(v.fen), r = coach.reasons(p, coach.facts(p, m)); return r ? `${this.san(i, m)} ${r}.` : ''; };
+    const why = m => { const over = coach.drawn(v, m); if (over) return over; const p = new board.Position(v.fen), r = coach.reasons(p, coach.facts(p, m)); return r ? `${this.san(i, m)} ${r}.` : ''; };
 
     if (!a) {
       const mine = this.mine(i), stand = c => analysis.standing(mine ? c : 1 - c), bad = analysis.bad(t);
       const text = t.grade === 'missed' ? 'It would have made the same choice, and only saw the trouble afterwards.'
-        : !mine ? (bad ? `${this.them(true)} gave you a chance here.` : `${this.them(true)} played this well.`)
+        : !mine ? (bad ? `${this.them(true)} gave you a chance here.` : t.grade === 'fine' ? 'This was close to the best move.' : `${this.them(true)} played this well.`)
         : why(t.m) || (t.grade === 'fine' ? 'There was a better move.' : 'It kept your position in good order.');
       const name = this.names[i], label = name ? `${gamecard.mark(name)}${gamecard.NAMES[name]}` : v.can.length < 2 ? 'The only move there was' : 'The coach missed this too';
       const gave = name === 'brilliant' && (p => names.given(p, p.read(t.m)) >= 2)(new board.Position(v.fen)), who = mine ? 'You' : this.them(true);

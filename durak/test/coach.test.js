@@ -70,5 +70,20 @@ for (let g = 0; g < 120 && Date.now() < until; g++) {
   strong[s.winner === null ? 2 : s.winner === seat ? 0 : 1]++;
 }
 assert(strong[0] > strong[1] * 2.5, `strong beats relaxed clearly: ${strong}`);
+// taking: the reason is that you must, when you cannot beat them all
+{
+  let must = 0, could = 0;
+  for (let i = 0; i < 60; i++) play(D.start(random, i % 2, { transfer: true }), v => {
+    const moves = D.moves(v), take = moves.find(a => a.type === 'take');
+    if (take && moves.length > 1) {
+      const open = v.table.filter(p => p.by === null).map(p => p.card), all = (l, h) => !l.length || h.some((c, k) => D.beats(c, l[0], D.suit(v.trump)) && all(l.slice(1), h.filter((x, n) => n !== k)));
+      const can = all(open, v.hands[v.me]), said = C.hint(v, [{ a: take, score: 1 }, { a: moves.find(a => a !== take), score: 0 }], 2).text;
+      assert(can === !/cannot beat/.test(said), `${open} against ${v.hands[v.me]}: ${said}`);
+      if (can) could++; else must++;
+    }
+    return T.quick(v);
+  });
+  assert(must > 5 && could > 5, `both came up: ${must} and ${could}`);
+}
 console.log(failures ? `${failures} failed` : `coach: ${ends} endings, ${said} comments, strong against relaxed ${strong[0]} to ${strong[1]} with ${strong[2]} drawn. All passed`);
 process.exit(failures ? 1 : 0);

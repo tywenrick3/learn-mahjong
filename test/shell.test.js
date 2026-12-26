@@ -10,7 +10,8 @@ global.document = { getElementById: el, hidden: true, body: el(), activeElement:
 global.localStorage = { getItem: () => null, setItem() {} };
 global.sfx = { play() {} };
 let played = 0;
-global.counting = { played() { played++; } };
+global.counting = { played() { played++; }, begun() {}, joined() {}, fresh() {} };
+global.lake = { stir() {} };
 const { Duel } = require('../js/duel.js');
 global.Duel = Duel;
 const shell = new Function(`${fs.readFileSync(path.join(root, 'js/shell.js'), 'utf8')}\nreturn shell;`)();
@@ -27,6 +28,20 @@ shell.render = () => {};
       if (shell.ready()) { turns++; shell.duel.act(coach.choose(shell.shown, false)); }
     }
     assert(turns === 40 || rules.over(shell.duel.t.s), `${id}: the computer keeps taking its turns (stopped after ${turns})`);
+  }
+  // a comment still being worked out belongs to its own game
+  const rules = require('../chess/js/rules.js');
+  for (const [how, next] of [['a new game', () => shell.open(new Duel({ id: 'chess', rules, show: f => shell.take(f) }))], ['another round', () => shell.playAgain()], ['the same game', () => {}]]) {
+    let say;
+    shell.game = { id: 'chess', rules, coach: { choose: () => new Promise(() => {}) }, told: () => null, judge: () => new Promise(done => { say = done; }) };
+    shell.pref = () => 'comments';
+    shell.open(new Duel({ id: 'chess', rules, show: f => shell.take(f) }));
+    for (let i = 0; i < 4000 && !shell.ready(); i++) await new Promise(done => setTimeout(done, 0));
+    shell.act({ type: 'move', m: 'e2e4' });
+    next();
+    say({ title: 'Look again' });
+    await new Promise(done => setTimeout(done, 0));
+    assert(Boolean(shell.advice) === (how === 'the same game'), `after ${how}: ${JSON.stringify(shell.advice)}`);
   }
   console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
   process.exit(failures ? 1 : 0);

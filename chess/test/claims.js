@@ -20,6 +20,7 @@ const B = require('../js/board.js'), { MATE } = require('../js/search.js');
 const { Position, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING } = B;
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'], WORTH = [0, 1, 3, 3, 5, 9, 100];
 const PIECE = `(?:${NAMES.slice(1).join('|')})`, ON = `${PIECE} on [a-h][1-8]`, NUMBER = '(\\d+)';
+const THING = `(?:${PIECE}|(?:two|three) ${PIECE}s)`, THINGS = `${THING}(?:, ${THING})* and ${THING}|(?:two|three) ${PIECE}s`;
 const wide = text => B.wide(B.at(text)), piece = word => NAMES.indexOf(word.replace(/s$/, ''));
 
 // ---- what is on the board ----
@@ -60,7 +61,8 @@ const forks = (p, m) => safe(p, m) && after(p, m, q => {
   return threats(q, B.to(m)).filter(t => t.piece === KING || WORTH[t.piece] > WORTH[now] || !q.attacked(t.s, q.turn)).length > 1;
 });
 const stands = (p, text, side) => { const [name, , s] = text.split(' '); return p.b[wide(s)] === piece(name) * side; };
-const words = list => list.split(/, | and /).map(piece).sort().join();
+// "queen and two rooks" is a queen, a rook and a rook
+const words = list => list.split(/, | and /).flatMap(x => { const [n, k] = x.split(' '); return k ? Array(n === 'two' ? 2 : 3).fill(piece(k.slice(0, -1))) : [piece(n)]; }).sort().join();
 const own = (p, want) => { for (let s = 0; s < 128; s++) if (!(s & 0x88) && p.b[s] && want(p.b[s] * p.turn, s)) return true; return false; };
 const home = (p, s) => { const row = s >> 4, col = s & 7; return row === (p.turn > 0 ? 7 : 0) && p.b[s] * p.turn === ([1, 6].includes(col) ? KNIGHT : [2, 5].includes(col) ? BISHOP : 0); };
 const attacksThese = (p, m, list) => after(p, m, q => { const l = threats(q, B.to(m)).map(t => t.piece); return words(list).split(',').map(Number).every(x => { const i = l.indexOf(x); if (i < 0) return false; l.splice(i, 1); return true; }); });
@@ -98,10 +100,11 @@ const MOVE = [ // follows "It" or "That"
   ['is checkmate', c => mates(c.p, c.m)],
   [`turns your pawn into a (${PIECE})`, (c, x) => B.becomes(c.m) === piece(x)],
   [`takes a (${PIECE}) for nothing`, (c, x) => taking(c.p, c.m) === piece(x) && safe(c.p, c.m)],
+  [`takes a (${PIECE})`, (c, x) => taking(c.p, c.m) === piece(x) && net(c.p, c.m) > 0],
   [`wins a (${PIECE}) for a (${PIECE})`, (c, x, y) => taking(c.p, c.m) === piece(x) && Math.abs(c.p.b[B.from(c.m)]) === piece(y) && net(c.p, c.m) > 0],
   ['comes out ahead after the trades', c => net(c.p, c.m) > 0],
   [`trades a (${PIECE}) for a (${PIECE})`, (c, x, y) => Math.abs(c.p.b[B.from(c.m)]) === piece(x) && taking(c.p, c.m) === piece(y) && net(c.p, c.m) === 0],
-  [`attacks their (${PIECE}(?:, ${PIECE})* and ${PIECE}) at the same time`, (c, l) => safe(c.p, c.m) && attacksThese(c.p, c.m, l)],
+  [`attacks their (${THINGS}) at the same time`, (c, l) => safe(c.p, c.m) && attacksThese(c.p, c.m, l)],
   [`attacks their (${ON})`, (c, x) => stands(c.p, x, -c.p.turn) && after(c.p, c.m, q => threats(q, B.to(c.m)).some(t => t.s === wide(x.slice(-2))))],
   [`gets your (${ON}) out of danger`, (c, x) => stands(c.p, x, c.p.turn) && B.from(c.m) === wide(x.slice(-2)) && inDanger(c.p, c.p.turn).includes(B.from(c.m)) && safe(c.p, c.m)],
   [`protects your (${ON})`, (c, x) => { const s = wide(x.slice(-2)), side = c.p.turn; return stands(c.p, x, side) && inDanger(c.p, side).includes(s) && after(c.p, c.m, q => q.b[s] * side > 0 && !inDanger(q, side).includes(s)); }],
@@ -182,8 +185,8 @@ const SENTENCES = [ // whole sentences
     const back = after(q, m, r => legal(r).some(n => B.to(n) === B.to(m)));
     return !more || (/nothing/.test(more) ? !back : back);
   }],
-  [`From there it attacks your (${PIECE}(?:, ${PIECE})* and ${PIECE}) at once`, (c, l) => attacksThese(c.next, c.reply, l)],
-  [`Their (${ON}) can go to ([a-h][1-8]) and attack your (${PIECE}(?:, ${PIECE})* and ${PIECE}) at once`, (c, x, z, l) => {
+  [`From there it attacks your (${THINGS}) at once`, (c, l) => attacksThese(c.next, c.reply, l)],
+  [`Their (${ON}) can go to ([a-h][1-8]) and attack your (${THINGS}) at once`, (c, x, z, l) => {
     const q = c.next, m = legal(q).find(n => B.from(n) === wide(x.slice(-2)) && B.to(n) === wide(z));
     return Boolean(m) && stands(q, x, q.turn) && safe(q, m) && attacksThese(q, m, l);
   }],
@@ -194,7 +197,9 @@ const SENTENCES = [ // whole sentences
   ['It lets them have the easier game', c => c.replyScore > -c.score, false],
   ['They have no move and are not in check, so the game is a draw', c => !legal(c.next).length && !c.next.check()],
   ['When you are far ahead, make sure their king always has a move until you give checkmate', () => true, false],
-  ['The game ends in a draw here', c => c.next.bare()],
+  ['One move here ends the game in a draw, and nothing else is better\\. Can you find it', c => { const q = c.p; q.make(c.best); const x = q.bare() || (!q.check() && !legal(q).length); q.undo(); return x; }],
+  ['Neither side has enough pieces left to give checkmate, so the game is a draw', c => c.next.bare()],
+  ['You had the better chances, so it was worth playing on', c => !wins(-c.score), false],
 ];
 const whole = SENTENCES.map(([re, check, says = true]) => [new RegExp(`^${re}$`), check, says]);
 const parts = MOVE.map(([re, check, says = true]) => [new RegExp(`^${re}(?= and |$)`), check, says]);

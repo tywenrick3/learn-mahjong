@@ -214,6 +214,7 @@ const shell = {
   },
   open(duel) {
     this.run++;
+    this.acts++; // what the coach is still working out was about the old game
     if (this.deal) this.deal.skip();
     if (this.duel) this.duel.stop();
     Object.assign(this, { deal: null, due: false, sung: false, duel, queue: [], busy: false, advice: null, asked: 0, said: '', told: [], shown: null, wished: null, rush: false, hurry: false });
@@ -334,7 +335,7 @@ const shell = {
     if (!done) this.advice = was;
     else if (late) verdict.then(a => { if (a && now === this.acts && !this.advice) { this.advice = a; this.render(); } });
   },
-  playAgain() { this.rush = this.hurry = false; if (this.game.reset) this.game.reset(); this.advice = null; if (!this.duel.net) counting.fresh(this.kind(this.duel.t.s)); this.duel.act({ type: 'again' }); this.render(); },
+  playAgain() { this.acts++; this.rush = this.hurry = false; if (this.game.reset) this.game.reset(); this.advice = null; if (!this.duel.net) counting.fresh(this.kind(this.duel.t.s)); this.duel.act({ type: 'again' }); this.render(); },
 
   // ---- drawing ----
   render(event = null) {

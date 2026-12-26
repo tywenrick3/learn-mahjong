@@ -451,7 +451,7 @@ const review = {
     const label = name => `${gamecard.mark(name)}${gamecard.NAMES[name]}`, name = this.names[i];
     const top = title => card.top(title, `Turn ${i + 1}, ${this.mine(i) ? 'you' : this.them()} rolled ${r.dice.join('-')}${a && n && !waiting ? `, ${n} of ${list.length} to try` : ''}`, to(prev), to(next));
     if (!t) return `${top('Still reading')}<p>I have not reached this turn yet.</p>`;
-    const odds = [t.best, t.played].map(c => ({ win: c.win, win_gammon: c.gammon, lose_gammon: c.risk }));
+    const odds = [t.best, t.played].map(c => ({ win: c.win, win_gammon: c.gammon, lose_gammon: c.risk, win_backgammon: c.triple, lose_backgammon: c.disaster }));
 
     if (!a) {
       const mine = this.mine(i), yours = w => percent(mine ? w : 1 - w);

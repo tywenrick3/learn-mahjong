@@ -38,6 +38,12 @@ const coach = (() => {
     if (a.type === 'beat') return `Beat ${v.table.length > 1 && v.table.filter(p => p.by === null).length > 1 ? name(a.on) : 'it'} with ${name(a.card)}`;
     return `${v.table.length ? 'Add' : 'Attack with'} ${names(a.cards)}`;
   }
+  // Could your hand beat every card that is still open, one card each?
+  function coverable(v) {
+    const open = v.table.filter(p => p.by === null).map(p => p.card);
+    const fits = (i, left) => i === open.length || left.some(c => D.beats(c, open[i], suit(v.trump)) && fits(i + 1, left.filter(x => x !== c)));
+    return fits(0, v.hands[v.me]);
+  }
   function why(v, m) {
     const { a, score, sure } = m, isTrump = trump(v), hand = v.hands[v.me], many = several(v), foe = many && called(v, v.defender), last = many && called(v, v.hands.findIndex((h, i) => i !== v.me && h.length)), next = D.faces(v);
     if (sure && v.teams) return score === 1 ? `The deck is gone and only ${last} is left to play against you, so all the cards can be worked out. From here your team can win whatever ${last} does.` : score ? `The deck is gone and only ${last} is left to play against you. The best you can be sure of is a draw.` : `The deck is gone, and with these cards ${last} can always win by playing well.`;
@@ -46,6 +52,7 @@ const coach = (() => {
     if (sure && score === 0) return 'The deck is gone, and with these cards they can always get out first if they play well.';
     if (a.type === 'take') {
       const all = v.table.flatMap(p => p.by === null ? [p.card] : [p.card, p.by]), dear = all.filter(isTrump).length;
+      if (!coverable(v)) return `You cannot beat ${v.table.filter(p => p.by === null).length > 1 ? 'all of these' : 'this'}. The cards you pick up can be played again.`;
       return dear ? `You pick up ${count(dear, 'trump')}, which will be useful later.` : 'Beating it would cost you a card you will need more later on. The cards you pick up can be played again.';
     }
     if (a.type === 'done') return v.phase === 'taking' ? `What you could add is worth more in your own hand than in ${many ? `${foe}’s` : 'theirs'}.` : 'The cards you could add are worth keeping.';

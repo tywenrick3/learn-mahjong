@@ -90,7 +90,7 @@ const LESSONS = (() => {
     ] },
     { title: 'Koi-koi or stop?', later: true, steps: [
       { title: 'Plenty of turns left', text: 'You have just made moon viewing, for 5 points, and you have the phoenix too. You each have six cards left, and they have only the cuckoo. What would you do?',
-        rows: [{ label: 'You have', cards: [28, 32, 44] }, { label: 'They have', cards: [12] }], options: ['Stop and take 5', 'Koi-koi'], answer: 1, why: 'The curtain alone would bring you 10 more, and the crane 5. They have almost nothing, so this is a good time to play on.' },
+        rows: [{ label: 'You have', cards: [28, 32, 44] }, { label: 'They have', cards: [12] }], options: ['Stop and take 5', 'Koi-koi'], answer: 1, why: 'The curtain alone would give you two more sets, and the crane one. Either would take you past 7 points, which doubles the total. They have almost nothing, so this is a good time to play on.' },
       { title: 'The same set, later', text: 'You have the same three cards. This time you each have two cards left, and they have four cards that matter. What would you do?',
         rows: [{ label: 'You have', cards: [28, 32, 44] }, { label: 'They have', cards: [24, 36, 5, 9] }], options: ['Stop and take 5', 'Koi-koi'], answer: 0, why: 'You have only two turns to find something. They need just the butterflies or the pine poem ribbon, and it would count double.' },
       { title: 'Already at seven', text: 'You have the three poem ribbons, and six ribbons in all. That is 5 points and 2 more. You each have four cards left. What would you do?',

@@ -37,7 +37,7 @@ const analysis = (() => {
   const standing = chance => STAND.find(([least]) => chance >= least)[1];
 
   // Where a move left its player. One word can cover a wide range, so say so when both ends share it
-  const LESS = { Winning: 'Winning by less', Ahead: 'Ahead by less', Even: 'A little worse', Behind: 'Further behind', Losing: 'Further behind' };
+  const LESS = { Winning: 'Winning by less', Ahead: 'Ahead by less', Even: 'A little worse', Behind: 'Further behind', Losing: 'Losing by more' };
   const left = t => standing(t.before) === standing(t.after) ? LESS[standing(t.after)] : standing(t.after);
 
   // The game as a whole, for the person in seat `me`
