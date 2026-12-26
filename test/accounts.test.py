@@ -19,7 +19,7 @@ P = lambda **k: {'name': 'Ana', 'username': 'Ana42', 'picture': 'crane', 'age': 
 with tempfile.TemporaryDirectory() as d:
     a = T.Accounts(d, lambda to, code: sent.append((to, code)), lambda: now[0])
     ips = iter(range(10 ** 6))
-    ask = lambda email, ip=None: a.ask(email, ip or f'10.{(n := next(ips)) >> 16}.{n >> 8 & 255}.{n & 255}')
+    ask = lambda email, ip=None: a.ask(email, ip or f'10.{(n := next(ips)) >> 16}.{n >> 8 & 255}.{n & 255}')[0]
     wrong = lambda: f'{(int(sent[-1][1]) + 1) % 10 ** 6:06d}'
     t = ask(' Ana@Example.com ')
     ok(sent[-1][0] == 'ana@example.com' and re.fullmatch(r'\d{6}', sent[-1][1]), 'a six-digit code goes to the address')
@@ -151,15 +151,37 @@ with tempfile.TemporaryDirectory() as d:
     for x in (None, '', 'a', 'a@b', 'a@b.c, d@e.f', 'A <a@b.cc>', 'a@b.cc\nBcc: x@y.zz', 'a b@c.dd', 'a@' + 'b' * 200 + '.cc', 'é@b.cc', ['a@b.cc'], 'a@127.0.0.1'):
         ok(why(ask, x) == 'address', f'not an address: {str(x)[:30]!r}')
 
-    ok([why(ask, 'v@example.com') for _ in range(4)] == [None] * 3 + ['often'], 'three codes an address in 15 minutes')
+    ok([why(ask, 'v@example.com', '6.6.6.6') for _ in range(4)] == [None] * 3 + ['often'], 'three codes an address in 15 minutes')
+    ok([why(ask, 'v@example.com') for _ in range(6)] == [None] * 5 + ['often'], 'eight an hour from everywhere'); now[0] += 3601
     r = []
-    for _ in range(9): now[0] += 901; r.append(why(ask, 'v@example.com'))
-    ok(r.count(None) == 7 and r[-1] == 'often', 'and ten in a day')
+    for _ in range(18): now[0] += 901; r.append(why(ask, 'v@example.com'))
+    ok(r == [None] * 12 + ['often'] * 6, 'and twenty in a day, from everywhere')
+    now[0] += 86400; r = []
+    for _ in range(7): now[0] += 901; r.append(why(ask, 'v@example.com', '7.7.7.7'))
+    ok(r == [None] * 6 + ['often'] and why(ask, 'v@example.com') is None, 'six from one connection, which keeps nobody else from signing in')
     ok([why(ask, f'w{i}@example.com', '9.9.9.9') for i in range(11)] == [None] * 10 + ['often'], 'ten codes a connection in an hour')
     ok([why(ask, f'x{i}@example.com', f'2001:db8:1:2:{i:x}::1') for i in range(11)][-1] == 'often', 'all of an IPv6 household counts as one')
-    n = len(sent); now[0] += 86400
-    r = [why(ask, f'y{i}@example.com') for i in range(82)]
-    ok(len(sent) - n == 80 and r[-1] == 'full', '80 emails a day in all')
+    now[0] += 86400; r = []
+    for i in range(41):
+        if i % 10 == 0: now[0] += 3601
+        r.append(why(ask, f'k{i}@example.com', f'2001:db8:1:{i:x}::1'))
+    ok(r == [None] * 40 + ['often'] and why(ask, 'k99@example.com', '2001:db8:2::1') is None, 'nor can somebody with many IPv6 connections go on for ever')
+    ok(T.area('2001:db8:1:2::3') == '2001:db8:1::/48' and T.area('9.9.9.9') == '9.9.9.9' and T.area('nonsense') == 'unknown', 'how wide that is')
+    now[0] += 86400 - now[0] % 86400
+    def told(email):  # what came of it, and whether an email went out
+        n = len(sent)
+        try: known = a.ask(email, f'11.0.{len(sent) & 255}.{next(ips) & 255}')[1]
+        except T.Refused as e: known = e.why
+        for _ in range(100):
+            if len(sent) > n or (known and email[0] == 'y'): break
+            time.sleep(.01)
+        return known, len(sent) - n
+    ok([told(f'y{i}@example.com') for i in range(50)] == [(False, 1)] * 50, 'fifty emails a day to new addresses')
+    ok(told('y50@example.com') == (True, 0) and told('ana@example.com') == (True, 1), 'after that only to people with an account, and the answer is the same')
+    with a.db: a.db.execute('UPDATE mails SET n = 80')
+    ok(told('ana@example.com') == ('full', 0), '80 in all')
+    L = T.Limits(lambda: now[0]); keep, T.MAX_COUNTED = T.MAX_COUNTED, 100
+    ok(all(L.ok(i, ((1, 60),)) for i in range(500)) and len(L.seen) <= 100 and not L.ok(499, ((1, 60),)), 'a flood of strangers turns nobody away'); T.MAX_COUNTED = keep
     ok(a.who(s)[0] == me, 'people already signed in do not notice')
     now[0] += 86400
     def broken(*_): raise OSError('ana@example.com')

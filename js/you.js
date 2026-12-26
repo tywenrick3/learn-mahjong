@@ -22,7 +22,7 @@
       <form class="yo-form" data-form="email">${field('email', 'Email', `<input id="email" name="email" type="email" maxlength="200" autocomplete="email" required value="${clean(page.email)}">`)}
       ${wrong()}<div class="yo-buttons"><button class="lk-btn primary">Send me a code</button></div>
       <p class="yo-small">An account keeps your finished games, lessons and settings, so that you find them on every device, and lets you add friends. Everything on the site also works without an account. <a href="../privacy/">What we keep about you</a></p></form>`,
-    code: () => `<h1>Check your email</h1><p>We sent a code to <strong>${clean(page.email)}</strong>. It works for 10 minutes. If it is not there, look in your spam folder.</p>
+    code: () => `<h1>Check your email</h1><p>${page.known ? `If <strong>${clean(page.email)}</strong> has an account, a code is on its way there. We cannot make any more new accounts today. If you do not have one yet, please try again tomorrow. You can play without signing in.` : `We sent a code to <strong>${clean(page.email)}</strong>. It works for 10 minutes. If it is not there, look in your spam folder.`}</p>
       <form class="yo-form" data-form="code">${field('code', 'Six-digit code', '<input id="code" class="code" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" title="Six digits" maxlength="7" autocomplete="one-time-code" required>')}
       ${wrong()}<div class="yo-buttons"><button class="lk-btn primary">Sign in</button></div>
       <div class="yo-links"><button type="button" class="yo-link" data-do="again">Send another code</button><button type="button" class="yo-link" data-do="other">Use another address</button></div></form>`,
@@ -205,7 +205,7 @@
   const values = form => Object.fromEntries(new FormData(form));
 
   const SEND = {
-    async email(v) { page.email = v.email.trim(); await people.ask('code', { email: page.email }); go('code', '#code'); },
+    async email(v) { page.email = v.email.trim(); page.known = (await people.ask('code', { email: page.email })).known; go('code', '#code'); },
     async code(v) { const r = await people.ask('in', { code: v.code.replace(/\s/g, '') }); if (r.new) go('new', '#name'); else { signedIn(r.me); settle().then(invited); } },
     async new(v) { signedIn((await people.ask('new', { name: v.name.trim(), username: v.username.trim(), picture: v.picture, age: true })).me); settle().then(invited); },
     async edit(v) { signedIn((await people.ask('change', { name: v.name.trim(), username: v.username.trim(), picture: v.picture })).me); },
@@ -223,7 +223,7 @@
 
   const out = () => { people.me = null; page.me = null; go('email'); };
   const DO = {
-    again: async form => { try { await people.ask('code', { email: page.email }); fault(form, 'Another code is on its way. Only the newest one works.', 'code'); } catch (err) { fault(form, say(err)); } },
+    again: async form => { try { const { known } = await people.ask('code', { email: page.email }); if (known) { page.known = true; go('code', '#code'); form = main.querySelector('form'); } fault(form, `${known ? 'If this address has an account, another' : 'Another'} code is on its way. Only the newest one works.`, 'code'); } catch (err) { fault(form, say(err)); } },
     other: () => go('email', '#email'),
     edit: () => { page.editing = true; page.wrong = ''; render('#name'); },
     keep: () => { page.editing = false; render('[data-do=edit]'); },

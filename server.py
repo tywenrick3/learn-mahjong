@@ -6,11 +6,13 @@ each hold a stream open and receive whatever the others send:
 
   GET  /api/rooms/CODE/events?key=SECRET   event stream of messages for this browser
        (&host=ID: if the table is empty, keep it for this host, who may come back)
+       A page is told {"no": "busy"} when too many tables are open, "many" when too many are
+       open from its own connection and "full" when this table has no place left
   POST /api/rooms/CODE/send?key=SECRET     {"msgs": [{"to": ID or null, "data": ...}]}
   POST /api/rooms/CODE/leave?key=SECRET&stream=NAME   this browser is going
   POST /api/rooms/CODE/here?key=SECRET&stream=NAME    the answer to a ping, from a browser
-       that opened its stream with &answers=1. One that stops answering has gone: a
-       locked phone or a lost signal does not close the connection
+       at a table. One that stops answering has gone: a locked phone or a lost signal does
+       not close the connection
 
   POST /api/rooms/CODE/word?key=SECRET     {"game": NAME}  the host, waiting for friends, gets a word
        that leads to this table, such as CRANE; {"over": true} takes it back
@@ -48,10 +50,14 @@ from urllib.parse import parse_qs, urlparse
 import tablesense_accounts
 import tablesense_stats
 
-MAX_ROOMS = 50         # tables open at once
+MAX_ROOMS = 200        # tables open at once
+HOUSE_ROOMS = 10       # of them, opened from one connection
+AREA_ROOMS = 30        # and from one provider's block of IPv6 connections, which one person may have to themselves
+HOUSE_PEERS = 40       # browsers at tables from one connection
 MAX_PEERS = 8          # browsers per table
 MAX_BODY = 64 * 1024   # bytes per POST
 MAX_QUEUE = 600        # messages waiting for one slow browser before it is dropped
+MAX_WAITING = 2 * 1024 * 1024  # and how long they may be together
 MAX_NOTE = 700         # bytes in a note
 MAX_MSGS = 30          # messages per POST (the game sends at most 20)
 HOST_MSGS = 250        # messages the host may send per RATE_SECONDS (it runs the game)
@@ -100,13 +106,30 @@ home = None                 # the connection whose visits are not counted: our o
 started = time.time()
 
 
+class Line(queue.Queue):
+    """What waits to be sent to one browser, and how long it is altogether."""
+    def _init(self, maxsize):
+        super()._init(maxsize)
+        self.length = 0
+
+    def _put(self, text):
+        super()._put(text)
+        self.length += len(text or '')
+
+    def _get(self):
+        text = super()._get()
+        self.length -= len(text or '')
+        return text
+
+
 class Peer:
-    def __init__(self, sock):
-        self.q = queue.Queue(maxsize=MAX_QUEUE)
+    def __init__(self, sock, house):
+        self.q = Line(maxsize=MAX_QUEUE)
         self.sock = sock
+        self.house = house   # the connection it comes from
         self.name = secrets.token_hex(8)  # tells this connection from the browser's next one
         self.leaving = False
-        self.heard = None    # when it last answered, if it is one that answers
+        self.heard = time.monotonic()  # when it last answered
 
     def end(self):
         """Finish the stream at once, instead of at its next ping."""
@@ -147,12 +170,28 @@ def allow(room, me, n):
 
 
 def push(peer, text):
+    if peer.q.length + len(text) > MAX_WAITING:
+        return peer.drop()  # as below
     try:
         peer.q.put_nowait(text)
     except queue.Full:
         # Senders are rate-limited, so only a browser that has stopped reading gets
         # here. Close it: it reconnects by itself and asks the host for the table again.
         peer.drop()
+
+
+def crowded(room, house, area):
+    """Why this connection may not sit down here, or None. Call with the lock held."""
+    if room is None:
+        if sum(r['house'] == house for r in rooms.values()) >= HOUSE_ROOMS or sum(r['area'] == area for r in rooms.values()) >= AREA_ROOMS:
+            return 'many'
+        if len(rooms) >= MAX_ROOMS:
+            return 'busy'
+    elif len(room['peers']) >= MAX_PEERS:
+        return 'full'
+    if sum(p.house == house for r in rooms.values() for p in r['peers'].values()) >= HOUSE_PEERS:
+        return 'many'
+    return None
 
 
 class Tables(tablesense_accounts.NoTables):
@@ -291,6 +330,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         if self.command == 'GET':
             self.wfile.write(body)
+
+    def list_directory(self, path):
+        self.send_error(404)  # nobody needs a list of our files
 
     def reply(self, code, obj):
         body = json.dumps(obj).encode()
@@ -503,8 +545,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         push(peer, text)
         self.reply(200, {'ok': True})
 
+    def refuse(self, why):
+        """No place. A page cannot see the status of a stream that was refused, so it is told in one."""
+        if 'text/event-stream' not in self.headers.get('Accept', ''):
+            return self.reply({'busy': 503, 'many': 429, 'full': 403}[why], {'error': why})
+        body = b'data: ' + json.dumps({'no': why}).encode() + b'\n\n'
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def stream(self, code, me):
-        mine, visitor = Peer(self.connection), not self.uncounted()
+        house, area = self.house(), tablesense_accounts.area(tablesense_accounts.Desk.ip(self))
+        mine, visitor = Peer(self.connection, house), not self.uncounted()
         q = mine.q
         q.put_nowait(json.dumps({'you': me, 'stream': mine.name}))  # tell the browser its public id
         person = None
@@ -513,19 +567,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 person = desk.person(self) if desk.ours(self) else None
             except sqlite3.Error:
                 pass
-        asked = parse_qs(urlparse(self.path).query)
-        host = asked.get('host', [''])[0]  # a guest back before the host
-        if 'answers' in asked:
-            mine.heard = time.monotonic()
+        host = parse_qs(urlparse(self.path).query).get('host', [''])[0]  # a guest back before the host
         with lock:
             room = rooms.get(code)
+            old = room and room['peers'].get(me)
+            no = None if old else crowded(room, house, area)
+            if no:
+                return self.refuse(no)
             if room is None:
-                if len(rooms) >= MAX_ROOMS:
-                    return self.reply(503, {'error': 'too many tables'})
-                room = rooms[code] = {'peers': {}, 'host': host if ID_RE.match(host) else me, 'rate': {}, 'joins': [0.0, 0], 'reconnects': {}, 'accounts': {}, 'met': {}}
-            old = room['peers'].get(me)
-            if old is None and len(room['peers']) >= MAX_PEERS:
-                return self.reply(403, {'error': 'table full'})
+                room = rooms[code] = {'peers': {}, 'house': house, 'area': area, 'host': host if ID_RE.match(host) else me, 'rate': {}, 'joins': [0.0, 0], 'reconnects': {}, 'accounts': {}, 'met': {}}
             # Newcomers are limited per table. The host and anyone coming back skip
             # that queue but may only reconnect so often.
             known = old is not None or me == room['host']
@@ -577,7 +627,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 try:
                     msg = q.get(timeout=max(0, ping - time.monotonic()))
                 except queue.Empty:
-                    if mine.heard is not None and time.monotonic() - mine.heard > SILENT_SECONDS:
+                    if time.monotonic() - mine.heard > SILENT_SECONDS:
                         break
                     self.wfile.write(b'data: {"ping": 1}\n\n')
                     self.wfile.flush()

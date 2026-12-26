@@ -117,10 +117,26 @@ const net = {
     }
     return false;
   },
-  async elsewhere() {
-    const again = await lake.ask({ title: 'Open in another tab', text: 'You are at this table in another tab. Carry on there, or close that tab and try again here.', yes: 'Try again', no: 'Leave it there' });
+  elsewhere() { return this.stuck({ title: 'Open in another tab', text: 'You are at this table in another tab. Carry on there, or close that tab and try again here.', no: 'Leave it there' }, true); },
+
+  // The server has no place for us
+  refused(why) {
+    this.es.close();
+    this.es = null;
+    if (this.handlers.onDown) this.handlers.onDown();
+    return this.stuck({ no: 'Play the computer', ...{
+      busy: { title: 'All tables are taken', text: 'Too many people are playing with friends right now. Try again in a few minutes.' },
+      many: { title: 'Too many tables', text: 'Too many tables are open from your internet connection. Close one that you no longer need, then try again.' },
+      full: { title: 'This table is full', text: 'There is no free place here. Ask your friend for a new link, or open a table of your own.' },
+    }[why] });
+  },
+  async stuck(says, moved = false) {
+    const { handlers } = this, again = await lake.ask({ yes: 'Try again', ...says });
+    if (this.handlers !== handlers) return; // they left meanwhile
     try {
-      if (again) { // the other tab may have played on since this one was made
+      if (again) {
+        if (!moved) { this.connect(); return; }
+        // the other tab may have played on since this one was made
         const last = JSON.parse(localStorage.getItem(`${this.slot}-last`));
         if (last && last.key === this.key && last.data) sessionStorage.setItem(this.slot, JSON.stringify(last.data));
       } else for (const k of ['mj-key', this.slot]) sessionStorage.removeItem(k); // only this tab's copy
@@ -145,7 +161,8 @@ const net = {
       let m;
       this.heard = Date.now();
       try { m = JSON.parse(e.data); } catch (err) { return; }
-      if (m.ping) {
+      if (m.no) this.refused(m.no);
+      else if (m.ping) {
         this.pinged = true;
         fetch(`${this.url('here')}&stream=${this.stream}`, { method: 'POST' }).catch(() => {});
       } else if (m.you) {

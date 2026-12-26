@@ -5,7 +5,8 @@ kept, only a keyed fingerprint of it, enough to know it when it is typed again.
 
   GET  /api/me/          {} or {"me": ...}, or {"new": true} after a right code from a new address
   GET  /api/me/data      everything kept about you, as a file
-  POST /api/me/code      {"email"}                              send a code
+  POST /api/me/code      {"email"}                              send a code. {"known": true}: only if the address
+                         has an account, because today's emails for new ones are used up
   POST /api/me/in        {"code"}                               sign in with it
   POST /api/me/new       {"name", "username", "picture", "age"} make the account
   POST /api/me/change    {"name", "username", "picture"}
@@ -61,8 +62,11 @@ SESSION_SECONDS = 90 * DAY   # since the last visit
 MAX_SESSIONS = 20            # devices signed in to one account
 MAX_BODY = 2000
 MAILS_A_DAY = 80             # to everyone together; Resend's free plan stops at 100
-PER_ADDRESS = ((3, 15 * MINUTE), (10, DAY))
-PER_CONNECTION = ((10, HOUR), (30, DAY))
+MAILS_NEW = 50               # of them, to addresses without an account. The rest is for people coming back
+PER_ADDRESS = ((3, 15 * MINUTE), (6, DAY))   # to one address, asked for from one connection
+PER_ADDRESS_ALL = ((8, HOUR), (20, DAY))     # and from everywhere: a stranger alone cannot keep you out
+PER_CONNECTION = ((10, HOUR), (20, DAY))
+PER_AREA = ((20, HOUR), (40, DAY))
 WRITES = ((30, 10 * MINUTE),)  # changes by one account
 SYNCS = ((300, 10 * MINUTE),)
 MAX_SYNC = 600000            # bytes in one request to sync
@@ -138,8 +142,9 @@ class Limits:
         longest = max(s for _, s in rules)
         if len(self.seen) >= MAX_COUNTED and who not in self.seen:
             self.seen = {k: v for k, v in self.seen.items() if now - v[-1] < HOUR}
-            if len(self.seen) >= MAX_COUNTED:
-                return False
+            if len(self.seen) >= MAX_COUNTED:  # forget the quarter that has been quiet longest, rather than turn everybody away
+                for k in sorted(self.seen, key=lambda k: self.seen[k][-1])[:MAX_COUNTED // 4]:
+                    del self.seen[k]
         times = [t for t in self.seen.get(who, ()) if now - t < longest]
         if any(sum(now - t < s for t in times) >= n for n, s in rules):
             return False
@@ -163,6 +168,12 @@ def connection(ip):
         return str(ipaddress.ip_network(f'{a}/64', strict=False)) if a.version == 6 else str(a)
     except ValueError:
         return 'unknown'
+
+
+def area(ip):
+    """The same, but wider for IPv6, where one person may have thousands of connections to choose from."""
+    c = connection(ip)
+    return str(ipaddress.ip_network(c).supernet(new_prefix=48)) if ':' in c else c
 
 
 def whole(n, most):
@@ -237,6 +248,7 @@ class Accounts:
         self.lock = threading.Lock()
         self.tickets = {}      # digest of a browser's ticket -> its code, while it is signing in
         self.limits = Limits(clock)
+        self.asked = Limits(clock)  # for codes, apart from the rest so that nothing else can crowd them out
         self.tables = NoTables()
         self.invites = {}      # (from, to) -> {'game', 'room', 'until', 'no'}
         self.said = {}         # (room, game, id, two accounts) -> (who reported it, who won, until)
@@ -278,8 +290,8 @@ class Accounts:
 
     # ---- signing in ----
     def ask(self, email, ip, again=False, ours=False):
-        """Send a code. Returns the ticket that ties it to this browser. The answer never
-        tells whether the address has an account."""
+        """Send a code. Returns the ticket that ties it to this browser, and whether the code only
+        went out if the address has an account. The answer never tells whether it has one."""
         email = email.strip().lower() if isinstance(email, str) else ''
         if len(email) > 200 or not EMAIL_RE.fullmatch(email):
             raise Refused('address')
@@ -287,30 +299,47 @@ class Accounts:
         code, ticket = f'{secrets.randbelow(10 ** 6):06d}', secrets.token_urlsafe(32)
         with self.lock:
             now = self.clock()
-            if not self.limits.ok('ip ' + self.fingerprint(connection(ip)), PER_CONNECTION) or not self.limits.ok('to ' + mail, PER_ADDRESS):
+            home = self.fingerprint(connection(ip))
+            rules = ('area ' + self.fingerprint(area(ip)), PER_AREA), ('ip ' + home, PER_CONNECTION), (f'to {mail} {home}', PER_ADDRESS), ('to ' + mail, PER_ADDRESS_ALL)
+            if any(self.asked.over(*r) for r in rules):  # what is refused does not count against anybody
                 raise Refused('often', 429)
+            for r in rules:
+                self.asked.ok(*r)
             day = int(now // DAY)
-            row = self.db.execute('SELECT n FROM mails WHERE day = ?', (day,)).fetchone()
-            if row and row[0] >= MAILS_A_DAY:
+            used = (self.db.execute('SELECT n FROM mails WHERE day = ?', (day,)).fetchone() or (0,))[0]
+            if used >= MAILS_A_DAY:
                 with self.db:
                     self.add('full')
                 raise Refused('full', 503)
+            known = used >= MAILS_NEW
+            sends = not known or bool(self.db.execute('SELECT 1 FROM people WHERE mail = ?', (mail,)).fetchone())
             with self.db:
                 self.db.execute('DELETE FROM mails WHERE day < ?', (day,))
-                self.db.execute('INSERT INTO mails VALUES (?, 1) ON CONFLICT DO UPDATE SET n = n + 1', (day,))
+                if sends:
+                    self.db.execute('INSERT INTO mails VALUES (?, 1) ON CONFLICT DO UPDATE SET n = n + 1', (day,))
+                else:
+                    self.add('full')
                 if not again and not ours:
                     self.add('asked')
             self.tickets = {k: t for k, t in self.tickets.items() if t['until'] > now}
             self.tickets[digest(ticket)] = {'mail': mail, 'code': code, 'tries': 0, 'until': now + CODE_SECONDS, 'right': False}
+        if known:  # not waiting for the email, or the time it takes would tell who has an account
+            if sends:
+                threading.Thread(target=self.post, args=(email, code), daemon=True).start()
+        elif not self.post(email, code):
+            self.forget(ticket)
+            raise Refused('mail', 502)
+        return ticket, known
+
+    def post(self, email, code):
         try:
             self.send(email, code)
+            return True
         except Exception as err:  # whatever went wrong, the address must not reach the log
             print(f'A sign-in code could not be sent: {type(err).__name__} {getattr(err, "code", "")}', flush=True)
-            self.forget(ticket)
-            with self.lock, self.db:
-                self.add('failed')
-            raise Refused('mail', 502) from None
-        return ticket
+        with self.lock, self.db:
+            self.add('failed')
+        return False
 
     def forget(self, ticket):
         with self.lock:
@@ -986,9 +1015,9 @@ class Desk:
             return a.sync(person, m['rev'], m['put']), [self.cookie('in', token, SESSION_SECONDS)] if due else [], {}
         m = self.read(h)
         if what == 'code':
-            new = a.ask(m.get('email'), self.ip(h), a.waiting(ticket), getattr(h, 'ours', bool)())
+            new, known = a.ask(m.get('email'), self.ip(h), a.waiting(ticket), getattr(h, 'ours', bool)())
             a.forget(ticket)  # only the newest code works
-            return {}, [self.cookie('code', new, NEW_SECONDS + CODE_SECONDS)], {}
+            return {'known': True} if known else {}, [self.cookie('code', new, NEW_SECONDS + CODE_SECONDS)], {}
         if what in ('in', 'new'):
             home = getattr(h, 'ours', bool)()
             made = a.enter(ticket, m.get('code'), home) if what == 'in' else a.create(ticket, m, home)
