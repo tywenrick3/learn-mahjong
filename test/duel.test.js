@@ -92,6 +92,49 @@ for (const game of ['cribbage', 'hanafuda', 'go', 'chess', 'durak']) {
   }
   console.log(`${game}: ${games} games, ${moves} moves, ${drops} dropouts`);
 }
+// Both press at the same moment: neither press is lost, and an old one never counts for something new
+{
+  const load = g => [require(`../${g}/js/rules.js`), require(`../${g}/js/coach.js`)];
+  const table = (rules, id) => { const room = relay(), opts = name => net => new Duel({ id, rules, net, name, keep() {}, show() {} }), host = room.join('h', opts('Ana')), guest = room.join('g', opts('Bo')); room.run(); return { room, host, guest }; };
+  const both = ({ room, host, guest }, a, b) => { guest.act(b); host.act(a); room.run(); };
+  for (let i = 0; i < 40; i++) {
+    const [rules, coach] = load('cribbage'), at = table(rules, 'cribbage'), { room, host, guest } = at, say = p => coach.choose(p.view, false);
+    let turns = 0, shows = 0;
+    while (!rules.over(host.t.s) && turns++ < 2000) {
+      const w = rules.waiting(host.t.s), { phase } = host.t.s, step = JSON.stringify([phase, host.t.s.show && host.t.s.show.at]);
+      if (w.length === 2) {
+        both(at, say(host), say(guest));
+        if (phase === 'show') shows++;
+        assert(rules.over(host.t.s) || JSON.stringify([host.t.s.phase, host.t.s.show && host.t.s.show.at]) !== step, `cribbage: both pressed at once in ${phase}, and both count`);
+      } else { const p = w[0] ? guest : host; p.act(say(p)); room.run(); }
+      assert(JSON.stringify(guest.view) === JSON.stringify(rules.view(host.t.s, 1)), 'and both see the same table');
+    }
+    assert(shows, 'the counting was tried too');
+    const g = host.t.g;
+    both(at, { type: 'again' }, { type: 'again' });
+    assert(host.t.g === g + 1 && guest.round === g + 1, 'both want another game at once: there is one');
+  }
+  { // twice in a row on the same table: the second is not taken for the next step
+    const [rules, coach] = load('cribbage'), { room, host, guest } = table(rules, 'cribbage');
+    while (host.t.s.phase !== 'show') { const s = rules.waiting(host.t.s)[0], p = s ? guest : host; p.act(coach.choose(p.view, false)); room.run(); }
+    const { at } = host.t.s.show;
+    guest.act({ type: 'ready' }); guest.act({ type: 'ready' }); host.act({ type: 'ready' }); room.run();
+    assert(host.t.s.phase !== 'show' || (host.t.s.show.at === at + 1 && !host.t.s.ready[1]), 'a double press is one press');
+  }
+  { // Go: a yes to one count is not a yes to another
+    const [rules] = load('go'), at = table(rules, 'go'), { room, host, guest } = at;
+    host.act({ type: 'play', p: 40 }); room.run();
+    const turn = () => host.t.s.turn ? guest : host;
+    if (host.t.s.phase === 'play' && !host.t.n) { guest.act({ type: 'play', p: 40 }); room.run(); }
+    turn().act({ type: 'pass' }); room.run(); turn().act({ type: 'pass' }); room.run();
+    host.act({ type: 'suggest', dead: [] }); room.run();
+    assert(host.t.s.phase === 'count', 'Go: the count');
+    guest.act({ type: 'agree' }); assert(host.act({ type: 'mark', p: 40 }), 'a mark'); room.run();
+    assert(host.t.s.phase === 'count' && !host.t.s.agreed[1], 'Go: marked while the friend agreed, so they are asked again');
+    both(at, { type: 'agree' }, { type: 'agree' });
+    assert(rules.over(host.t.s), 'Go: both agree at once');
+  }
+}
 assert(cleanName('<b onx="1">Eve</b>') === 'b onx=1Eve/b' && cleanName(7) === '', 'names are made harmless');
 console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

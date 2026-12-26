@@ -39,7 +39,10 @@ assert(r.body.equals(whole) && r.h['cache-control'] === 'no-cache', 'nor without
 r = await get(`/go/engine/none.wasm?h=${h}`, br);
 assert(r.code === 404 && r.h['cache-control'] === 'no-cache', 'a missing file is not kept');
 r = await get(`/js/lake.js?h=${print(fs.readFileSync(root + 'js/lake.js'))}`, br);
-assert(r.h['cache-control'] === 'no-cache', 'and only engines are kept');
+assert(r.h['cache-control'] === 'no-cache', 'and only engines and fonts are kept');
+const font = 'fonts/mincho-700-latin.woff2';
+r = await get(`/${font}?h=${print(fs.readFileSync(root + font))}`);
+assert(r.code === 200 && r.h['content-type'] === 'font/woff2' && /immutable/.test(r.h['cache-control']), 'a font is kept too');
 server.kill();
 console.log(failures ? `${failures} FAILED` : 'ALL TESTS PASSED');
 process.exit(failures ? 1 : 0);

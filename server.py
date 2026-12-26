@@ -236,7 +236,7 @@ def fingerprint(path):
 class Handler(http.server.SimpleHTTPRequestHandler):
     server_version = 'TableSense'
     timeout = IO_TIMEOUT
-    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.mjs': 'text/javascript', '.wasm': 'application/wasm'}
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.woff2': 'font/woff2'}
 
     def log_message(self, fmt, *args):
         pass  # keep the journal quiet
@@ -256,12 +256,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     table = None         # the table that a request about friends came from
 
     def send_head(self):
-        # The engines are big. Their addresses have a fingerprint (?h=), and next to each .wasm is a
+        # The engines are big. Their addresses have a fingerprint (?h=), as the fonts' do, and next to each .wasm is a
         # smaller copy, NAME.wasm.FINGERPRINT.br, which nearly every browser can unpack
         url = urlparse(self.path)
         want = parse_qs(url.query).get('h', [''])[0]
         # while a new version is being copied here it may be the wrong file: then nobody may keep it
-        self.keeps = bool(want) and '/engine/' in url.path and fingerprint(self.translate_path(url.path)) == want
+        self.keeps = bool(want) and ('/engine/' in url.path or url.path.startswith('/fonts/')) and fingerprint(self.translate_path(url.path)) == want
         if not self.keeps or not url.path.endswith('.wasm') or not re.search(r'\bbr\b', self.headers.get('Accept-Encoding', '')):
             return super().send_head()
         try:

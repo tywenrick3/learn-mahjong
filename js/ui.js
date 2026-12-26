@@ -76,6 +76,7 @@ const ui = {
     table.aiming = false;
     motion.reset();
     let back = Boolean(opts.saved);
+    let made = false;
     const full = opts.riichi; // { winds, red }: play full riichi
     this.engine = new (full ? RiichiEngine : MahjongEngine)({
       ...full,
@@ -87,6 +88,7 @@ const ui = {
       readyMs: opts.readyMs,
       dealMs: motion.DEAL_MS,
       onRender: engine => {
+        if (!made) this.engine = engine; // the first picture comes while it is still being made, and the coach asks it
         const v = engine.view();
         if (back) { back = false; motion.jump(v); }
         if (opts.keep) opts.keep(engine);
@@ -98,6 +100,7 @@ const ui = {
         this.addLog(entry);
       },
     });
+    made = true;
     if (opts.saved) {
       if (!this.engine.gameOver) this.addLog({ seat: null, other: `You are back in ${full ? this.engine.roundName() : `round ${this.engine.roundNum}`}.` });
       this.engine.resume();

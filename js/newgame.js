@@ -5,12 +5,17 @@
 // they move into the card while it is open and go back after. data-setup="computer" marks one
 // that only matters against the computer. Closing the card puts every choice back as it was.
 const newgame = {
+  open: false,
+  shut: 0, // when the last card closed
   // many: friends, not one friend. lost: what you would lose, if a game is under way.
   // name: what you called yourself last time. named: you are signed in, so nobody has to ask.
   // lost can also be a function, asked again after every choice; it may answer { text, yes }, where yes is
   // what the button says. withFriends(): something to add about playing friends
   // Resolves to null, or to { friend, name } once you have chosen
   ask({ many, lost, name: known, named, withFriends }) {
+    // A second press while the card is up or still closing, or the second half of a double press on Start
+    if (this.open || Date.now() - this.shut < 400) return Promise.resolve(null);
+    this.open = true;
     return new Promise(done => {
       const d = document.createElement('dialog'), labels = [...document.querySelectorAll('[data-setup]')].sort((a, b) => (b.dataset.setup > '') - (a.dataset.setup > '')); // the computer first
       const inputs = labels.map(l => l.querySelector('select, input')), read = i => i.type === 'checkbox' ? i.checked : i.value, before = inputs.map(read);
@@ -43,6 +48,8 @@ const newgame = {
           inputs[i].dispatchEvent(new Event('change', { bubbles: true }));
         });
         d.remove();
+        this.open = false;
+        this.shut = Date.now();
         done(answer);
       });
       document.body.append(d); // before show(), which may look the choices up on the page

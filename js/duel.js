@@ -11,6 +11,10 @@
 // show(frames) is handed what happened: [{ e: event or null, v: view after it }].
 // change() says that something about the people changed.
 
+// Steps that both players take on their own, often at the same moment: throwing to the crib, going on
+// to the next round, agreeing to the count, another game. The other's does not change what yours means
+const APART = ['discard', 'ready', 'show', 'agree', 'again'];
+
 class Duel {
   constructor({ id, rules, net = null, name = 'You', other = null, saved = null, keep = () => {}, show, change = () => {}, options = () => undefined, random = Math.random }) {
     Object.assign(this, { id, rules, net, name, keep, show, change, options, random });
@@ -64,10 +68,11 @@ class Duel {
     const { t, rules } = this, frames = [[], []];
     if (!t || !t.s || !action) return false;
     const emit = e => [0, 1].forEach(i => frames[i].push({ e, v: rules.view(t.s, i) }));
+    const asked = () => rules.over(t.s) ? !t.again[1] : rules.view(t.s, 1).waiting.includes(1), was = asked() && t.s.phase, game = t.g;
     if (action.type === 'again') {
       if (!rules.over(t.s) || t.again[seat]) return false;
       t.again[seat] = true;
-      if (this.net && !t.again[1 - seat]) { this.spread(frames); return true; }
+      if (this.net && !t.again[1 - seat]) { this.spread(frames, was && asked()); return true; }
       const first = rules.deals ? rules.deals(t.s) : rules.winner(t.s) === null ? null : 1 - rules.winner(t.s); // the loser gets the better seat
       t.s = this.begin(first === null ? undefined : first);
       t.again = [false, false];
@@ -78,13 +83,16 @@ class Duel {
       if (!rules.act(t.s, seat, action, emit, this.random)) return false;
       if (!before && rules.over(t.s) && rules.winner(t.s) in t.wins) t.wins[rules.winner(t.s)] += rules.worth ? rules.worth(t.s) : 1;
     }
-    this.spread(frames);
+    this.spread(frames, seat === 0 && APART.includes(action.type) && t.g === game && was === t.s.phase && asked());
     return true;
   }
 
-  spread(frames) {
+  // still: the guest is waited for just as before, so what they press on the table they saw last still counts (t.since)
+  spread(frames, still = false) {
     frames.forEach((f, i) => { if (f.length) f[f.length - 1].v = this.rules.view(this.t.s, i); }); // end on how things stand now
-    this.t.n++;
+    const { t } = this;
+    t.since = still ? t.since ?? t.n : t.n + 1;
+    t.n++;
     this.keep(this.t);
     if (this.t.cid) this.inform(frames[1]);
     if (frames[0].length) this.show(frames[0]); else this.change();
@@ -93,6 +101,12 @@ class Duel {
     const { t } = this;
     this.tell(t.cid, { do: 'table', n: t.n, g: t.g || 0, other: this.name, wins: [t.wins[1], t.wins[0]], again: [t.again[1], t.again[0]],
       frames: frames && frames.length ? frames : [{ e: null, v: this.rules.view(t.s, 1) }], first: !frames });
+  }
+
+  // n: they saw the same table, or one that differs only in what we did on our own
+  fits({ n, action }) {
+    const { t } = this;
+    return n === t.n || (n >= t.since && n < t.n && Boolean(action) && APART.includes(action.type));
   }
 
   // ---- people ----
@@ -143,7 +157,7 @@ class Duel {
         else if (!this.net.peers.includes(t.cid)) { this.knock = { cid: from, name }; this.tell(from, { do: 'wait' }); }
         else this.tell(from, { do: 'full' });
         this.change();
-      } else if (data.do === 'act' && from === t.cid && data.n === t.n) this.apply(1, data.action); // n: they saw the same table
+      } else if (data.do === 'act' && from === t.cid && this.fits(data)) this.apply(1, data.action);
       else if (data.do === 'act' && from === t.cid) this.inform();
       return;
     }
@@ -168,7 +182,7 @@ class Duel {
     const { t } = this;
     this.left = false;
     Object.assign(t, { cid, other: name, again: [false, false] });
-    if (t.s) t.n++; else t.s = this.begin(); // n stays 0 until someone plays
+    if (t.s) t.since = ++t.n; else t.s = this.begin(); // n stays 0 until someone plays
     this.keep(t);
     this.inform();
     this.show([{ e: null, v: this.view }]);

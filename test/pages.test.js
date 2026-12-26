@@ -22,6 +22,17 @@ for (const f of [...pages, '404.html', ...['stats', 'you', 'privacy'].map(d => `
   const ours = [...read(f).matchAll(/<(?:script[^>]* src|link rel="stylesheet" href)="(?!https:)([^"]*)"/g)].map(m => m[1]);
   assert(/js\/faults\.js$/.test(ours[0]) && ours.filter(u => /faults/.test(u)).length === 1, `${f}: faults.js comes first`);
 }
+// nothing on a page comes from another company, and the fonts are there under their fingerprints
+const { createHash } = require('crypto'), print = f => createHash('sha256').update(fs.readFileSync(path.join(root, f))).digest('hex').slice(0, 10);
+const faces = [...read('css/lake.css').matchAll(/font-family: '([^']+)'; font-weight: (\d+); [^}]*url\(\.\.\/(fonts\/[\w-]+\.woff2)\?h=(\w+)\)[^}]*unicode-range: ([^;]+);/g)].map(([, name, weight, file, h, range]) => ({ name, weight, file, h, range: range.split(',').map(r => r.trim().slice(2).split('-').map(x => parseInt(x, 16))) }));
+assert(faces.length === fs.readdirSync(path.join(root, 'fonts')).filter(f => f.endsWith('.woff2')).length && faces.every(f => print(f.file) === f.h), 'every font has its fingerprint');
+assert(/\bfonts\b/.test(read('deploy.sh').match(/FILES="([^"]*)"/)[1]), 'the fonts are published');
+for (const f of [...pages, '404.html', ...['stats', 'you', 'privacy'].map(d => `${d}/index.html`), ...GAMES.map(g => `${g}/review.html`).filter(f => fs.existsSync(path.join(root, f)))]) {
+  const html = read(f), early = [...html.matchAll(/<link rel="preload" href="(?:\.\.\/|\/)?(fonts\/[\w-]+\.woff2)\?h=(\w+)" as="font" type="font\/woff2" crossorigin>/g)];
+  assert(!/<(?:link|script|img)[^>]*(?:href|src)="https?:/.test(html), `${f}: nothing from elsewhere`);
+  assert(early.length === 3 && early.every(([, file, h]) => print(file) === h), `${f}: the three fonts are asked for early`);
+}
+for (const ch of 'あかよろしのみ') assert(faces.some(f => f.name === 'Zen Old Mincho' && f.range.some(([a, b = a]) => ch.codePointAt(0) >= a && ch.codePointAt(0) <= b)), `the ribbons can be written: ${ch}`);
 const listed = [...read('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map(m => m[1].slice(SITE.length));
 assert(pages.every(f => listed.includes(f.replace(/index\.html$/, ''))), 'every page is in the sitemap');
 assert(listed.every(u => fs.existsSync(path.join(root, u.endsWith('/') || !u ? `${u}index.html` : u))), 'and nothing else');

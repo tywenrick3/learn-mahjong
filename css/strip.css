@@ -24,7 +24,7 @@
 
   /* what the table says: a short line shares its row with the buttons, a long one has its own */
   .has-strip .strip #status { flex: 1000 1 auto; min-width: 0; font-size: 1rem; font-weight: 700; line-height: 1.3; }
-  .has-strip .strip #actions { flex: 1 0 auto; max-width: 100%; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; width: auto; }
+  .has-strip .strip #actions { flex: 1 0 auto; max-width: 100%; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; width: auto; }
   .has-strip .strip #actions .lk-btn { flex: 1 1 auto; }
   .has-strip .strip :is(#status, #actions):empty { display: none; }
   .has-strip .strip.talking.mine #status { display: none; } /* the coach has the floor */

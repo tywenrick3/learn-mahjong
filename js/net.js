@@ -18,6 +18,7 @@ const net = {
   was: null,
   outbox: [],
   sending: false,
+  slot: null,     // where the game keeps what it knows about the table
   heard: 0,       // when the server last said something
   pinged: false,  // does this server ask whether we are still here?
 
@@ -39,6 +40,7 @@ const net = {
   // from to read a lesson. saved is what the game kept about it in this tab, if anything.
   table(key) {
     let saved = null;
+    this.slot = key;
     try { saved = JSON.parse(sessionStorage.getItem(key)); } catch (err) { /* nothing kept */ }
     const ok = c => typeof c === 'string' && /^[A-Z]{5}$/.test(c), linked = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
     if (!saved || !ok(saved.code)) saved = null;
@@ -72,6 +74,7 @@ const net = {
   // so that the same link still leads back to your place after the tab was closed.
   keep(key, data) {
     const mine = this.myKey();
+    this.slot = key;
     try { if (data) sessionStorage.setItem(key, JSON.stringify(data)); else sessionStorage.removeItem(key); } catch (err) { /* full or off */ }
     try {
       if (data) localStorage.setItem(`${key}-last`, JSON.stringify({ key: mine, data }));
@@ -97,8 +100,32 @@ const net = {
     this.id = null;
     this.handlers = handlers;
     this.was = was;
-    if (navigator.locks) navigator.locks.request(`ts-seat-${this.key}`, () => new Promise(done => { this.letGo = done; })).catch(() => {}); // this tab has the seat
-    this.connect();
+    if (typeof navigator === 'undefined' || !navigator.locks) { this.connect(); return; }
+    this.hold(handlers).then(got => { if (this.handlers !== handlers) return; if (got) this.connect(); else this.elsewhere(); });
+  },
+
+  // One tab at a time has your seat. A tab you duplicated brings the same key, and the two would push
+  // each other out for ever. A page that has only just been left may still have it for a moment
+  async hold(handlers) {
+    for (let tries = 0; tries < 12 && this.handlers === handlers; tries++) {
+      if (tries) await new Promise(r => setTimeout(r, 150));
+      const got = await new Promise(ok => navigator.locks.request(`ts-seat-${this.key}`, { ifAvailable: true }, lock => {
+        ok(Boolean(lock));
+        return lock && this.handlers === handlers ? new Promise(done => { this.letGo = done; }) : undefined;
+      }).catch(() => ok(true))); // no locks to be had here: play on without
+      if (got) return true;
+    }
+    return false;
+  },
+  async elsewhere() {
+    const again = await lake.ask({ title: 'Open in another tab', text: 'You are at this table in another tab. Carry on there, or close that tab and try again here.', yes: 'Try again', no: 'Leave it there' });
+    try {
+      if (again) { // the other tab may have played on since this one was made
+        const last = JSON.parse(localStorage.getItem(`${this.slot}-last`));
+        if (last && last.key === this.key && last.data) sessionStorage.setItem(this.slot, JSON.stringify(last.data));
+      } else for (const k of ['mj-key', this.slot]) sessionStorage.removeItem(k); // only this tab's copy
+    } catch (err) { /* off */ }
+    if (again) location.reload(); else location.replace(location.pathname);
   },
 
   connect() {
@@ -170,6 +197,7 @@ const net = {
     this.peers = [];
     this.who = Object.create(null);
     this.host = null;
+    this.handlers = null;
   },
 
   isHost() { return !!this.id && this.host === this.id; },
@@ -202,7 +230,9 @@ const net = {
 
 if (typeof window !== 'undefined') {
   try { net.pressed = JSON.parse(sessionStorage.getItem('ts-pressed')); sessionStorage.removeItem('ts-pressed'); } catch (err) { /* off */ }
-  window.addEventListener('pagehide', () => net.bye());
+  // A browser may keep the page for the back button. It must not keep the seat too
+  window.addEventListener('pagehide', () => { net.bye(); if (net.letGo) net.letGo(); });
+  window.addEventListener('pageshow', e => { if (e.persisted && net.es) net.hold(net.handlers); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) net.check(); });
   setInterval(() => net.check(), 4000);
 }
