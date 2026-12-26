@@ -130,7 +130,8 @@ for (let k = 0; Date.now() < until; k++) {
 { // before the game: a full table, someone who goes away again, the same name, the computer's names
   const g = table({ players: 3, swap: true }, 2); g.names.z = 'x';
   const z = g.room.join('z', g.make('Eve')); g.room.run(); assert(z.full, 'no more than the seats there are');
-  g.room.drop('a'); g.room.run(); assert(g.host.everyone[1].is === 'computer', 'an empty seat goes back to the computer');
+  g.room.drop('a'); g.room.run(); assert(!z.full && g.host.everyone[1].name === 'Eve', 'somebody told the table is full gets the place that comes free');
+  g.room.drop('z'); g.room.run(); assert(g.host.everyone[1].is === 'computer', 'an empty seat goes back to the computer');
   const w = g.room.join('w', g.make('Vera')); g.room.run(); assert(w.everyone[1].name === 'Vera' && new Set(w.everyone.map(p => p.name)).size === 3, 'names stay apart');
 }
 { // a short dropout does not hand your cards over

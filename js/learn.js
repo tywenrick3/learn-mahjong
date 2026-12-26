@@ -39,7 +39,8 @@ const learn = {
       const back = /^(\d+)(?:\.(\d+))?$/.exec(new URLSearchParams(location.search).get('back') || '');
       if (back) game.lessons[at].link = ['Back to your game', `review.html?game=${back[1]}${back[2] ? `&at=${back[2]}` : ''}`, true]; // offered even if the last step is skipped
     }
-    const save = () => { try { localStorage.setItem(game.key, JSON.stringify({ at, rest, ...home, done: [...done] })); } catch (err) { /* off */ } };
+    // another tab may have finished lessons since this page was opened
+    const save = () => { try { const l = JSON.parse(localStorage.getItem(game.key)); for (const i of l && Array.isArray(l.done) ? l.done : []) if (i >= 0 && i < total) done.add(i); } catch (err) { /* nothing kept yet */ } try { localStorage.setItem(game.key, JSON.stringify({ at, rest, ...home, done: [...done] })); } catch (err) { /* off */ } };
 
     const now = () => at < total && !rest && game.lessons[at].steps[step];
     const waiting = () => { const s = now(); return s && (s.options || s.task) && !state.right; };

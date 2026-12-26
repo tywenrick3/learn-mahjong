@@ -177,6 +177,16 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
     const full = c.table.full; b.net.down(); await settle();
     assert(full && c.table.knocking && !c.table.full && a.table.knock, 'someone told the table is full asks again when a player leaves'); }
 
+  // --- away while the place was given to somebody else ---
+  { const r = seeded(7), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r), c = person(relay, 'C', 'Cy', r);
+    a.sit(); b.sit(); await settle(); b.table.roll({ x: 1000, y: 5 }); await settle();
+    b.net.down(); c.sit(); await settle(); a.table.answer(true); await settle();
+    const taken = c.table.playing; b.reload(); await settle();
+    assert(taken && b.table.full && !b.table.playing && !b.saved, 'someone whose place was given away is told so, and has no dead game left');
+    assert(a.table.playing && c.table.playing && equal(a, c), 'and the other two play on');
+    c.table.hear('B', { type: 'bg', do: 'full' }); await settle();
+    assert(c.table.playing, 'nobody without a place can put a player out'); }
+
   // --- a table that rewrites the game is refused ---
   { const r = seeded(9), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r);
     a.sit(); b.sit(); await settle();

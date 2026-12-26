@@ -1056,7 +1056,7 @@ class Desk:
             else:
                 a.befriend(person, what, m)
                 if 'peer' in m:
-                    h.table = m['room']
+                    h.table = m.get('room')
             return a.company(person), [], {}
         a.change(person, m)
         return {'me': a.me(person)}, [], {}
@@ -1067,6 +1067,8 @@ class Desk:
             return 200, *(does() if does else self.get(h, what) if h.command == 'GET' else self.post(h, what))
         except Refused as err:
             return err.status, {'error': err.why}, [], {}
+        except UnicodeError:  # half a letter, which cannot be kept
+            return 400, {'error': 'bad message'}, [], {}
         except sqlite3.Error as err:  # a full disk, perhaps
             print(f'Accounts: {err}', flush=True)
             return 503, {'error': 'trouble'}, [], {}

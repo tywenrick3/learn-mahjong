@@ -1,6 +1,6 @@
 /* chess.css — a wooden board on the water, a player on each side of it */
 #table { --board: clamp(300px, calc(100svh - 316px), 660px); padding-bottom: 4px; }
-.ch-room { display: grid; grid-template-columns: minmax(122px, 1fr) minmax(0, var(--board)) minmax(122px, 1fr); gap: 20px; }
+.ch-room { display: grid; grid-template-columns: minmax(7.65rem, 1fr) minmax(0, var(--board)) minmax(7.65rem, 1fr); gap: 20px; }
 .ch-board { --rim: 9px; --front: 10px; position: relative; aspect-ratio: 1; margin: 6px 0 calc(var(--rim) + var(--front)); }
 .ch-board::before { content: ''; position: absolute; inset: calc(var(--rim) * -1); background: var(--wood-far); border-radius: 4px; box-shadow: 0 var(--front) 0 var(--edge); } /* the frame and its front */
 .ch-board > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
@@ -28,8 +28,8 @@
 
 .ch-who { display: grid; gap: 4px; align-content: start; line-height: 1.35; padding-top: 6px; min-width: 0; }
 .ch-who.me { align-self: end; padding: 0 0 6px; }
-.ch-who strong { display: flex; align-items: center; gap: 6px; justify-self: start; font-size: 1.15rem; padding-bottom: 3px; border-bottom: 3px solid transparent; }
-.ch-who strong svg { width: 1.7em; height: 1.7em; margin: -.3em 0 -.3em -.3em; }
+.ch-who strong { display: flex; overflow-wrap: anywhere; align-items: center; gap: 6px; justify-self: start; font-size: 1.15rem; padding-bottom: 3px; border-bottom: 3px solid transparent; }
+.ch-who strong svg { flex: none; width: 1.7em; height: 1.7em; margin: -.3em 0 -.3em -.3em; }
 .ch-who.on strong { border-color: currentColor; }
 .ch-taken { display: flex; flex-wrap: wrap; min-height: 32px; padding-left: 10px; }
 .ch-taken i { flex: none; width: 32px; height: 32px; margin-left: -12px; } .ch-taken svg { display: block; width: 100%; height: 100%; }

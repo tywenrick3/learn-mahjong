@@ -1,6 +1,6 @@
 /* go.css — a wooden board on the water, a player on each side of it */
 #table { --board: clamp(300px, calc(100svh - 312px), 640px); }
-.go-room { display: grid; grid-template-columns: minmax(96px, 1fr) minmax(0, var(--board)) minmax(96px, 1fr); gap: 22px; }
+.go-room { display: grid; grid-template-columns: minmax(7.4rem, 1fr) minmax(0, var(--board)) minmax(7.4rem, 1fr); gap: 22px; }
 .go-board { position: relative; aspect-ratio: 1; margin: -8px 0 26px; } /* the front of the board and its shade */
 .go-board svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .go-shade { fill: var(--wood-dark); } .go-held .go-shade, .go-played .go-shade { display: none; }
@@ -26,7 +26,7 @@
 .go-air { position: absolute; inset: 0; pointer-events: none; z-index: 4; } .go-air .go-disc { position: absolute; box-sizing: border-box; }
 .go-who { display: grid; gap: 4px; align-content: start; line-height: 1.35; padding-top: 10px; }
 .go-who.me { align-self: end; padding: 0 0 26px; }
-.go-who strong { display: flex; align-items: center; gap: 8px; justify-self: start; font-size: 1.15rem; padding-bottom: 3px; border-bottom: 3px solid transparent; }
+.go-who strong { display: flex; overflow-wrap: anywhere; align-items: center; gap: 8px; justify-self: start; font-size: 1.15rem; padding-bottom: 3px; border-bottom: 3px solid transparent; }
 .go-who.on strong { border-color: currentColor; }
 .go-pile { display: flex; flex-wrap: wrap; align-items: center; min-height: 26px; padding-left: 9px; }
 .go-pile .go-disc { margin-left: -9px; }

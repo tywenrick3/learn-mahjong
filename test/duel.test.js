@@ -72,7 +72,9 @@ for (const game of ['cribbage', 'hanafuda', 'go', 'chess', 'durak']) {
     assert(JSON.stringify(guest.view) === seen, 'only the host describes the table');
     room.on.get('g').h.onMessage('h', { type: 'duel', game, do: 'table', n: 1e6, other: 'x', wins: [0, 0], again: [false, false], first: true, frames: [{ e: null, v: { me: 1, phase: '<img>' } }] });
     assert(JSON.stringify(guest.view) === seen, 'a badly shaped table is ignored');
-    room.drop('g'); room.run(); room.drop('x');
+    room.drop('g'); room.run();
+    assert(!third.full && third.waiting && host.knock && host.knock.name === 'Cy', 'someone told the table is full asks again when a player leaves');
+    room.drop('x');
     let fourth = room.join('y', opts('Di')); room.run();
     assert(host.knock && host.knock.name === 'Di' && !fourth.playing, 'the host is asked before a place is given away');
     const shown = host.offer;

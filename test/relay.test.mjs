@@ -139,6 +139,9 @@ await Promise.all([
   (async () => {
     const status = p => fetch(`http://127.0.0.1:${port}${p}`).then(r => r.status);
     assert(await status('/js/') === 404 && await status('/test/') === 404 && await status('/chess/') === 200 && await status('/js/net.js') === 200, 'no lists of files');
+    const h = (await fetch(`http://127.0.0.1:${port}/chess/`)).headers;
+    assert(h.get('x-content-type-options') === 'nosniff' && h.get('content-security-policy') === "frame-ancestors 'self'", 'no other site can put ours inside its own');
+    assert(await status('/a%00b') === 404 && await status('/%ed%a0%80') === 404 && await status('/js/a%00.js?h=1') === 404, 'names no file can have are simply not found');
   })(),
 ]);
 { // last, as it leaves no table for the others

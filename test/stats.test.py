@@ -134,7 +134,16 @@ with tempfile.TemporaryDirectory() as d:
     was = mahjong()['games'].get('go', {}); note(kind='capture'); note(kind='other'); note(kind=['x']); note(game='chess', kind='capture')
     now = mahjong()['games']; ok(now['go'].get('capture-begin', 0) == was.get('capture-begin', 0) + 1 and now['go']['solo'] == was.get('solo', 0) + 3 and 'capture-begin' not in now['chess'], 'the capture game of Go is counted among the games of Go')
     host.close(); guest.close()
+    ok(ask('/api/note', b'{"what": "lesson", "game": "go", "page": "learn", "lesson": "1 a\\ud800"}', CF_Connecting_IP='7.7.7.7')[0] == 204, 'half a letter does no harm')
     p.send_signal(signal.SIGTERM); p.wait(10)
     s = T.Stats(d); ok(s.report()['games']['durak'] == {'solo': 1}, 'saved when the server is stopped'); s.close()
+# what comes last is saved too, even if nothing follows
+with tempfile.TemporaryDirectory() as d:
+    was, T.SAVE_SECONDS = T.SAVE_SECONDS, .3
+    s = T.Stats(d); s.note({'what': 'begin', 'who': 'a' * 32, 'game': 'go', 'how': 'solo', 'page': 'play'})
+    time.sleep(1)
+    import sqlite3
+    ok(sqlite3.connect(os.path.join(d, 'stats.db')).execute("SELECT SUM(n) FROM counts WHERE what = 'begin'").fetchone()[0] == 1, 'the last note is saved without another one'); s.close()
+    T.SAVE_SECONDS = was
 print('\nALL TESTS PASSED' if not bad else f'\n{bad} FAILED')
 sys.exit(bool(bad))

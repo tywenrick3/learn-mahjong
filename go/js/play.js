@@ -3,6 +3,12 @@
 const plural = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
 const half = n => Number.isInteger(n) ? String(n) : n.toFixed(1);
 
+// A coach that takes this long is still being fetched. It goes on arriving, so asking again later works
+const soon = answer => {
+  let late;
+  return Promise.race([answer, new Promise(done => { late = setTimeout(done, 30000, { failed: true, title: 'The coach is still loading', text: 'It is a big file, and your connection is slow just now. You can keep playing, and ask again in a moment.' }); })]).finally(() => clearTimeout(late));
+};
+
 const goGame = {
   id: 'go',
   scene: lake.scene('isles'),
@@ -220,7 +226,7 @@ const goGame = {
   // The capture game's coach answers at once. It reads each position only once
   seen(v) { if (this.readFor !== v) { this.readFor = v; this.reading = capture.read(v); } return this.reading; },
   news(v) { return kata.broken && !v.goal ? this.intro(v) : null; },
-  hint: (v, lv) => v.goal ? capture.hint(v, lv, goGame.seen(v)) : kata.read(v).then(look => kata.stakes(v, look).then(more => coach.hint(v, look, lv, more)), () => ({ title: 'The coach has stopped', text: 'It did not load. Check your connection, then ask again in a moment.' })),
+  hint: (v, lv) => v.goal ? capture.hint(v, lv, goGame.seen(v)) : soon(kata.read(v).then(look => kata.stakes(v, look).then(more => coach.hint(v, look, lv, more)), () => ({ failed: true, title: 'The coach has stopped', text: 'It did not load. Check your connection, then ask again in a moment.' }))),
   judge(v, a) {
     if (a.type !== 'play' && a.type !== 'pass') return null;
     if (v.goal) return capture.judge(v, a, this.seen(v));
@@ -245,7 +251,7 @@ const goGame = {
 
 shell.giveUp = async function () {
   if (!this.duel.playing || this.shown.phase === 'over') return;
-  if (await lake.ask({ title: 'Give up this game?', text: `${this.them()} will win it.${this.duel.net || this.shown.goal ? '' : ' You can still review it afterwards.'}`, yes: 'Give up', no: 'Keep playing' })) this.duel.act({ type: 'resign' });
+  if (await lake.ask({ title: 'Give up this game?', text: `${this.them()} will win it.${this.duel.net || this.shown.goal || this.shown.moves.length < 2 ? '' : ' You can still review it afterwards.'}`, yes: 'Give up', no: 'Keep playing' })) this.duel.act({ type: 'resign' });
 };
 function pickKind(kind) { $('kind').value = kind || 'full'; $('kind').dispatchEvent(new Event('change', { bubbles: true })); }
 // After a capture game: the full game, or the one you left half way

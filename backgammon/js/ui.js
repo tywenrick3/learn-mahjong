@@ -68,6 +68,7 @@ const ui = {
 
     // out of sight nothing is drawn, so do not wait for a throw to finish
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.rolling) dice.clear(); });
+    lake.twin({ key: () => this.table || this.hold ? null : 'ts-bg-game', stop: () => { this.run++; }, reopen: () => this.solo(true) });
     if (friends.arrive()) return; // came by a friend's link
     this.solo(ending.back());
     if (net.meeting()) { friends.invite(); $('invite').querySelector('form').requestSubmit(); } // a friend was chosen, and the rest is as you play the computer

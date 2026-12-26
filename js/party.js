@@ -143,7 +143,9 @@ class Party extends Duel {
       if (news) this.settle();
     } else {
       const there = this.net.peers.includes(this.net.host);
-      if (!there) this.asked = false; else if (!this.asked) this.hello();
+      if (!there || (this.full && this.net.peers.length < this.crowd)) this.asked = false; // or somebody left a full table: ask again
+      this.crowd = this.net.peers.length;
+      if (there && !this.asked) this.hello();
     }
     this.change();
   }

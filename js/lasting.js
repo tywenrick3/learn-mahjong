@@ -25,6 +25,7 @@ const lasting = (() => {
   let sent = null;     // what you asked: { game, room }
   let asked = null;    // what your friend asked, { game, room }, and yes once you have agreed
   let said = '';       // the game they did not want just now
+  let greeted = false; // they know that this page has just opened
   let going = false, late = 0, waiting = null; // waiting: { name, until } after you came here together
 
   const say = (what, more) => net.send(now.cid, { type: 'lasting', do: what, ...more });
@@ -50,14 +51,15 @@ const lasting = (() => {
 
   function update(next) {
     if (going) return;
-    if (!next || !next.cid) { now = sent = asked = null; said = ''; lake.call('ask', ''); return; }
-    if (now && now.cid !== next.cid) { sent = asked = null; said = ''; }
+    if (!next || !next.cid) { now = sent = asked = null; greeted = false; said = ''; lake.call('ask', ''); return; }
+    if (now && now.cid !== next.cid) { sent = asked = null; greeted = false; said = ''; }
     const fresh = now && now.over && !next.over;
     now = next;
     waiting = null;
     count(next);
     if (fresh) { if (sent) say('drop'); sent = asked = null; said = ''; lake.call('ask', ''); } // you both chose to play this one again
     if (sent && !there()) sent = null;
+    if (!greeted && there()) { greeted = true; if (next.over) say('back'); } // reloaded after the game: what they asked, if they did, is forgotten here
   }
 
   // ---- for the result card ----
@@ -133,6 +135,11 @@ const lasting = (() => {
       status(text);
       const open = document.querySelector('.lt-ask');
       if (open) open.close('');
+    } else if (m.do === 'back') {
+      if (sent) { say('ask', sent); return; }
+      if (!asked) return;
+      asked = null; // and they no longer know what they asked
+      lake.call('ask', '');
     } else if (m.do === 'drop') { asked = null; lake.call('ask', ''); } else if (m.do === 'no' && sent && m.room === sent.room) {
       said = sent.game;
       sent = null;

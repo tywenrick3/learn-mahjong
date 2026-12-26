@@ -91,6 +91,15 @@ const room = me => (me.went || '').split('room=')[1];
   p = [a, b] = pair(); finish(p); a.ask('go'); b.ask('go'); await flush();
   assert(a.went && a.went === b.went, 'when both ask for the same game they simply go');
 
+  // ---- one of the two reloads while something is being asked ----
+  for (const back of ['asked', 'asker']) {
+    p = [a, b] = pair(); finish(p); a.ask('go'); await flush();
+    const who = back === 'asked' ? b : a, same = who === b ? a : b, fresh = browser(who === b ? B : A);
+    fresh.other = same; same.other = fresh; fresh.now(true, null); await flush();
+    if (back === 'asked') { assert(/would like/.test((fresh.l.card() || {}).title), 'the question is asked again after a reload'); fresh.press('yes'); await flush(); assert(a.went && a.went === fresh.went, 'and can still be answered'); }
+    else assert(!b.l.card() && !fresh.l.card() && b.l.button(), 'a question its asker has forgotten goes away');
+  }
+
   // ---- gone, and things nobody should send ----
   p = [a, b] = pair(); finish(p); peers = [A];
   assert(a.l.button() === '', 'nobody to ask when they are away');

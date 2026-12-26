@@ -137,8 +137,10 @@ class Duel {
       if (this.knock && !this.net.peers.includes(this.knock.cid)) this.knock = null;
     } else {
       const there = this.net.peers.includes(this.net.host);
-      if (!there) this.asked = false;
-      else if (!this.asked) this.hello();
+      if (!there || (this.full && this.net.peers.length < this.crowd)) this.asked = false; // or somebody left a full table: ask again
+      this.crowd = this.net.peers.length;
+      if (!there) return this.change();
+      if (!this.asked) this.hello();
     }
     this.change();
   }

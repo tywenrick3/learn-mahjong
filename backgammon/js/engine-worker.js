@@ -7,12 +7,15 @@
 import init, { Wildbg } from '../engine/wildbg_wasm.js';
 
 // h is the start of the file's SHA-256: browsers keep the file for as long as that stays the same
-const ready = init({ module_or_path: new URL('../engine/wildbg_wasm_bg.wasm?h=d12298b30f', import.meta.url) }).then(() => new Wildbg());
+// If it did not arrive, the next question fetches it again
+let ready = null;
+const load = () => ready ||= init({ module_or_path: new URL('../engine/wildbg_wasm_bg.wasm?h=d12298b30f', import.meta.url) }).then(() => new Wildbg()).catch(err => { ready = null; throw err; });
+load().catch(() => {});
 
 self.onmessage = async ({ data }) => {
   const { id, type, position, dice } = data;
   try {
-    const engine = await ready;
+    const engine = await load();
     let result;
     if (type === 'analyze') result = engine.analyze(position, dice[0], dice[1], false);
     else if (type === 'evaluate') result = engine.evaluate(position);

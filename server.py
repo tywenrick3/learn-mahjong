@@ -289,6 +289,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # between a page that is kept apart and one that is not
         self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
         self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Content-Security-Policy', "frame-ancestors 'self'")  # no other site may show ours inside its own page
         super().end_headers()
 
     keeps = private = False
@@ -298,6 +300,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # The engines are big. Their addresses have a fingerprint (?h=), as the fonts' do, and next to each .wasm is a
         # smaller copy, NAME.wasm.FINGERPRINT.br, which nearly every browser can unpack
         url = urlparse(self.path)
+        try:
+            if b'\0' in os.fsencode(self.translate_path(url.path)):
+                raise ValueError
+        except ValueError:  # no file can have such a name
+            self.send_error(404)
+            return None
         want = parse_qs(url.query).get('h', [''])[0]
         # while a new version is being copied here it may be the wrong file: then nobody may keep it
         self.keeps = bool(want) and ('/engine/' in url.path or url.path.startswith('/fonts/')) and fingerprint(self.translate_path(url.path)) == want
@@ -480,8 +488,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         visited = rooms.get(m['room'], {}).get('visited')
                     if visited:  # our own table, but a visitor plays at it: the game counts, and we do not
                         stats.note({**m, 'who': None})
-            except sqlite3.Error:
-                pass  # a full disk, perhaps: the games matter more
+            except (sqlite3.Error, UnicodeError):
+                pass  # a full disk, perhaps, or half a letter: the games matter more
         self.send_response(204)
         self.end_headers()
 
@@ -653,6 +661,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                             push(other, text)
 
 
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    # a page asks for a dozen files at once; the usual queue of 5 turns some away
+    request_queue_size = 128
+
+    def handle_error(self, request, client_address):
+        # browsers go away all the time. In the journal that would hide what is really wrong
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(request, client_address)
+
+
 def stopping(*_):
     raise KeyboardInterrupt
 
@@ -676,10 +695,7 @@ def main():
     if stats and args.host == '0.0.0.0':  # the real site, not a copy on somebody's computer
         home = tablesense_stats.Home(tablesense_accounts.connection).watch()
     signal.signal(signal.SIGTERM, stopping)  # a restart saves the counts first
-    http.server.ThreadingHTTPServer.daemon_threads = True
-    # a page asks for a dozen files at once; the usual queue of 5 turns some away
-    http.server.ThreadingHTTPServer.request_queue_size = 128
-    httpd = http.server.ThreadingHTTPServer(
+    httpd = Server(
         (args.host, args.port), functools.partial(Handler, directory=args.dir))
     print(f'Serving Table Sense at http://{args.host}:{args.port}', flush=True)
     try:

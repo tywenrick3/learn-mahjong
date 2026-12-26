@@ -168,7 +168,7 @@ const chessGame = {
     return { title: 'Your move', text: v.moves.length < 24 ? 'Before you move, look at what their last move attacks.' : 'Before you move, check that no piece of yours can be taken for nothing.' };
   },
   asks: v => v.phase === 'play',
-  hint: (v, lv) => brain.look(v).then(look => coach.hint(v, look, lv), () => ({ title: 'The coach has stopped', text: 'Something went wrong on this device. Reload the page to try again.' })),
+  hint: (v, lv) => brain.look(v).then(look => coach.hint(v, look, lv), () => ({ failed: true, title: 'The coach has stopped', text: 'Something went wrong on this device. Reload the page to try again.' })),
   judge(v, a) {
     if (a.type !== 'move') return null;
     return Promise.all([brain.look(v), brain.look({ from: v.from, moves: [...v.moves, a.m] })]).then(([before, after]) => coach.judge(v, a, before, after), () => null);
@@ -185,7 +185,7 @@ const chessGame = {
 
 shell.giveUp = async function () {
   if (!this.duel.playing || this.shown.phase === 'over') return;
-  if (await lake.ask({ title: 'Give up this game?', text: `${this.them()} will win it.${this.duel.net ? '' : ' You can still review it afterwards.'}`, yes: 'Give up', no: 'Keep playing' })) this.duel.act({ type: 'resign' });
+  if (await lake.ask({ title: 'Give up this game?', text: `${this.them()} will win it.${this.duel.net || this.shown.moves.length < 4 ? '' : ' You can still review it afterwards.'}`, yes: 'Give up', no: 'Keep playing' })) this.duel.act({ type: 'resign' });
 };
 
 document.addEventListener('pointerdown', () => { sfx.wake().then(() => Promise.all([['place', 'chess'], ['lift', 'chess'], ['hit', 'capture']].map(a => sfx.load(...a)))).catch(() => {}); }, true);

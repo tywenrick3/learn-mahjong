@@ -156,6 +156,22 @@ const lake = {
 
   // The name of the browser's tab says so while you are looking at something else:
   // call('turn', 'Your turn') or call('invite', 'Ana invites you') or call('ask', …), and '' once it is over
+  // A game against the computer may be open in two tabs. The one that was played on last is right, so the
+  // other stops, and takes the game up from there once you come back to it.
+  // key(): where the game on this page is kept, or null while it is not that kind of game
+  twin({ key, stop, reopen }) {
+    let behind = false;
+    const back = () => { if (!behind) return; behind = false; if (key()) reopen(); };
+    addEventListener('storage', e => {
+      if (!e.newValue || !key() || e.key !== key()) return;
+      behind = true;
+      stop();
+      if (document.hasFocus()) back();
+    });
+    addEventListener('focus', back);
+    addEventListener('pointerdown', back, true);
+  },
+
   calls: { ask: '', turn: '', invite: '' },
   title: null,
   call(what, text) {

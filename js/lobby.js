@@ -53,6 +53,7 @@ const mp = {
       this.view = document.getElementById('game-view');
       ui.init(document.getElementById('log'));
       this.choices();
+      lake.twin({ key: () => this.mode !== 'solo' || !ui.engine ? null : ui.engine instanceof RiichiEngine ? 'ts-riichi-game' : 'ts-mahjong-game', stop: () => { ui.engine.gen++; }, reopen: () => this.solo(false, true) });
       this.view.addEventListener('click', e => {
         const b = e.target.closest('[data-mp]');
         if (b) this[b.dataset.mp](b);
@@ -385,13 +386,17 @@ const mp = {
       this.closed = true;
       this.setNote('The host closed the table, so this game has ended.');
     } else if (data.type === 'full') {
-      this.setNote('That table is full.');
+      this.full = true;
+      this.setNote('');
+      this.render();
     } else if (data.type === 'lobby' && Array.isArray(data.seats)) {
       this.seats = data.seats.slice(0, 4).map(s => ({ name: cleanName(s.name) || 'Player', cid: s.cid, away: !!s.away }));
       this.started = !!data.started;
       this.rules = cleanRules(data.rules);
       const mine = this.seats.findIndex(s => s.cid === net.id);
       if (mine >= 0) kept.keepTable({ code: this.code, name: this.name, host: from }); // the game is theirs to keep
+      if (mine >= 0) this.full = false;
+      else if (this.full && this.seats.some(s => !s.cid)) { this.full = false; net.send(from, { type: 'hello', name: this.name, riichi: true }); } // a place has come free
       if (this.started && mine >= 0) {
         if (this.mode !== 'playing') { document.getElementById('log').innerHTML = ''; motion.reset(); }
         this.mode = 'playing';
@@ -472,7 +477,7 @@ const mp = {
     let html;
     if (this.mode === 'join') {
       html = this.around(`<form class="lobby-card lk-paper">
-        <h1>Join a friend’s table</h1>
+        <h2>Join a friend’s table</h2>
         <p>They have kept you a place. ${net.account() ? 'T' : 'Pick a name and t'}ake a seat.</p>
         ${this.nameField()}
         <div class="lobby-actions">
@@ -495,10 +500,12 @@ const mp = {
                <button type="button" class="lk-btn primary" data-mp="start">Start the game</button>
                <button type="button" class="lk-btn" data-mp="leave">Close the table</button>
              </div>`
+          : this.full ? `<p class="hint">All four places are taken. If one comes free before the game starts, you will get it.</p>
+             <div class="lobby-actions"><button type="button" class="lk-btn" data-mp="leave">Play alone instead</button></div>`
           : `<p class="hint">${this.started ? 'A round is in progress.' : `Waiting for ${esc(hostSeat ? hostSeat.name : 'the host')} to start the game.`}</p>
              ${this.rulesHTML()}
              <div class="lobby-actions"><button type="button" class="lk-btn" data-mp="leave">Leave the table</button></div>`;
-      html = this.around(`<div class="lobby-card lk-paper"><h1>${this.hosting ? 'Your table' : 'At the table'}</h1>${body}</div>`);
+      html = this.around(`<div class="lobby-card lk-paper"><h2>${this.hosting ? 'Your table' : this.full ? 'This table is full' : 'At the table'}</h2>${body}</div>`);
     } else {
       html = '';
     }

@@ -17,7 +17,7 @@ echo "ssh $2" >> "$LOG"
 case "$2" in *tablesense-publishing*) cd "$PI" && sh -c "$2";; esac`);
 script('stat', 'for f; do :; done; [ -d "$f" ] && echo "2026-12-22 22:10:21.0"');
 script('rsync', 'echo "rsync $*" >> "$LOG"; [ -z "$BREAK" ] || exit 1; case "$1" in -rcn) printf "%s" "$MIXED";; *) /bin/sleep "${SLOW:-0}";; esac');
-script('curl', '[ -n "$STALE" ] || echo "<script src=\\"js/a.js?v=$(git rev-parse --short HEAD)\\">"');
+script('curl', 'case "$*" in */api/me/*) printf "%s" "${SIGNIN:-200}"; exit;; esac; [ -n "$STALE" ] || echo "<script src=\\"js/a.js?v=$(git rev-parse --short HEAD)\\">"');
 script('sleep', 'exit 0');
 must('git init -q --bare origin.git', box);
 fs.copyFileSync(path.join(__dirname, '..', 'deploy.sh'), at('work', 'deploy.sh'));
@@ -58,6 +58,8 @@ const refused = (r, why, msg) => assert(r.code !== 0 && !r.copied && r.out.inclu
   assert(r.code !== 0 && r.out.includes('hanafuda/js/draw.js') && !r.out.includes('Deployed') && !locked(), 'files on the Pi that are not the ones here are named');
   r = run('STALE=1');
   assert(r.code !== 0 && r.out.includes('not serving') && !r.out.includes('Deployed') && !locked(), 'a site that does not serve the new version is noticed');
+  r = run('SIGNIN=503');
+  assert(r.code !== 0 && r.out.includes('signing in does not work') && !r.out.includes('Deployed') && !locked(), 'a site where nobody can sign in is noticed');
   refused(run('OFFLINE=1'), 'could not reach', 'no answer from the Pi is not taken for a running publish');
   must('git remote set-url origin ../nowhere.git');
   refused(run(), 'could not ask GitHub', 'no answer from GitHub is refused');

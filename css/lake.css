@@ -121,7 +121,7 @@ svg .lk-night { opacity: 0; transition: opacity .6s; }
   padding: 12px 24px; font-family: var(--body); color: var(--text);
 }
 .lk-brand { display: inline-flex; align-items: center; min-height: 36px; white-space: nowrap; font: 700 1.5rem/1 var(--head); color: var(--text); text-decoration: none; }
-.lk-game { font-weight: 700; }
+.lk-game { margin: 0; font: inherit; font-weight: 700; }
 .lk-tabs { display: flex; border: 2px solid var(--text); border-radius: var(--round); }
 .lk-tabs a, .lk-tabs button { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 18px; font: 700 1rem/1.2 var(--body); color: var(--text); text-decoration: none; background: none; border: 0; cursor: pointer; }
 .lk-tabs a:hover, .lk-tabs button:hover { text-decoration: underline; text-underline-offset: 4px; }

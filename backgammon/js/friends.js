@@ -54,7 +54,9 @@ const friends = {
   },
 
   refresh() {
-    if (this.table.playing) { if (ui.table === this.table) ui.render(); } else this.show('wait');
+    if (this.table.playing) { if (ui.table === this.table) ui.render(); return; }
+    if (ui.table === this.table) ui.backdrop(); // our place was given away
+    this.show('wait');
   },
 
   async leave() {

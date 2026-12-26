@@ -177,8 +177,14 @@
     async hear(from, m) {
       if (this.gone) return;
       if (m.do === 'knock') { if (!this.playing) { this.knocking = true; this.full = false; this.view.refresh(); } return; }
-      if (m.do === 'full') { if (!this.playing) { this.full = true; this.view.refresh(); } return; }
       const seat = this.t ? this.t.seats.findIndex(s => s && s.cid === from) : -1;
+      if (m.do === 'full') { // from the one we played: our place was given away while we were gone
+        if (this.playing && seat < 0) return;
+        if (this.playing) { this.t = null; this.keep(null); }
+        this.full = true;
+        this.view.refresh();
+        return;
+      }
       if (m.do === 'left') { if (seat >= 0) { this.left = true; this.view.refresh(); } return; }
       if (seat >= 0) this.left = false;
       if (m.do === 'hello') { this.welcome(from, seat, m); return; }

@@ -51,4 +51,7 @@ until curl -fsS "$SITE/" 2>/dev/null | grep -q "?v=$V\""; do
   [ $tries -lt 15 ] || wrong "$SITE is not serving it."
   sleep 2
 done
+# if the accounts could not be opened, the site runs without them and nobody can sign in
+SIGNIN="$(curl -sS -o /dev/null -w '%{http_code}' "$SITE/api/me/")" || SIGNIN="no answer"
+[ "$SIGNIN" = 200 ] || wrong "signing in does not work there ($SIGNIN). Look at: ssh $HOST journalctl -u mahjong-teach -n 20"
 echo "Deployed version $V"

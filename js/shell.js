@@ -15,7 +15,7 @@
 //   news(view)          { title, text } worth knowing even with the coach off (optional)
 //   result(view, them)  { title, text } at the end
 // A game whose coach takes time to think may answer choose, hint and judge with a
-// promise. It then also gives asks(view): is there anything to ask the coach now?
+// promise, and mark a hint that did not come with failed. It then also gives asks(view): is there anything to ask the coach now?
 // Optional: study(view) at the start of a turn, lost(state) for the New game
 // question, dealing(view): when a hand is new, the cards on the table in the order they
 // are dealt, [{ el, turn }] (turn: 'now' face up as it lands, 'last' once all are out),
@@ -167,6 +167,7 @@ const shell = {
       else if (b.dataset.act) { const a = this.buttons[Number(b.dataset.act)]; if (a) a[1](); }
       else if (this.ready()) game.tap(b.dataset.tap, this.shown);
     });
+    lake.twin({ key: () => this.hold || !this.duel || this.duel.net ? null : this.slot(this.kind(this.duel.t.s)), stop: () => { this.run++; }, reopen: () => this.solo(false, true) });
     const { code, saved } = net.table(`${this.key}-table`);
     if (code) {
       this.code = code;
@@ -447,7 +448,7 @@ const shell = {
       if (acts !== this.acts || v !== this.shown) return this.render();
     }
     if (!h) return;
-    this.asked++;
+    if (!h.failed) this.asked++; // no answer came, so the next one is still the first
     this.advice = h;
     this.told = h.cards || [];
     this.render();

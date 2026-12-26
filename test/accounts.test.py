@@ -225,7 +225,8 @@ def serve(d, *more):
     k = socket.socket(); k.bind(('127.0.0.1', 0)); port = k.getsockname()[1]; k.close()
     p = subprocess.Popen([sys.executable, '-B', os.path.join(ROOT, 'server.py'), '--port', str(port), '--stats', d, '--accounts', d, *more], stdout=subprocess.PIPE, text=True,
         preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN))
-    p.stdout.readline()
+    for line in p.stdout:  # what is wrong with the accounts comes before it listens
+        if line.startswith('Serving'): break
     return p, port
 class Browser:
     def __init__(self, port): self.port, self.jar = port, {}
@@ -395,6 +396,7 @@ with tempfile.TemporaryDirectory() as d:
         s = urllib.request.urlopen(r, timeout=5); y = [json.loads(s.readline()[6:]), s.readline()][0]; urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/rooms/{room}/leave?key={key * 28}&stream={y["stream"]}', b'')); return y['you']
     H = sit(Browser(port), 'HHHHH', 'h'); time.sleep(.2); left = gone(bo, 'HHHHH', 'i'); time.sleep(2.4); N = sit(ana, 'HHHHH', 'j'); time.sleep(.3)
     ok(left not in H[-1]['who'] or H[-1]['who'][left]['name'] == 'Bob', 'whoever was there with them may still know them'); ok(left not in N[1]['peers'] and N[-1]['who'] == {} and ana.ask('/api/me/ask', {'room': 'HHHHH', 'peer': left})[0] == 404, 'but not somebody who came later')
+    ok([ana.ask('/api/me/' + w, {'username': '\ud800', 'link': '\ud800'})[0] in (400, 404) for w in ('find', 'befriend', 'unblock', 'decline')] == [True] * 4 and ana.ask('/api/me/ask', {'peer': 'a' * 16})[0] >= 400, 'half a letter, or a place without a table, is refused politely')
     # many people at once, and nothing gets stuck
     done = []
     def busy(b, room, key):

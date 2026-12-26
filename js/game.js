@@ -229,7 +229,7 @@ class MahjongEngine {
     if (type === 'discard' || type === 'tsumo') {
       if (this.phase !== 'discard' || this.current !== seat) return false;
       if (type === 'tsumo') {
-        if (!isWinningHand(p.hand)) return false;
+        if (!this.drawnTile || !isWinningHand(p.hand)) return false; // after a call nothing was drawn
         this.tsumo(seat);
         return true;
       }

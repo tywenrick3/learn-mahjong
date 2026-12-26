@@ -66,6 +66,7 @@ class Stats:
         self.db.executescript(TABLES)
         self.here = {}             # who -> (when, game, how, page)
         self.saved = clock()
+        self.waiting = None        # the timer that saves what is left
         self.second = [0, 0]
         path = os.path.join(folder, 'key')
         if not os.path.exists(path):
@@ -195,6 +196,18 @@ class Stats:
         if must or now - self.saved >= SAVE_SECONDS or now < self.saved:
             self.db.commit()
             self.saved = now
+        elif not self.waiting:  # nothing more may come for hours
+            self.waiting = threading.Timer(SAVE_SECONDS, self.flush)
+            self.waiting.daemon = True
+            self.waiting.start()
+
+    def flush(self):
+        try:
+            with self.lock:
+                self.waiting = None
+                self.save(self.clock(), True)
+        except sqlite3.Error:
+            pass  # a full disk, or we have stopped
 
     def close(self):
         with self.lock:

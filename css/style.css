@@ -365,7 +365,7 @@ body:not(.with-friend) .settings .friends, .with-friend .settings .solo { displa
 .lb-seats .lb-empty { justify-self: center; align-content: center; min-width: 150px; min-height: 84px; padding: 10px 14px; border: 2.5px dashed currentColor; border-radius: var(--round); text-align: center; line-height: 1.3; }
 @media (prefers-reduced-motion: no-preference) { .lb-seats .new { animation: lb-sit .5s ease-out; } .lb-seats .new .tile { animation: lb-tile .3s ease-out backwards; } .lb-seats .new .tile:nth-child(3n + 2) { animation-delay: .1s; } .lb-seats .new .tile:nth-child(3n) { animation-delay: .2s; } }
 @keyframes lb-sit { from { opacity: 0; } } @keyframes lb-tile { from { transform: translateY(-14px); opacity: 0; } }
-.lobby-card h1 { font: 700 2rem/1.15 var(--head); margin-bottom: 8px; }
+.lobby-card h2 { font: 700 2rem/1.15 var(--head); margin-bottom: 8px; }
 .lobby-card p { margin-bottom: 18px; }
 .lobby-card .hint { font-size: .95rem; margin-bottom: 12px; } .lobby-card a { color: inherit; text-underline-offset: 3px; }
 .lb-rules { margin: 0 0 14px; border-top: 1.5px solid var(--line); } .lb-rules .ctl-row { min-height: 50px; }
