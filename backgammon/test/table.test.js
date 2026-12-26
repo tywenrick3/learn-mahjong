@@ -185,7 +185,11 @@ const equal = (a, b) => JSON.stringify(a.table.pack()) === JSON.stringify(b.tabl
     assert(taken && b.table.full && !b.table.playing && !b.saved, 'someone whose place was given away is told so, and has no dead game left');
     assert(a.table.playing && c.table.playing && equal(a, c), 'and the other two play on');
     c.table.hear('B', { type: 'bg', do: 'full' }); await settle();
-    assert(c.table.playing, 'nobody without a place can put a player out'); }
+    assert(c.table.playing, 'nobody without a place can put a player out');
+    const kept = JSON.stringify(c.table.pack());
+    await c.table.hear('A', { type: 'bg', do: 'full' }); await settle();
+    c.net.down(); c.net.up(); await settle(); await c.table.hear('A', { type: 'bg', do: 'full' }); await settle();
+    assert(c.table.playing && !c.table.full && JSON.stringify(c.table.pack()) === kept, 'nor can the other player, in the middle of a game or once they have answered'); }
 
   // --- a table that rewrites the game is refused ---
   { const r = seeded(9), relay = new Relay(), a = person(relay, 'A', 'Ann', r), b = person(relay, 'B', 'Ben', r);

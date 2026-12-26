@@ -36,6 +36,7 @@
       this.left = false;    // the other player got up from the table
       this.asking = null;   // waiting for the keeper to roll for us
       this.greet = true;
+      this.back = false;    // we have just come (back) to the table, and nobody there has answered yet
       this.peers = 0;
       this.queue = Promise.resolve();
     }
@@ -73,7 +74,7 @@
       const left = this.net.peers.length < this.peers;
       this.peers = this.net.peers.length;
       if (this.full && left) this.greet = true; // a place may have come free: ask again
-      if (this.greet) { this.greet = false; this.hello(); }
+      if (this.greet) { this.greet = false; this.back = true; this.hello(); }
       this.view.refresh();
     }
 
@@ -163,7 +164,7 @@
         if (t.id === this.t.id && this.me >= 0) t.again[this.me] = this.t.again[this.me]; // as is whether we want to play again
         if (t.id === this.t.id && t.game.phase === 'over' && this.t.game.phase !== 'over') t.score[t.game.result.winner] += this.prize(t.game);
       }
-      this.knocking = false;
+      this.knocking = this.back = false;
       const plain = x => JSON.stringify(x.game && x.game.pack());
       const same = this.t && this.t.id === t.id && this.t.n === t.n && plain(this.t) === plain(t);
       if (same) t.game = this.t.game; // nothing to redraw
@@ -178,15 +179,17 @@
       if (this.gone) return;
       if (m.do === 'knock') { if (!this.playing) { this.knocking = true; this.full = false; this.view.refresh(); } return; }
       const seat = this.t ? this.t.seats.findIndex(s => s && s.cid === from) : -1;
-      if (m.do === 'full') { // from the one we played: our place was given away while we were gone
-        if (this.playing && seat < 0) return;
+      if (m.do === 'full') {
+        // While we play it only counts as the answer to coming back, from whoever keeps the table: our place was
+        // given away. At any other time it would let the other player throw away a game they are losing
+        if (this.playing && !(this.back && seat >= 0 && from === this.keeper())) return;
         if (this.playing) { this.t = null; this.keep(null); }
         this.full = true;
         this.view.refresh();
         return;
       }
       if (m.do === 'left') { if (seat >= 0) { this.left = true; this.view.refresh(); } return; }
-      if (seat >= 0) this.left = false;
+      if (seat >= 0) this.left = this.back = false;
       if (m.do === 'hello') { this.welcome(from, seat, m); return; }
       if (m.do === 'table') {
         const t = Table.read(m.table, this.random);

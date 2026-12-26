@@ -1,5 +1,5 @@
 // The message relay's comings and goings. Run:  node test/relay.test.mjs
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 const port = 20000 + Math.floor(Math.random() * 20000), base = `http://127.0.0.1:${port}/api/rooms`;
 const server = spawn('python3', [new URL('../server.py', import.meta.url).pathname, '--port', port], { stdio: 'ignore' });
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -142,6 +142,13 @@ await Promise.all([
     const h = (await fetch(`http://127.0.0.1:${port}/chess/`)).headers;
     assert(h.get('x-content-type-options') === 'nosniff' && h.get('content-security-policy') === "frame-ancestors 'self'", 'no other site can put ours inside its own');
     assert(await status('/a%00b') === 404 && await status('/%ed%a0%80') === 404 && await status('/js/a%00.js?h=1') === 404, 'names no file can have are simply not found');
+    const py = `import sys; sys.path.insert(0, '.'); import server
+s = server.Server(('127.0.0.1', 0), None)
+for e in (ConnectionResetError('gone'), ValueError('really wrong')):
+    try: raise e
+    except Exception: s.handle_error(None, ('x', 1))`;
+    const said = spawnSync('python3', ['-B', '-c', py], { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8' });
+    assert(said.status === 0 && said.stderr.includes('really wrong') && !said.stderr.includes('gone'), `a browser that goes away is not written down, and a real fault is${said.status ? `: ${said.stderr}` : ''}`);
   })(),
 ]);
 { // last, as it leaves no table for the others

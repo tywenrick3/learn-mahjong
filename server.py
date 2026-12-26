@@ -43,6 +43,7 @@ import secrets
 import signal
 import socket
 import sqlite3
+import sys
 import threading
 import time
 from urllib.parse import parse_qs, urlparse
