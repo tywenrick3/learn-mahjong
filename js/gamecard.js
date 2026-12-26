@@ -20,10 +20,11 @@ const gamecard = (() => {
 
   // How many of each, for both players: mine and theirs are { name: number }, others [mine, theirs] is moves without a name.
   // A name that is left out of mine is one the game does not use, and thing is what it calls a move
+  // theirs is left out when only your own were looked at
   function table(mine, theirs, them, others, thing = 'move') {
-    const row = (head, a, b, m = '') => `<tr><th scope="row">${m}${head}</th><td>${a}</td><td>${b}</td></tr>`;
-    return `<details class="gc-count"><summary>Count every ${thing}</summary><table><thead><tr><td></td><th scope="col">You</th><th scope="col">${them}</th></tr></thead><tbody>${
-      Object.keys(NAMES).filter(n => n in mine && (n !== 'brilliant' || mine[n] || theirs[n])).map(n => row(NAMES[n], mine[n], theirs[n], mark(n))).join('')}${others[0] || others[1] ? row('Others', ...others) : ''}</tbody></table></details>`;
+    const row = (head, a, b, m = '') => `<tr><th scope="row">${m}${head}</th><td>${a}</td>${theirs ? `<td>${b}</td>` : ''}</tr>`;
+    return `<details class="gc-count"><summary>Count every ${thing}</summary><table><thead><tr><td></td><th scope="col">You</th>${theirs ? `<th scope="col">${them}</th>` : ''}</tr></thead><tbody>${
+      Object.keys(NAMES).filter(n => n in mine && (n !== 'brilliant' || mine[n] || (theirs && theirs[n]))).map(n => row(NAMES[n], mine[n], theirs && theirs[n], mark(n))).join('')}${others[0] || others[1] ? row('Others', ...others) : ''}</tbody></table></details>`;
   }
 
   // How many of each name a player has. names is a name, or null, for each move, and whose(i) is whether it was theirs
@@ -112,11 +113,11 @@ const gamecard = (() => {
   }
 
   // Everything the card says, from: game, its name; bird; list, the names of your moves; accuracy; before,
-  // the accuracy of the games before; won, or null for a draw; moves, how many in all, and word what they are; thing, what this game calls a move; them, the other player
-  function facts({ game, bird, list, accuracy, before, won, moves, word = 'move', thing = 'move', them }) {
+  // the accuracy of the games before; won, or null for a draw; moves, how many in all, and word what they are; thing, what this game calls a move; them, the other player; ended, how it ended in words, where nobody simply won
+  function facts({ game, bird, list, accuracy, before, won, moves, word = 'move', thing = 'move', them, ended }) {
     const all = tally(list), count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     const said = ['brilliant', 'great', 'mistake', 'blunder'].filter(x => all[x]).map(x => count(all[x], x === 'mistake' || x === 'blunder' ? x : `${x} move`)), words = said.length < 2 ? said.join('') : `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}`;
-    const line = who => `${words ? `${words}. ` : ''}${won === null ? `A draw after ${count(moves, word)}` : `${won ? 'You' : who} won in ${count(moves, word)}`}.`;
+    const line = who => `${words ? `${words}. ` : ''}${ended ? ended : won === null ? `A draw after ${count(moves, word)}` : `${won ? 'You' : who} won in ${count(moves, word)}`}.`;
     return { game, bird: accuracy === null ? null : bird, list, accuracy, before, thing, line: line(them), sent: line('The other player') }; // a picture that is sent does not name a friend
   }
 

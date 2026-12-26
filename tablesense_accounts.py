@@ -94,7 +94,7 @@ USERNAME_RE = re.compile(r'^[A-Za-z0-9]{3,20}$')
 
 # What follows people from one device to another: what the browser keeps under the same
 # names after "ts-". The browser's side is js/sync.js
-FINISHED = {'bg-finished', 'chess-finished', 'cribbage-finished', 'go-finished', 'hanafuda-finished'}
+FINISHED = {'bg-finished', 'chess-finished', 'cribbage-finished', 'durak-finished', 'go-finished', 'hanafuda-finished'}
 LEARN = {f'learn-{g}' for g in ('mahjong', 'backgammon', 'cribbage', 'hanafuda', 'go', 'chess', 'durak')}
 SOLVED = {'chess-solved'}
 PLAYED = {'played'}          # which game, and when it ended. Only the server uses this

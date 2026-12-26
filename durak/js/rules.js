@@ -4,7 +4,8 @@
 // cribbage. Rank 0 is the ace, which is high here, and two to five are not used.
 
 const durak = (() => {
-  const HAND = 6, MOST = 6, SIX = 5; // a full hand, and the most cards in one attack
+  const HAND = 6, MOST = 6, SIX = 5, LONGEST = 2000; // a full hand, the most cards in one attack, the six's rank, and the longest game that is kept to look back at
+  const PLAYS = ['attack', 'beat', 'transfer', 'take', 'done', 'swap'];
   const rank = c => c % 13, suit = c => Math.floor(c / 13), high = c => c % 13 || 13; // six is 5, ace is 13
   const PACK = Array.from({ length: 52 }, (_, i) => i).filter(c => high(c) >= 5);
   const beats = (a, b, trumps) => suit(a) === suit(b) ? high(a) > high(b) : suit(a) === trumps; // does a beat b?
@@ -51,8 +52,12 @@ const durak = (() => {
       const first = least === 99 ? (n === 2 ? (random() < .5 ? 1 : 0) : Math.floor(random() * n)) : low.indexOf(least);
       dealer = (first + n - 1) % n;
     }
-    const attacker = (dealer + 1) % n, holds = hands.findIndex(h => h.includes(trumps * 13 + SIX));
-    return { hands, deck: d, trump, dealer, attacker, defender: (attacker + 1) % n, adder: attacker, passed: [], opener: attacker, limit: HAND, phase: 'attack', table: [], gone: [], known: hands.map(() => []), transfer: Boolean(transfer) && !(teams && n === 4), // never played in teams
+    return { ...lay({ hands, deck: d, dealer, transfer, swap, teams }), log: { hands: hands.map(h => [...h]), deck: [...d], dealer, transfer: Boolean(transfer), swap: Boolean(swap), teams: Boolean(teams), acts: [] } }; // log: how it was dealt and everything done since, for looking back at the game
+  }
+  // The table as a game begins, from how the cards were dealt
+  function lay({ hands, deck, dealer, transfer, swap, teams }) {
+    const n = hands.length, trump = deck[0], trumps = suit(trump), attacker = (dealer + 1) % n, holds = hands.findIndex(h => h.includes(trumps * 13 + SIX));
+    return { hands: [...hands], deck: [...deck], trump, dealer, attacker, defender: (attacker + 1) % n, adder: attacker, passed: [], opener: attacker, limit: HAND, phase: 'attack', table: [], gone: [], known: hands.map(() => []), transfer: Boolean(transfer) && !(teams && n === 4), // never played in teams
       teams: Boolean(teams) && n === 4, slot: (attacker + 1) % n,
       swap: Boolean(swap), six: holds < 0 ? null : holds, bouts: 0, out: [], fool: null, winner: null };
   }
@@ -106,9 +111,30 @@ const durak = (() => {
   };
   const nothing = () => {};
 
+  // How something done is written in the log, and read back: the cards of an attack, a card and the one it beats,
+  // a card that passes the attack on, who swapped the six, or a word
+  const short = (seat, a) => a.type === 'attack' ? [...a.cards] : a.type === 'beat' ? ['b', a.card, a.on] : a.type === 'transfer' ? ['t', a.card] : a.type === 'swap' ? ['s', seat] : a.type;
+  const full = x => typeof x === 'string' ? { type: x } : typeof x[0] === 'number' ? { type: 'attack', cards: x } : x[0] === 'b' ? { type: 'beat', card: x[1], on: x[2] } : x[0] === 't' ? { type: 'transfer', card: x[1] } : { type: 'swap', seat: x[1] };
+  // Is this a whole game, as kept in the log?
+  function logged(log) {
+    try {
+      const n = log.hands.length, all = [...log.hands.flat(), ...log.deck], card = c => PACK.includes(c);
+      return [2, 3, 4].includes(n) && log.hands.every(h => h.length === HAND) && all.length === 36 && new Set(all).size === 36 && all.every(card) && Number.isInteger(log.dealer) && log.dealer >= 0 && log.dealer < n && [log.transfer, log.swap, log.teams].every(x => typeof x === 'boolean')
+        && Array.isArray(log.acts) && log.acts.length <= LONGEST && log.acts.every(x => x === 'take' || x === 'done' || (Array.isArray(x) && (x[0] === 's' ? x.length === 2 && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < n : x[0] === 'b' ? x.length === 3 && x.slice(1).every(card) : x[0] === 't' ? x.length === 2 && card(x[1]) : x.length > 0 && x.length <= 4 && x.every(card))));
+    } catch (err) { return false; }
+  }
+
+  function act(s, seat, a, emit) {
+    const { log } = s, note = log && a && typeof a === 'object' && PLAYS.includes(a.type) && short(seat, { ...a, cards: Array.isArray(a.cards) ? a.cards : [] });
+    if (note) { if (log.acts.length < LONGEST) log.acts.push(note); else delete s.log; } // before anything is told, so that the last view has all of it
+    const done = play(s, seat, a, emit);
+    if (!done && note && s.log) log.acts.pop();
+    return done;
+  }
+
   // Returns false if this is not allowed now. emit({ type, … }) reports each thing
   // that happens, in order; nothing secret goes in there.
-  function act(s, seat, a, emit = nothing) {
+  function play(s, seat, a, emit = nothing) {
     if (!a || typeof a !== 'object') return false;
     mend(s);
     if (a.type === 'swap') {
@@ -227,14 +253,14 @@ const durak = (() => {
     s.winner = left.length ? s.out.find(i => !together(s, i, s.fool)) : null; // with more than two, the first one out
   }
 
-  const copy = s => ({ ...s, hands: [...s.hands], known: [...s.known], deck: [...s.deck], table: s.table.map(p => ({ ...p })) }); // hands, known and gone are replaced, never changed
+  const copy = s => ({ ...s, log: undefined, hands: [...s.hands], known: [...s.known], deck: [...s.deck], table: s.table.map(p => ({ ...p })) }); // hands, known and gone are replaced, never changed. A copy is for thinking, so it keeps no log
   const waiting = s => [waitingSeat(mend(s))].filter(seat => seat !== null); // nobody, for the moment before an attack is cleared away
 
   // What one seat may see: never the other hand or the deck. known is what each
   // player holds that both have seen: cards picked up, and the trump card once drawn
   function view(s, seat) {
-    const { deck, hands, six, ...rest } = mend(s);
-    return JSON.parse(JSON.stringify({ ...rest, me: seat, six: six === seat ? seat : null, left: deck.length, hands: hands.map((h, i) => i === seat || s.phase === 'over' ? h : h.map(() => null)), waiting: waiting(s) }));
+    const { deck, hands, six, log, ...rest } = mend(s);
+    return JSON.parse(JSON.stringify({ ...rest, me: seat, six: six === seat ? seat : null, left: deck.length, hands: hands.map((h, i) => i === seat || s.phase === 'over' ? h : h.map(() => null)), waiting: waiting(s), ...(s.phase === 'over' && log && { log }) }));
   }
 
   // A view from another browser: is it shaped like a game?
@@ -247,11 +273,11 @@ const durak = (() => {
         && card(v.trump) && typeof v.transfer === 'boolean' && typeof v.swap === 'boolean' && seats(v.out) && seats(v.passed) && seats(v.waiting)
         && num(v.left) && v.left <= 36 - n * HAND && num(v.limit) && num(v.bouts) && each(v.hands, h => cards(h, true)) && cards(v.hands[v.me]) && each(v.known, k => cards(k)) && cards(v.gone)
         && Array.isArray(v.table) && v.table.length <= MOST && v.table.every(p => p && card(p.card) && (p.by === null || card(p.by)))
-        && (v.phase === 'attack' || v.phase === 'over' || v.table.length > 0);
+        && (v.phase === 'attack' || v.phase === 'over' || v.table.length > 0) && (v.log === undefined || (v.phase === 'over' && logged(v.log)));
     } catch (err) { return false; }
   }
 
-  return { HAND, MOST, PACK, rank, suit, high, beats, start, moves, act, copy, view, waiting, check, canPass, canSwap, after, faces, together, adders, over: s => s.phase === 'over', winner: s => s.winner, deals: s => s.fool,
+  return { HAND, MOST, PACK, rank, suit, high, beats, start, lay, moves, act, full, logged, copy, view, waiting, check, canPass, canSwap, after, faces, together, adders, over: s => s.phase === 'over', winner: s => s.winner, deals: s => s.fool,
     // which seats a finished game is counted for: the winner of two, the winning team, or the fool
     tally: s => s.fool === null ? [] : s.teams ? s.hands.map((h, i) => i).filter(i => !together(s, i, s.fool)) : [s.hands.length > 2 ? s.fool : s.winner],
     loose: a => a.type === 'swap' }; // swapping does not disturb what others are doing

@@ -12,7 +12,7 @@
 const sync = (() => {
   const GAMES = { mahjong: 'mahjong', backgammon: 'bg', cribbage: 'cribbage', hanafuda: 'hanafuda', go: 'go', chess: 'chess', durak: 'durak' };
   const LESSONS = { mahjong: 20, backgammon: 12, cribbage: 12, hanafuda: 10, go: 16, chess: 16, durak: 17 }; // how many each game has
-  const FINISHED = ['bg-finished', 'chess-finished', 'cribbage-finished', 'go-finished', 'hanafuda-finished'];
+  const FINISHED = ['bg-finished', 'chess-finished', 'cribbage-finished', 'durak-finished', 'go-finished', 'hanafuda-finished'];
   const LEARN = Object.keys(GAMES).map(g => `learn-${g}`);
   const SOLVED = ['chess-solved'];
   const SETTINGS = ['bg-prefs', 'bg-score', 'cribbage-prefs', 'hanafuda-prefs', 'go-prefs', 'chess-prefs', 'durak-prefs', 'mahjong-prefs', 'mj-coach']; // light and sound are about where you are, so each device has its own

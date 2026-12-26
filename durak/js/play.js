@@ -1,11 +1,10 @@
 // play.js — Durak at the table: what you see, tap and hear
 
-const { name: nameOf, names: namesOf, count: countOf, several } = coach;
-// Who sits where, by name. With two it is the computer or your friend
-const who = (v, seat) => seat === v.me ? 'you' : several(v) ? shell.duel.net ? shell.duel.nameOf(seat) : coach.called(v, seat) : shell.them();
+const who = (v, seat) => game.who(v, seat);
 const dealt = v => 36 - 6 * v.hands.length; // left in the deck once everyone has their cards
 
 const game = {
+  ...talk,
   id: 'durak',
   scene: lake.scene('birch'),
   rules: durak,
@@ -25,11 +24,17 @@ const game = {
     },
   },
   note: v => `Attacks ${v.transfer ? 'can' : 'cannot'} be passed ${several(v) ? 'on' : 'back'}, and the six of trumps ${v.swap ? 'can' : 'cannot'} be swapped.`,
-  picked: [],     // cards you have lifted, when a tap could mean more than one thing
-
+  kept: null,     // when the game that has just ended was put away for review.html
   clean: -1,      // the count of your moves when this game was new
 
-  reset() { this.picked = []; const { t } = shell.duel; this.clean = t && !t.n ? shell.acts : -1; },
+  reset() { this.picked = []; this.kept = null; const { t } = shell.duel; this.clean = t && !t.n ? shell.acts : -1; },
+  // Keep the last games for review.html
+  finished(v) {
+    if (!v.log) return;
+    const kept = store.get('ts-durak-finished'), list = Array.isArray(kept) ? kept : [], { net } = shell.duel;
+    this.kept = Date.now();
+    store.set('ts-durak-finished', [...list, { when: this.kept, me: v.me, winner: v.winner, fool: v.fool, log: v.log, ...(net && (several(v) ? { names: v.hands.slice(1).map((h, i) => who(v, (v.me + i + 1) % v.hands.length)) } : { friend: shell.them() })) }].slice(-20)); // names go round from the player on your left
+  },
   along: v => Math.min(1, (dealt(v) - v.left) / dealt(v) * .65 + v.gone.length / 36 * .35),
   lost: s => s.teams ? `You hold ${countOf(s.hands[0].length, 'card')} and neither team has won yet. Starting a new game ends this one.` : several(s) ? `You hold ${countOf(s.hands[0].length, 'card')} and nobody is the fool yet. Starting a new game ends this one.` : `You hold ${countOf(s.hands[0].length, 'card')} and the computer holds ${countOf(s.hands[1].length, 'card')}. Starting a new game ends this one.`,
 
@@ -63,76 +68,18 @@ const game = {
     return round[0].flatMap((c, i) => round.map(l => l[i]));
   },
 
-  // ---- drawing ----
+  // ---- the table, see talk.js ----
+  person: (v, seat) => several(v) ? shell.duel.net ? shell.duel.nameOf(seat) : coach.called(v, seat) : shell.them(),
   moves(v) { return shell.ready() ? durak.moves(v) : []; },
+  play(a) { this.picked = []; shell.act(a); },
+  redraw: () => shell.render(),
   draw(v, ui) {
     document.body.classList.toggle('dk-home', several(v) && !v.teams ? v.out.includes(v.me) : v.phase === 'over' && Boolean(this.won(v)));
-    const me = v.me, n = v.hands.length, all = this.moves(v), can = new Set(all.flatMap(a => a.cards || (a.card === undefined ? [] : [a.card])));
-    if (this.picked.some(c => !can.has(c))) this.picked = [];
-    const theirs = seat => {
-      const cards = v.hands[seat], known = v.known[seat];
-      return (v.phase === 'over' ? draw.sorted(cards, v.trump).map(c => draw.card(c)) : [...known.map(c => draw.back(c)), ...Array.from({ length: Math.max(0, cards.length - known.length) }, () => draw.back())]).map(c => `<div class="dk-slot">${c}</div>`).join('');
-    };
-    const others = v.hands.map((h, i) => (me + i) % n).slice(1).map(seat => {
-      const many = v.hands[seat].length, out = v.out.includes(seat), side = v.teams && durak.together(v, seat, me) ? 'partner' : '', does = v.phase === 'over' ? (v.fool === seat && !v.teams ? 'the fool' : '') : out ? '' : seat === v.attacker ? 'attacks' : seat === v.defender ? (v.phase === 'taking' ? 'takes' : 'defends') : '';
-      return `<div data-duck="${seat}" class="dk-seat ${out ? 'out' : ''}"><div class="dk-them" data-place="seat${seat}" data-hand="${seat}">${theirs(seat)}</div><p><b>${n > 2 ? who(v, seat) : ui.label()}</b> ${out && n > 2 ? 'Out' : many === 1 ? '1 card' : `${many} cards`}</p>${n > 2 ? `<p class="dk-does">${[side, does].filter(Boolean).join(', ')}</p>` : ''}</div>`;
-    });
-    return `<div class="dk-top ${n > 2 ? 'several' : ''}">${others.join('')}</div>
-      <div class="dk-mid">${draw.deck(v.left, v.trump)}${draw.attack(v.table)}${draw.gone(v.gone)}</div>
-      ${draw.hand(draw.sorted(v.hands[me], v.trump), me, c => draw.card(c, { tap: true, off: ui.ready() && !can.has(c), more: `${this.picked.includes(c) ? 'up' : ''} ${ui.told.includes(c) ? 'told' : ''} ${ui.ready() && !can.has(c) ? 'dim' : ''}` }))}`;
-  },
-
-  // ---- tapping: a card is played at once, unless it could mean two things ----
-  tap(what, v) {
-    const c = Number(what), all = this.moves(v), mine = all.filter(a => a.card === c || (a.cards && a.cards.includes(c)));
-    if (!mine.length) return;
-    if (mine.length === 1) { this.play(mine[0]); return; }
-    const lead = !v.table.length && this.picked.length && durak.rank(this.picked[0]) === durak.rank(c);
-    this.picked = this.picked.includes(c) ? this.picked.filter(x => x !== c) : lead ? [...this.picked, c] : [c];
-    sfx.play('cardlift');
-    shell.render();
-  },
-  play(a) { this.picked = []; shell.act(a); },
-
-  status(v) {
-    if (v.phase === 'over') return '';
-    if (this.picked.length) return v.table.length ? 'What should it do?' : 'You can lift others of the same rank and play them together.';
-    if (v.phase === 'defend') { const open = v.table.filter(p => p.by === null).length; return `Beat ${open > 1 ? 'them' : 'it'}${durak.canPass(v) && this.moves(v).some(a => a.type === 'transfer') ? `, pass it ${several(v) ? 'on' : 'back'} or take.` : ' or take the cards.'}`; }
-    if (v.phase === 'taking') return `You can add a card that matches before ${several(v) ? `${who(v, v.defender)} picks` : 'they pick'} up.`;
-    if (several(v) && !v.table.length) return `You attack ${who(v, v.defender)}: play a card.`;
-    if (v.attacker !== v.me) return `Add a card that matches to ${who(v, v.attacker)}’s attack, or leave it.`;
-    return v.table.length ? 'Add a card that matches, or stop there.' : 'You attack: play a card.';
-  },
-  actions(v) {
-    const all = this.moves(v), [c] = this.picked;
-    if (c !== undefined && !v.table.length) {
-      const a = all.find(a => a.type === 'attack' && a.cards.length === this.picked.length && a.cards.every(x => this.picked.includes(x)));
-      return a ? [[a.cards.length > 1 ? `Attack with these ${countOf(a.cards.length, 'card').split(' ')[0]}` : 'Attack with this one', () => this.play(a), true]] : [];
-    }
-    if (c !== undefined) return all.filter(a => a.card === c).map((a, i, l) => [a.type === 'transfer' ? `Pass it ${several(v) ? 'on' : 'back'}` : l.filter(x => x.type === 'beat').length > 1 ? `Beat ${nameOf(a.on)}` : 'Beat it', () => this.play(a)]);
-    if (all.some(a => a.type === 'take')) return [['Take the cards', () => this.play({ type: 'take' })]];
-    return all.some(a => a.type === 'done') ? [[v.phase === 'taking' ? 'Add nothing more' : v.attacker === v.me ? 'Stop there' : 'Add nothing', () => this.play({ type: 'done' })]] : [];
+    return talk.draw.call(this, v, ui);
   },
 
   // ---- what happened ----
-  told(e, v) {
-    if (!Number.isInteger(e.seat) || !(e.seat in v.hands)) return null;
-    const many = several(v), mine = e.seat === v.me, them = who(v, e.seat), name = coach.upper(them), s = mine ? '' : 's', then = who(v, v.attacker);
-    const cards = (e.cards || [e.card]).filter(c => Number.isInteger(c) && durak.PACK.includes(c));
-    switch (e.type) {
-      case 'attack': return { say: `${name} ${e.lead ? 'attack' : 'add'}${s}${e.lead ? `${many ? ` ${who(v, v.defender)}` : ''} with` : ''} ${namesOf(cards)}.`, sound: 'card', pace: mine ? 420 : 520 };
-      case 'beat': return { say: `${name} beat${s} it with ${namesOf(cards)}.`, sound: 'card', pace: 620 };
-      case 'transfer': return { say: `${name} pass${mine ? '' : 'es'} the attack ${many ? `on to ${who(v, v.defender)}` : 'back'} with ${namesOf(cards)}.`, sound: 'card', pace: 750 };
-      case 'take': return { say: `${name} take${s} the cards.`, pace: 500 };
-      case 'beaten': return { say: v.phase === 'over' ? '' : `${mine ? 'You have' : `${name} has`} beaten the attack.`, sound: 'cardtake', pace: 750 };
-      case 'taken': return { say: v.phase === 'over' ? '' : `${name} pick${s} up ${countOf(Number(e.n) || 0, 'card')}${many ? `, so ${then} attack${v.attacker === v.me ? '' : 's'} next` : mine ? '' : ', so you attack again'}.`, sound: 'cardtake', pace: 750 };
-      case 'draw': return { say: v.left ? undefined : 'The deck has run out. From now on nobody draws.', sound: 'card', pace: v.left ? 350 : 1300 };
-      case 'out': return { say: v.phase === 'over' ? '' : v.teams ? `${mine ? 'You are' : `${name} is`} out of cards, so ${who(v, (e.seat + 2) % 4)} take${durak.together(v, e.seat, v.me) && !mine ? '' : 's'} ${mine ? 'your' : `${name}’s`} turns too.` : mine ? 'You are out of cards, so you cannot be the fool.' : `${name} is out of cards.`, sound: mine ? 'turn' : undefined, pace: v.phase === 'over' ? 0 : 1100 };
-      case 'swap': return Number.isInteger(e.card) && durak.PACK.includes(e.card) && durak.PACK.includes(e.six) ? { say: `${name} swap${s} ${nameOf(e.six)} for ${nameOf(e.card)}.`, sound: 'card', pace: 1300 } : null;
-      case 'deal': this.reset(); return { say: `${name} deal${s}, so ${then === 'The computer' ? 'the computer' : then} attack${v.attacker === v.me ? '' : 's'} first.`, sound: 'cardshuffle', pace: 300 };
-    }
-    return null;
-  },
+  told(e, v) { if (e.type === 'deal') this.reset(); return talk.told.call(this, e, v); },
   moved(e) { if (e.type === 'attack' || e.type === 'transfer') lake.ripple(() => document.querySelector('.dk-pair.open:last-child .card'), '#table', 270); },
   from: (card, e, v) => ['draw', 'deal', 'swap'].includes(e.type) ? 'deck' : ['attack', 'beat', 'transfer'].includes(e.type) && e.seat !== v.me ? `seat${e.seat}` : null,
 
@@ -159,6 +106,10 @@ const game = {
   hint: (v, level) => brain.rate(v).then(rated => coach.hint(v, rated, level)),
   judge: (v, a) => brain.rate(v).then(rated => coach.judge(v, a, rated)),
   result(v, them) {
+    const more = v.log && `<a class="lk-btn" href="review.html${this.kept ? `?game=${this.kept}` : ''}" ${shell.duel.net ? 'target="_blank"' : ''}>Review this game</a>`; // a game begun before games were kept has no log
+    return { ...this.ended(v, them), more };
+  },
+  ended(v, them) {
     if (v.teams) {
       const pal = who(v, (v.me + 2) % 4), foes = `${who(v, (v.me + 1) % 4)} and ${who(v, (v.me + 3) % 4)}`, deals = seat => `${coach.upper(who(v, seat))} deal${seat === v.me ? '' : 's'} next.`;
       if (v.fool === null) return { title: 'A draw', text: 'The last players ran out of cards together, so neither team has lost.' };

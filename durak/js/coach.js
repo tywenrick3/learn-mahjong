@@ -12,7 +12,9 @@ const coach = (() => {
   const count = (n, one, many = `${one}s`) => `${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n] || n} ${n === 1 ? one : many}`;
   // The others by name when there are several. The next one round is always the first name
   const PEOPLE = ['Vera', 'Misha', 'Olya'];
-  const several = v => v.hands.length > 2, called = (v, seat) => PEOPLE[(seat - v.me + v.hands.length) % v.hands.length - 1];
+  let seated = PEOPLE; // or your friends, when a game with them is looked back at
+  const sit = names => { seated = names || PEOPLE; };
+  const several = v => v.hands.length > 2, called = (v, seat) => seated[(seat - v.me + v.hands.length) % v.hands.length - 1];
   const upper = t => t[0].toUpperCase() + t.slice(1);
   const trump = v => c => suit(c) === suit(v.trump);
   // Trumps that are neither yours, on the table nor gone
@@ -38,6 +40,8 @@ const coach = (() => {
     if (a.type === 'beat') return `Beat ${v.table.length > 1 && v.table.filter(p => p.by === null).length > 1 ? name(a.on) : 'it'} with ${name(a.card)}`;
     return `${v.table.length ? 'Add' : 'Attack with'} ${names(a.cards)}`;
   }
+  // The card of the same suit that could have been used instead of a trump
+  const spared = (v, a) => trump(v)(a.card) && !trump(v)(a.on) ? v.hands[v.me].filter(c => !trump(v)(c) && D.beats(c, a.on, suit(v.trump))).sort((x, y) => D.high(x) - D.high(y))[0] : undefined;
   // Could your hand beat every card that is still open, one card each?
   function coverable(v) {
     const open = v.table.filter(p => p.by === null).map(p => p.card);
@@ -62,13 +66,15 @@ const coach = (() => {
       if (isTrump(a.on)) return `Only a higher trump beats a trump.${cheaper || ''}`;
       if (cheaper) return cheaper.trim();
       if (!isTrump(a.card)) return 'It is the right suit, so it costs you no trump.';
-      return hand.some(c => D.beats(c, a.on, suit(v.trump)) && !isTrump(c)) ? 'It keeps the higher card of the suit for later.' : `You have nothing higher in that suit, so it takes a trump. ${count(trumpsOut(v), 'other trump')[0].toUpperCase()}${count(trumpsOut(v), 'other trump').slice(1)} ${trumpsOut(v) === 1 ? 'is' : 'are'} still out.`;
+      return spared(v, a) !== undefined ? `It uses a trump, but you keep ${name(spared(v, a))}.` : `You have nothing higher in that suit, so it takes a trump. ${count(trumpsOut(v), 'other trump')[0].toUpperCase()}${count(trumpsOut(v), 'other trump').slice(1)} ${trumpsOut(v) === 1 ? 'is' : 'are'} still out.`;
     }
     if (v.phase === 'taking') return `${many ? `${foe} is` : 'They are'} taking the cards anyway, so this gets rid of one you do not need.`;
     if (v.table.length && many && D.together(v, next, v.me)) return `If ${foe} beats everything, ${next === v.me ? 'you are' : `${called(v, next)} is`} the next to be attacked. Another card to beat makes that less likely.`;
     if (v.table.length) return `It matches a rank on the table, so now ${many ? `${foe} must` : 'they must'} beat it too.`;
     if (a.cards.length > 1) return `${many ? `${foe} has` : 'They have'} to beat all of them${v.transfer ? `, and it is harder to pass the attack ${many ? 'on' : 'back'}` : ''}.`;
     if (isTrump(a.cards[0])) return 'It is a trump, so only a higher trump can beat it.';
+    const [lead] = a.cards, against = [...T.hidden(v), ...v.known.filter((k, i) => i !== v.me).flat()].some(c => suit(c) === suit(lead) && D.high(c) > D.high(lead));
+    if (!against) return `${rank(lead) === 0 ? 'Nothing is higher than an ace' : `Nobody else can hold a higher ${F.SUIT_NAMES[suit(lead)].slice(0, -1)}`}, so only a trump can beat it.`;
     return hand.some(c => c !== a.cards[0] && rank(c) === rank(a.cards[0])) ? `${low(a.cards[0]) ? 'It is low, and you' : 'You'} hold another of the same rank to add if ${many ? `${foe} beats` : 'they beat'} it.` : 'It is a card you can spare, and it may draw out a better one.';
   }
 
@@ -94,12 +100,13 @@ const coach = (() => {
     if (rated.length < 2) return { title: 'Only one choice', text: `${label(v, best.a)}. There is nothing else you can do here.`, cards: cardsOf(best.a) };
     if (level > 1) return { title: label(v, best.a), text: why(v, best), cards: cardsOf(best.a) };
     const text = v.phase === 'defend' ? (best.a.type === 'take' ? 'What would it cost you to beat this? Compare that card with the ones you would pick up.'
-      : rated.some(m => m.a.type === 'transfer') ? many ? `You can beat it, or pass it on to ${called(v, D.after(v, v.me))} with a card of the same rank. Which leaves you with the better hand?` : 'You can beat it, or pass it back with a card of the same rank. Which leaves you with the better hand?' : best.over ? 'More than one card of the same suit beats this. The cheapest is not the best answer this time.' : 'Which is the cheapest card that beats it? Look in the same suit before you spend a trump.')
+      : rated.some(m => m.a.type === 'transfer') ? many ? `You can beat it, or pass it on to ${called(v, D.after(v, v.me))} with a card of the same rank. Which leaves you with the better hand?` : 'You can beat it, or pass it back with a card of the same rank. Which leaves you with the better hand?' : best.over ? 'More than one card of the same suit beats this. The cheapest is not the best answer this time.' : best.a.type === 'beat' && spared(v, best.a) !== undefined ? `You could beat this without a trump, but that is not the best answer this time. What would you have left afterwards, and what could ${many ? 'the others' : 'they'} add?` : 'Which is the cheapest card that beats it? Look in the same suit before you spend a trump.')
       : v.phase === 'taking' ? many ? `${foe} is picking these up. Is there a matching card you would like to be rid of?` : 'They are picking these up. Is there a matching card you would like to be rid of?'
         : v.table.length && many && v.attacker !== v.me ? `This is ${v.teams ? 'your partner ' : ''}${called(v, v.attacker)}’s attack, and you may add to it. ${D.faces(v) === v.me ? `If ${foe} beats it all, you are attacked next.` : `Would you rather ${foe} had more cards, or keep yours?`}`
         : v.table.length ? 'Look for a card that matches a rank on the table. Would you miss it if you added it?'
           : !v.left && many ? `The deck is gone, so nobody draws any more. ${foe} holds ${count(v.hands[v.defender].length, 'card')}. Which of yours would be hard to beat?${near(v)}`
           : !v.left ? `The deck is gone, so every card you have not seen is in their hand. They hold ${count(v.hands[1 - v.me].length, 'card')}. Which of yours can they not beat?`
+            : best.a.cards.length < 2 && T.cost(best.a.cards[0], suit(v.trump)) >= 6 ? `Your lowest card is not the best start this time. Which of the others would be hard for ${many ? foe : 'them'} to beat?` // a queen or higher, or a trump
             : 'Start with a card you can spare. Do you hold two of any low rank, so that you could add the second?';
     return { title: 'What to look for', text };
   }
@@ -115,7 +122,7 @@ const coach = (() => {
     return { symbol: lost < .22 * part ? '?' : '??', title: lost < .22 * part ? 'There was a better choice' : 'That was costly', text: [`You could ${instead}. ${cost}`, why(v, best)] };
   }
 
-  return { PEOPLE, several, called, upper, choose, hint, judge, why, label, name, names, count, trumpsOut };
+  return { PEOPLE, sit, several, called, upper, choose, advise, same, hint, judge, why, label, name, names, count, trumpsOut };
 })();
 
 if (typeof module !== 'undefined') module.exports = coach;

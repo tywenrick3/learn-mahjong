@@ -119,7 +119,26 @@ const think = (() => {
     return order();
   }
 
-  return { rate, quick, hidden, imagine, solver, cost, price, DEALS };
+  // The chance of not being the fool for one seat of a whole game, as whoever sees every hand would put it.
+  // Only the order of the deck is guessed at, and the ending is worked out exactly where it can be
+  const LOOKS = 160;
+  function outlook(s, me) {
+    if (s.phase === 'over') return worth(s, me);
+    if (s.hands.length > 2 && !s.teams && s.out.includes(me)) return 1;
+    if (!s.deck.length && s.hands.filter(h => h.length).length <= 2) {
+      try { return solver(me)(D.copy(s)); } catch (err) { /* too many positions: play it out many times */ }
+    }
+    const random = generator(s.gone.length * 97 + s.deck.length * 7919 + s.table.length * 31 + s.bouts + 1);
+    let sum = 0;
+    for (let i = 0; i < LOOKS; i++) {
+      const c = D.copy(s), d = c.deck;
+      for (let k = d.length - 1; k > 1; k--) { const j = 1 + Math.floor(random() * k); [d[k], d[j]] = [d[j], d[k]]; } // the trump card stays last
+      sum += finish(c, me, random);
+    }
+    return sum / LOOKS;
+  }
+
+  return { rate, outlook, quick, hidden, imagine, solver, cost, price, DEALS };
 })();
 
 if (typeof module !== 'undefined') module.exports = think;

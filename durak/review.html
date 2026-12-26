@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Durak game review | Table Sense</title>
+  <link rel="icon" href="../icons/durak.png" sizes="48x48">
+  <link rel="icon" href="../icons/durak.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/durak-touch.png">
+  <link rel="preload" href="../fonts/kaku-400-latin.woff2?h=5b1bfc34d6" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/kaku-700-latin.woff2?h=3be1f56356" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../fonts/mincho-700-latin.woff2?h=1ce304c33a" as="font" type="font/woff2" crossorigin>
+  <script src="../js/faults.js"></script>
+  <link rel="stylesheet" href="../css/lake.css">
+  <link rel="stylesheet" href="../css/duel.css">
+  <link rel="stylesheet" href="css/durak.css">
+  <link rel="stylesheet" href="../css/controls.css">
+  <link rel="stylesheet" href="../css/review.css">
+  <script src="../js/lake.js"></script>
+  <script src="../js/seasons.js"></script>
+  <script src="../js/pictures.js"></script>
+  <script src="../js/people.js"></script>
+  <script src="../js/count.js"></script>
+</head>
+<body>
+  <header class="lk-bar">
+    <a class="lk-brand" href="../">Table Sense</a>
+    <span class="lk-game">Durak</span>
+    <nav class="lk-tabs" aria-label="Durak"><a href="learn.html">Learn</a><a href="./">Play</a><a href="history.html">History</a></nav>
+    <a class="lk-btn rv-done" href="./">Play</a>
+    <div class="lk-light" id="light"></div>
+  </header>
+  <main class="dl-main rv-cards rv-dk">
+    <section class="dl-table" aria-label="Game review">
+      <div id="graph" tabindex="0" role="slider" aria-label="Your chance of winning, turn by turn"></div>
+      <div id="table"></div>
+      <div class="dl-foot"><p id="status" role="status"></p><div class="dl-buttons" id="actions"></div></div>
+    </section>
+    <aside class="dl-side">
+      <label class="ctl-row" id="pick">Past games <select id="games"></select></label>
+      <section class="lk-paper" id="panel" aria-live="polite"></section>
+      <div class="ctl rv-ctl">
+        <div class="ctl-list">
+          <a class="ctl-line" href="./">Back to playing</a>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <script src="../js/sound.js" data-game="cards"></script>
+  <script src="../js/ridge.js"></script>
+  <script src="../js/cards.js"></script>
+  <script src="../js/card.js"></script>
+  <script src="../js/gamecard.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/think.js"></script>
+  <script src="js/coach.js"></script>
+  <script src="js/brain.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/talk.js"></script>
+  <script src="js/analysis.js"></script>
+  <script src="js/names.js"></script>
+  <script src="js/teach.js"></script>
+  <script src="js/review.js"></script>
+</body>
+</html>
